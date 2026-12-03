@@ -25,7 +25,7 @@ Interface\AddOns\
       Rogue.lua (hecho)  Warrior.lua  Druid.lua  ...
     Combat\
       Meter.lua               medidor de daño
-      Threat.lua              amenaza
+      Threat.lua (hecho)      amenaza
       CastBar.lua (hecho)     casteo del objetivo y del foco
       Alerts.lua (hecho)      alertas en pantalla
     UI\
