@@ -2,7 +2,7 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.4.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio y alertas en pantalla. Las v1.3.0 y v1.4.0 faltan probarlas en el juego.
+**Estado actual (v1.5.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla y barra de casteo del objetivo y del foco con aviso de Patada. Las v1.3.0, v1.4.0 y v1.5.0 faltan probarlas en el juego.
 
 ---
 
@@ -26,7 +26,7 @@ Interface\AddOns\
     Combat\
       Meter.lua               medidor de daño
       Threat.lua              amenaza
-      CastBar.lua             casteo del objetivo y del foco
+      CastBar.lua (hecho)     casteo del objetivo y del foco
       Alerts.lua (hecho)      alertas en pantalla
     UI\
       Minimap.lua  ActionBars.lua  Screen.lua  (hechos)
@@ -117,10 +117,13 @@ Los nombres se leen del cliente por ID de hechizo, así que funcionan en cualqui
 - Tiempo mínimo entre alertas iguales, para que no saturen.
 - `/fhud probar` muestra una alerta de prueba. Se ubican con el modo mover.
 
-### 3b. Barra de casteo del objetivo y del foco
-- Barra grande con nombre del hechizo y tiempo restante, en dorado si se puede interrumpir y en gris si no (escudo).
-- **Alerta de Patada:** si el objetivo castea algo interrumpible y tu Patada está lista, la barra se ilumina y suena. Si Patada está en recarga, muestra cuánto le falta.
-- Lista de "casteos peligrosos" por mazmorra, conectada al módulo de mapas.
+### 3b. Barra de casteo del objetivo y del foco (hecho, v1.5.0)
+- Barra grande con ícono, nombre del hechizo y tiempo restante, en dorado si se puede interrumpir y en gris con escudo si no. En el foco, también quién castea.
+- **Alerta de Patada:** si el objetivo castea algo interrumpible y tu Patada está lista (y estás al alcance), la barra brilla en verde y suena una vez por casteo; opcional, texto grande al centro. Si está en recarga, muestra cuánto le falta (verde si llega antes del fin del casteo, rojo si no), y también "sin energía" o "fuera de alcance". Con el foco también (se puede apagar).
+- Las demás clases usan su interrupción, leída del juego por ID (Zurrar/Azote de escudo, Contrahechizo, Corte de viento, Helada mental, Disparo silenciador, Silencio, Cargar salvaje). Paladín y brujo no tienen.
+- Al terminar: "¡Cortado!" en verde si lo cortaste vos, "Interrumpido" o "Fallido" en rojo.
+- **Casteos peligrosos:** lista editable (página Peligrosos) por nombre o ID, con los casteos enemigos vistos en la sesión para sumarlos con un clic. Se ven en rojo y avisan con su sonido y texto. Queda el enganche `F.extraDanger` para que el módulo de mazmorras (etapa 7) cargue los suyos.
+- Opción de ocultar las barras de casteo de Blizzard del objetivo y del foco. Se ubican con el modo mover; `/fhud casteo` muestra una de prueba.
 
 ### 3c. Medidor de amenaza
 - Barra con tu % de amenaza sobre el objetivo actual y el foco.
@@ -240,7 +243,7 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 | 1b | Botón del minimapa y barras de acción apiladas al medio (**hecho, v1.2.0**) | Chico | Completa la etapa 1 |
 | 2 | Alertas en pantalla (**hecho, v1.3.0**) | Chico | Reusa lo que el HUD ya mide |
 | 2b | Mover todo lo de la pantalla (barras, minimapa, marcos, chat, buffs, misiones, etc.) (**hecho, v1.4.0**) | Medio | Amplía el modo mover que ya existe |
-| 3 | Barra de casteo con Patada | Chico | Muy útil y rápido |
+| 3 | Barra de casteo con Patada (**hecho, v1.5.0**) | Chico | Muy útil y rápido |
 | 4 | Medidor de amenaza | Chico | La API ya da el dato exacto |
 | 5 | Medidor de daño (solo propio) | Medio | Más simple al ser solo tuyo |
 | 6 | Calidad de vida (reparar, vender, recordatorios, oro) | Chico | Rápido y se nota todos los días |

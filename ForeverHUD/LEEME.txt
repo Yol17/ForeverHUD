@@ -1,4 +1,4 @@
-ForeverHUD v1.4.0 - WotLK 3.3.5a
+ForeverHUD v1.5.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -24,6 +24,9 @@ CONFIGURACION
 - Alertas: activar, destello, brillo a 5 combos, tamaño, duracion,
   que avisar y el sonido de cada alerta, umbrales.
 - Procs: tu lista de procs / buffs a vigilar.
+- Casteo: barra de casteo del objetivo y del foco, tamaños, colores,
+  aviso de interrupcion (Patada) y su sonido.
+- Peligrosos: tu lista de casteos peligrosos.
 - Perfiles: copiar la configuracion de otro personaje tuyo.
 
 BOTON DEL MINIMAPA
@@ -51,6 +54,27 @@ Texto grande en el centro, destello en los bordes y sonido del juego.
 - Pausa minima entre alertas iguales para que no saturen.
 - Se ubican con el modo mover (elemento "Alertas").
 - /fhud probar muestra una de prueba.
+
+BARRA DE CASTEO DEL OBJETIVO Y DEL FOCO
+Barra grande con el hechizo, el icono y el tiempo que le queda.
+- Dorada: se puede interrumpir. Gris con escudo: no se puede.
+  Roja: esta en tu lista de casteos peligrosos.
+- Aviso de interrupcion: si el enemigo castea algo interrumpible y tu
+  Patada esta lista (y estas al alcance), la barra brilla en verde y
+  suena una vez. Debajo dice "Patada: 4.2 s" si esta en recarga: verde
+  si llega antes de que termine el casteo, rojo si no. Tambien avisa
+  "sin energia" o "fuera de alcance". Opcional: texto grande al centro.
+- Otras clases usan su interrupcion (Zurrar, Contrahechizo, Corte de
+  viento, Helada mental...). El paladin y el brujo no tienen.
+- Si lo cortas vos dice "Cortado!" en verde; si lo corta otro,
+  "Interrumpido" en rojo.
+- Casteos peligrosos (pagina Peligrosos): se agregan por nombre o ID, o
+  con un clic desde "Casteos enemigos vistos en esta sesion". Se ven en
+  rojo y avisan con su propio sonido al empezar.
+- Opcional: ocultar las barras de casteo de Blizzard del objetivo y del
+  foco (las de debajo de sus marcos). Tu propia barra no cambia.
+- Se ubican con el modo mover ("Casteo del objetivo", "Casteo del foco").
+- /fhud casteo muestra un casteo de prueba.
 
 LISTA DE PROCS
 En la pagina Procs: escribir el ID o el nombre exacto del buff y
@@ -113,6 +137,7 @@ COMANDOS
 /fhud reset        configuracion por defecto
 /fhud probar       alerta de prueba
 /fhud buffs        tus buffs con su ID
+/fhud casteo       casteo de prueba en la barra del objetivo
 
 ERRORES
 Si algo falla, instalar BugGrabber + BugSack y pasar el texto del error.
