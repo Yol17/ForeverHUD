@@ -5,7 +5,7 @@
 
 ForeverHUD = ForeverHUD or {}
 local H = ForeverHUD
-H.version = "1.3.0"
+H.version = "1.4.0"
 H.modules = {}
 H.features = {}    -- modulos generales (minimapa, barras de accion...), para todas las clases
 H.featureOrder = {}
@@ -50,6 +50,7 @@ H.defaults = {
     fade = true,         -- se atenua fuera de combate
     fadeAlpha = 0.35,
     sound = true,
+    moveSnap = true,     -- grilla con iman en el modo mover
     hpHeight = 14,
     hpText = "both",     -- both | value | pct | none
     hpClassColor = false,
@@ -277,9 +278,58 @@ function H:ResetPosition(key)
     if m and self:MoverActive(m) then self:ApplyMoverPosition(key) end
 end
 
-function H:ResetPositions()
+-- Restablece todo: lo de ForeverHUD y lo de Blizzard que se haya movido
+function H:ResetPositions(silent)
     for _, key in ipairs(self.moverOrder) do self:ResetPosition(key) end
-    self:Print("posiciones restablecidas.")
+    self:EachFeature(function(f) if f.ResetMoves then f:ResetMoves() end end)
+    if not silent then self:Print("todo volvió a su lugar original.") end
+    if self.RefreshSelection then self:RefreshSelection() end
+end
+
+-- Relacion entre la escala del elemento y la de UIParent
+function H:Rel(f)
+    local u = UIParent:GetEffectiveScale()
+    if not f or u == 0 then return 1 end
+    return f:GetEffectiveScale() / u
+end
+
+-- Grilla con iman: cuanto hay que correr un rectangulo (en unidades de
+-- UIParent) para que un borde o el centro quede sobre una linea de la
+-- grilla o sobre el borde de la pantalla.
+H.GRID_STEP = 32
+local SNAP_DIST = 8
+function H:SnapDelta(l, r, b, t)
+    if not self.db.moveSnap or not l then return 0, 0 end
+    local step = self.GRID_STEP
+    local function Best(vals, center, size)
+        local best
+        for _, v in ipairs(vals) do
+            local g = center + floor((v - center) / step + 0.5) * step
+            for _, target in ipairs({ g, 0, size }) do
+                local d = target - v
+                if not best or abs(d) < abs(best) then best = d end
+            end
+        end
+        if best and abs(best) <= SNAP_DIST then return best end
+        return 0
+    end
+    local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+    return Best({ l, r, (l + r) / 2 }, w / 2, w), Best({ b, t, (b + t) / 2 }, h / 2, h)
+end
+
+-- Mover un elemento propio de a un pixel (flechas del teclado)
+local function MoverNudge(m, dx, dy)
+    if m.protected and InCombatLockdown() then return end
+    local p = H.db.pos[m.key]
+    if type(p) ~= "table" then
+        p = DeepCopy(H.defaults.pos[m.key])
+        if not p then return end
+        H.db.pos[m.key] = p
+    end
+    local s = H:Rel(m.frame)
+    p[3] = (p[3] or 0) + dx / s
+    p[4] = (p[4] or 0) + dy / s
+    H:ApplyMoverPosition(m.key)
 end
 
 ---------------------------------------------------------------------------
@@ -504,16 +554,76 @@ local function WantedAlpha()
 end
 
 ---------------------------------------------------------------------------
--- Modo mover: desbloquea todo a la vez, con una grilla de guia
+-- Modo mover: desbloquea todo a la vez, con una grilla de guia.
+-- Clic: elegir un elemento (despues se mueve con las flechas, Shift = 10 px).
+-- Arrastrar: moverlo (con iman a la grilla). Clic derecho: a su lugar original.
+-- En combate, lo protegido (barras de accion, marcos de unidad y de grupo)
+-- queda bloqueado hasta salir de combate; lo demas se sigue pudiendo mover.
 ---------------------------------------------------------------------------
 local guide, toolbar
+local sel = {}            -- controles del elemento elegido
+local GOLD_HEX = "|cffe6c34c"
+local nudgeOwner
+
+local NUDGE = { { "UP", 0, 1 }, { "DOWN", 0, -1 }, { "LEFT", -1, 0 }, { "RIGHT", 1, 0 } }
+
+local function BuildNudge()
+    nudgeOwner = CreateFrame("Frame", "ForeverHUDNudgeOwner", UIParent)
+    for _, n in ipairs(NUDGE) do
+        for _, step in ipairs({ 1, 10 }) do
+            local b = CreateFrame("Button", "ForeverHUDNudge" .. n[1] .. step, UIParent)
+            b:SetWidth(1)
+            b:SetHeight(1)
+            b:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -10, 10)
+            b:EnableMouse(false)
+            local dx, dy = n[2] * step, n[3] * step
+            b:SetScript("OnClick", function() H:Nudge(dx, dy) end)
+        end
+    end
+end
+
+-- Las flechas mueven el elemento elegido solo mientras el modo mover esta
+-- abierto y fuera de combate (en combate el juego no deja tocar los atajos).
+function H:UpdateNudgeBindings(clearOnly)
+    if not nudgeOwner then BuildNudge() end
+    if InCombatLockdown() then return end
+    ClearOverrideBindings(nudgeOwner)
+    if clearOnly or not self.moveMode or not self.selected then return end
+    for _, n in ipairs(NUDGE) do
+        SetOverrideBindingClick(nudgeOwner, true, n[1], "ForeverHUDNudge" .. n[1] .. "1")
+        SetOverrideBindingClick(nudgeOwner, true, "SHIFT-" .. n[1], "ForeverHUDNudge" .. n[1] .. "10")
+    end
+end
+
+function H:Nudge(dx, dy)
+    local h = self.selected
+    if not h or not self.moveMode then return end
+    if h.Locked and h:Locked() then return end
+    h:Nudge(dx, dy)
+    self:RefreshSelection()
+end
+
+-- h: elemento elegido. Tiene label, Nudge(dx, dy) y, opcionales, Locked(),
+-- SetSelected(on), IsAvailable(), Reset() y GetScale/SetScale,
+-- GetAlpha/SetAlpha, GetHidden/SetHidden (los de Blizzard).
+function H:Select(h)
+    local old = self.selected
+    self.selected = h
+    if old and old ~= h and old.SetSelected then old:SetSelected(false) end
+    if h and h.SetSelected then h:SetSelected(true) end
+    self:UpdateNudgeBindings()
+    self:RefreshSelection()
+end
+
+local function Fmt2(v) return format("%.2f", v) end
+local function FmtPct(v) return floor(v * 100 + 0.5) .. "%" end
 
 local function BuildGuide()
     guide = CreateFrame("Frame", nil, UIParent)
     guide:SetAllPoints(UIParent)
     guide:SetFrameStrata("BACKGROUND")
     guide:EnableMouse(false)
-    local step = 32
+    local step = H.GRID_STEP
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
     local g = H.GOLD
     local function Line(vertical, off, center)
@@ -543,51 +653,205 @@ local function BuildGuide()
     end
     guide:Hide()
 
-    toolbar = H:Panel(UIParent, 460, 74, 14, true)
+    toolbar = H:Panel(UIParent, 560, 184, 14, true)
     toolbar:SetBackdropColor(0.04, 0.04, 0.06, 0.95)
-    toolbar:SetFrameStrata("DIALOG")
-    toolbar:SetPoint("TOP", UIParent, "TOP", 0, -110)
+    toolbar:SetFrameStrata("FULLSCREEN_DIALOG")
+    toolbar:SetPoint("TOP", UIParent, "TOP", 0, -100)
     toolbar:EnableMouse(true)
+    toolbar:SetMovable(true)
+    toolbar:SetClampedToScreen(true)
+    toolbar:RegisterForDrag("LeftButton")
+    toolbar:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    toolbar:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+
     local t = toolbar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     t:SetPoint("TOP", toolbar, "TOP", 0, -10)
     t:SetText("ForeverHUD: modo mover")
     local s = toolbar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     s:SetPoint("TOP", t, "BOTTOM", 0, -3)
-    s:SetText("Arrastrá cada elemento con clic izquierdo. Clic derecho lo devuelve a su lugar.")
+    s:SetText("Arrastrá para mover. Clic: elegir (flechas = 1 px, Shift = 10 px). Clic derecho: a su lugar original.")
+    local s2 = toolbar:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    s2:SetPoint("TOP", s, "BOTTOM", 0, -2)
+    s2:SetText("|cff60ff60Verde|r: ForeverHUD   |cff60a0ffAzul|r: Blizzard   |cffff6060Rojo|r: bloqueado en combate   (esta ventana también se arrastra)")
+
+    local function Check(name, text, x, y, set)
+        local cb = CreateFrame("CheckButton", name, toolbar, "UICheckButtonTemplate")
+        cb:SetWidth(22)
+        cb:SetHeight(22)
+        cb:SetPoint("TOPLEFT", toolbar, "TOPLEFT", x, y)
+        local fs = _G[name .. "Text"]
+        fs:SetFontObject(GameFontHighlightSmall)
+        fs:SetText(text)
+        cb:SetScript("OnClick", function(self) set(self:GetChecked() and true or false) end)
+        return cb
+    end
+    local function Slider(name, label, minV, maxV, step, x, y, fmt, onSet)
+        local sl = CreateFrame("Slider", name, toolbar, "OptionsSliderTemplate")
+        sl:SetWidth(150)
+        sl:SetHeight(16)
+        sl:SetPoint("TOPLEFT", toolbar, "TOPLEFT", x, y)
+        sl:SetMinMaxValues(minV, maxV)
+        sl:SetValueStep(step)
+        _G[name .. "Low"]:SetText(fmt(minV))
+        _G[name .. "High"]:SetText(fmt(maxV))
+        local title = _G[name .. "Text"]
+        local function Title(v) title:SetText(label .. ": " .. GOLD_HEX .. fmt(v) .. "|r") end
+        sl:SetScript("OnValueChanged", function(self, v)
+            v = tonumber(format("%.2f", floor(v / step + 0.5) * step))
+            Title(v)
+            if self.refreshing then return end
+            if v ~= self.last then
+                self.last = v
+                onSet(v)
+            end
+        end)
+        sl.SetTo = function(self, v)
+            self.refreshing = true
+            self.last = v
+            self:SetValue(v)
+            Title(v)
+            self.refreshing = false
+        end
+        return sl
+    end
+
+    toolbar.snap = Check("ForeverHUDMoveSnap", "Grilla con imán", 14, -58,
+        function(v) H.db.moveSnap = v end)
+    toolbar.blizz = Check("ForeverHUDMoveBlizz", "Mostrar los marcos de Blizzard", 170, -58,
+        function(v)
+            if H.db.screen then H.db.screen.showBlizz = v end
+            H:SetMoveMode(true)
+        end)
+
+    local line = toolbar:CreateTexture(nil, "ARTWORK")
+    line:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.3)
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", toolbar, "TOPLEFT", 14, -84)
+    line:SetPoint("TOPRIGHT", toolbar, "TOPRIGHT", -14, -84)
+
+    sel.name = toolbar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    sel.name:SetPoint("TOPLEFT", toolbar, "TOPLEFT", 16, -92)
+    sel.name:SetWidth(528)
+    sel.name:SetJustifyH("LEFT")
+    sel.note = toolbar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sel.note:SetPoint("TOPLEFT", toolbar, "TOPLEFT", 16, -118)
+    sel.note:SetText("Este elemento se configura en su página de la ventana de opciones.")
+    sel.scale = Slider("ForeverHUDMoveSelScale", "Escala", 0.5, 2, 0.05, 20, -124, Fmt2,
+        function(v) if H.selected and H.selected.SetScale then H.selected:SetScale(v) end end)
+    sel.alpha = Slider("ForeverHUDMoveSelAlpha", "Transparencia", 0.1, 1, 0.05, 190, -124, FmtPct,
+        function(v) if H.selected and H.selected.SetAlpha then H.selected:SetAlpha(v) end end)
+    sel.hide = Check("ForeverHUDMoveSelHide", "Ocultar", 362, -118,
+        function(v) if H.selected and H.selected.SetHidden then H.selected:SetHidden(v) end; H:RefreshSelection() end)
+    sel.reset = CreateFrame("Button", "ForeverHUDMoveSelReset", toolbar, "UIPanelButtonTemplate")
+    sel.reset:SetWidth(90)
+    sel.reset:SetHeight(22)
+    sel.reset:SetPoint("TOPLEFT", toolbar, "TOPLEFT", 452, -118)
+    sel.reset:SetText("Original")
+    sel.reset:SetScript("OnClick", function()
+        local h = H.selected
+        if h and h.Reset then h:Reset() end
+        H:RefreshSelection()
+    end)
+
     local function Btn(name, text, w, x, fn)
         local b = CreateFrame("Button", name, toolbar, "UIPanelButtonTemplate")
         b:SetWidth(w)
         b:SetHeight(22)
-        b:SetPoint("BOTTOM", toolbar, "BOTTOM", x, 9)
+        b:SetPoint("BOTTOM", toolbar, "BOTTOM", x, 10)
         b:SetText(text)
         b:SetScript("OnClick", fn)
     end
-    Btn("ForeverHUDMoveDone", "Listo", 90, -150, function() H:SetMoveMode(false) end)
-    Btn("ForeverHUDMoveReset", "Restablecer posiciones", 170, -10, function() H:ResetPositions() end)
-    Btn("ForeverHUDMoveConfig", "Configuración", 110, 140, function() if H.Config then H.Config:Open() end end)
+    Btn("ForeverHUDMoveDone", "Listo", 90, -170, function() H:SetMoveMode(false) end)
+    Btn("ForeverHUDMoveReset", "Restablecer todo", 150, -30, function()
+        local function Do() H:ResetPositions() end
+        if H.Config then
+            H.Config:Confirm("¿Devolver TODO a su lugar original? (ForeverHUD y los marcos de Blizzard que moviste)", Do)
+        else
+            Do()
+        end
+    end)
+    Btn("ForeverHUDMoveConfig", "Configuración", 120, 130, function() if H.Config then H.Config:Open("screen") end end)
     toolbar:Hide()
+end
+
+function H:RefreshSelection()
+    if not toolbar then return end
+    toolbar.snap:SetChecked(self.db.moveSnap and true or false)
+    if self.db.screen then
+        toolbar.blizz:Show()
+        toolbar.blizz:SetChecked(self.db.screen.showBlizz and true or false)
+    else
+        toolbar.blizz:Hide()
+    end
+    local h = self.selected
+    local opts = h and h.GetScale and true or false
+    for _, w in ipairs({ sel.scale, sel.alpha, sel.hide }) do
+        if opts then w:Show() else w:Hide() end
+    end
+    if not h then
+        sel.name:SetText("|cff999999Hacé clic en un elemento para elegirlo.|r")
+        sel.note:Hide()
+        sel.reset:Hide()
+        return
+    end
+    sel.reset:Show()
+    local locked = h.Locked and h:Locked()
+    sel.name:SetText("Elegido: " .. GOLD_HEX .. h.label .. "|r" ..
+        (locked and "   |cffff6060(bloqueado hasta salir de combate)|r" or ""))
+    if opts then
+        sel.note:Hide()
+        sel.scale:SetTo(h:GetScale())
+        sel.alpha:SetTo(h:GetAlpha())
+        sel.hide:SetChecked(h:GetHidden() and true or false)
+        if h.noHide then sel.hide:Disable() else sel.hide:Enable() end
+    else
+        sel.note:Show()
+    end
+end
+
+local function OverlayLook(m)
+    local o = m.overlay
+    if not o then return end
+    if m.protected and InCombatLockdown() then
+        o:SetBackdropColor(0.8, 0.1, 0.1, 0.30)
+        o:SetBackdropBorderColor(1, 0.3, 0.3, 0.9)
+    elseif H.selected == m then
+        o:SetBackdropColor(0.1, 0.8, 0.2, 0.40)
+        o:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 1)
+    else
+        o:SetBackdropColor(0.1, 0.8, 0.2, 0.30)
+        o:SetBackdropBorderColor(0.3, 1, 0.4, 0.9)
+    end
 end
 
 local function GetOverlay(m)
     if m.overlay then return m.overlay end
+    m.Nudge = MoverNudge
+    m.Locked = function(self) return self.protected and InCombatLockdown() end
+    m.SetSelected = function(self) OverlayLook(self) end
+    m.IsAvailable = function(self) return H:MoverActive(self) end
+    m.Reset = function(self) H:ResetPosition(self.key) end
     local o = CreateFrame("Frame", nil, UIParent)
     o:SetFrameStrata("DIALOG")
+    o:SetFrameLevel(20)
     o:SetBackdrop({
         bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10,
         insets = { left = 2, right = 2, top = 2, bottom = 2 },
     })
-    o:SetBackdropColor(0.1, 0.8, 0.2, 0.30)
-    o:SetBackdropBorderColor(0.3, 1, 0.4, 0.9)
     o:EnableMouse(true)
     local t = o:CreateFontString(nil, "OVERLAY")
     t:SetFont(H.FONT, 11, "OUTLINE")
     t:SetPoint("CENTER", o, "CENTER", 0, 0)
     t:SetText("|cff60ff60" .. m.label .. "|r")
     o:SetScript("OnMouseDown", function(_, btn)
-        if btn == "LeftButton" then
-            m.frame:StartMoving()
-            o.moving = true
+        if btn ~= "LeftButton" then return end
+        H:Select(m)
+        if m:Locked() then
+            H:Print(m.label .. ": bloqueado en combate (el juego no deja moverlo hasta salir).")
+            return
         end
+        m.frame:StartMoving()
+        o.moving = true
     end)
     o:SetScript("OnMouseUp", function(_, btn)
         if o.moving then
@@ -595,20 +859,42 @@ local function GetOverlay(m)
             m.frame:SetUserPlaced(false)
             o.moving = false
             H:SaveMoverPosition(m.key)
+            local s = H:Rel(m.frame)
+            local l, r, b, tp = m.frame:GetLeft(), m.frame:GetRight(), m.frame:GetBottom(), m.frame:GetTop()
+            if l and r and b and tp then
+                local dx, dy = H:SnapDelta(l * s, r * s, b * s, tp * s)
+                if dx ~= 0 or dy ~= 0 then MoverNudge(m, dx, dy) end
+            end
         elseif btn == "RightButton" then
+            if m:Locked() then return end
             H:ResetPosition(m.key)
         end
+        H:RefreshSelection()
     end)
     o:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(m.label, 1, 0.82, 0)
-        GameTooltip:AddLine("Clic izquierdo: arrastrar", 1, 1, 1)
+        GameTooltip:AddLine("Arrastrar: mover (con imán a la grilla)", 1, 1, 1)
+        GameTooltip:AddLine("Clic: elegir y mover con las flechas", 1, 1, 1)
         GameTooltip:AddLine("Clic derecho: volver a la posición por defecto", 1, 1, 1)
+        if m.protected then GameTooltip:AddLine("En combate queda bloqueado.", 1, 0.5, 0.5) end
         GameTooltip:Show()
     end)
     o:SetScript("OnLeave", function() GameTooltip:Hide() end)
     m.overlay = o
     return o
+end
+
+function H:RefreshMoveLook()
+    if not self.moveMode then return end
+    for _, key in ipairs(self.moverOrder) do OverlayLook(self.movers[key]) end
+    self:EachFeature(function(f, key)
+        if f.OnMoveLook then
+            local ok, err = pcall(f.OnMoveLook, f)
+            if not ok then H:Print("|cffff4040ERROR en " .. key .. ":|r " .. tostring(err)) end
+        end
+    end)
+    self:RefreshSelection()
 end
 
 function H:SetMoveMode(on)
@@ -621,6 +907,7 @@ function H:SetMoveMode(on)
             local o = GetOverlay(m)
             o:ClearAllPoints()
             o:SetAllPoints(m.frame)
+            OverlayLook(m)
             o:Show()
         elseif m.overlay then
             if m.overlay.moving then
@@ -632,12 +919,23 @@ function H:SetMoveMode(on)
             m.overlay:Hide()
         end
     end
+    self:EachFeature(function(f, key)
+        if f.OnMoveMode then
+            local ok, err = pcall(f.OnMoveMode, f, self.moveMode)
+            if not ok then H:Print("|cffff4040ERROR en " .. key .. ":|r " .. tostring(err)) end
+        end
+    end)
     if self.moveMode then
         guide:Show(); toolbar:Show()
         hud:SetAlpha(1)
+        local h = self.selected
+        if h and h.IsAvailable and not h:IsAvailable() then self:Select(nil) end
     else
         guide:Hide(); toolbar:Hide()
+        if self.selected then self:Select(nil) end
     end
+    self:UpdateNudgeBindings()
+    self:RefreshSelection()
 end
 
 ---------------------------------------------------------------------------
@@ -710,6 +1008,19 @@ function H:CopyProfileFrom(key)
     if not src or not src.data then return end
     ReplaceDB(DeepCopy(src.data))
     self:Print("configuración copiada de " .. key .. ".")
+end
+
+-- Solo las posiciones (de ForeverHUD y de los marcos de Blizzard)
+function H:CopyPositionsFrom(key)
+    local src = Store()[key]
+    if not src or not src.data then return end
+    self.db.pos = DeepCopy(src.data.pos or {})
+    self.db.blizz = DeepCopy(src.data.blizz or {})
+    CopyDefaults(self.defaults, self.db)
+    self:ApplyAll()
+    self:SnapshotProfile()
+    if self.Config then self.Config:RefreshAll() end
+    self:Print("posiciones copiadas de " .. key .. ".")
 end
 
 function H:DeleteStoredProfile(key)
@@ -804,14 +1115,20 @@ ev:SetScript("OnEvent", function(self, event, ...)
         CheckVehicle()
         UpdateAll()
     elseif event == "PLAYER_REGEN_DISABLED" then
+        -- Todavia no hay bloqueo de combate: se sueltan las flechas ahora
+        H:UpdateNudgeBindings(true)
         if H.moveMode then
-            H:SetMoveMode(false)
-            H:Print("modo mover cerrado al entrar en combate.")
+            H:RefreshMoveLook()
+            H:Print("en combate: barras de acción, marcos de unidad y grupo quedan bloqueados hasta salir de combate.")
         end
     elseif event == "PLAYER_REGEN_ENABLED" then
         if H.pendingPositions then
             H.pendingPositions = nil
             H:ApplyPositions()
+        end
+        if H.moveMode then
+            H:UpdateNudgeBindings()
+            H:RefreshMoveLook()
         end
     elseif event == "PLAYER_LOGOUT" then
         H:SnapshotProfile()
@@ -876,7 +1193,7 @@ SlashCmdList["FOREVERHUD"] = function(msg)
     else
         H:Print("comandos:")
         H:Print("  /fhud                - abrir la configuración")
-        H:Print("  /fhud mover | lock   - modo mover (todo a la vez)")
+        H:Print("  /fhud mover | lock   - modo mover (todo lo de la pantalla)")
         H:Print("  /fhud scale 1.2      - tamaño (0.5 a 2)")
         H:Print("  /fhud fade on|off    - atenuar fuera de combate")
         H:Print("  /fhud swing on|off   - temporizador de golpe blanco")

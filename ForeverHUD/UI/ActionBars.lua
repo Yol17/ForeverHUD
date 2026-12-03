@@ -206,9 +206,11 @@ function F:Apply()
     end
 
     -- Mascota, posturas/formas, tótems y control mental: arriba de las filas
+    -- (salvo lo que hayas movido a mano en el modo mover)
     if db.moveExtras then
         local top = anchor
-        if ShapeshiftButton1 then
+        local function Mine(key) return not (H.Screen and H.Screen:IsCustom(key)) end
+        if ShapeshiftButton1 and Mine("stance") then
             ShapeshiftButton1:ClearAllPoints()
             ShapeshiftButton1:SetPoint("BOTTOMLEFT", top, "TOPLEFT", 0, 6)
         end
@@ -216,16 +218,16 @@ function F:Apply()
             PossessButton1:ClearAllPoints()
             PossessButton1:SetPoint("BOTTOMLEFT", top, "TOPLEFT", 0, 6)
         end
-        if MultiCastActionBarFrame then
+        if MultiCastActionBarFrame and Mine("totem") then
             MultiCastActionBarFrame:ClearAllPoints()
             MultiCastActionBarFrame:SetPoint("BOTTOMLEFT", top, "TOPLEFT", -4, 2)
         end
-        if PetActionButton1 then
+        if PetActionButton1 and Mine("pet") then
             -- 10 botones de 30 con 8 de separacion = 372
             PetActionButton1:ClearAllPoints()
             PetActionButton1:SetPoint("BOTTOMLEFT", top, "TOPRIGHT", -372, 6)
         end
-        if CastingBarFrame then
+        if CastingBarFrame and Mine("castbar") then
             CastingBarFrame:ClearAllPoints()
             CastingBarFrame:SetPoint("BOTTOM", top, "TOP", 0, 58)
         end
@@ -308,7 +310,7 @@ function F:BuildPage(C, p)
         "Si está apagado, Blizzard las deja en su lugar de siempre y pueden quedar encima de las filas.")
     y = y - 34
     C:Text(p, 0, y, "En combate el juego no deja mover botones de acción: los cambios se aplican al salir de combate. " ..
-        "Para ubicar las barras, el menú y las bolsas usá el modo mover.", nil)
+        "Para ubicar las barras, el menú y las bolsas usá el modo mover. Lo que muevas a mano (mascota, posturas, tótems, casteo) deja de acomodarse solo.", nil)
 end
 
 function F:ConfigPages()

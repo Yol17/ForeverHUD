@@ -1,4 +1,4 @@
-ForeverHUD v1.3.0 - WotLK 3.3.5a
+ForeverHUD v1.4.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -59,11 +59,29 @@ avisa al entrar en combate si no lo tenes. Abajo aparecen los buffs
 cortos que te entraron en la sesion, para agregarlos con un clic.
 /fhud buffs escribe en el chat tus buffs actuales con su ID.
 
-MODO MOVER
-/fhud mover (o el boton "Modo mover"): aparece una grilla y cada
-elemento se marca en verde. Arrastrar con clic izquierdo; clic derecho
-lo devuelve a su lugar. "Listo" o /fhud lock para terminar.
-Se cierra solo si entras en combate.
+MODO MOVER (TODO LO DE LA PANTALLA)
+/fhud mover, el boton "Modo mover" o clic derecho en el boton del
+minimapa: aparece una grilla y cada elemento muestra un recuadro con
+su nombre. Verde = ForeverHUD. Azul = marcos de Blizzard.
+- Arrastrar con clic izquierdo (con iman a la grilla y a los bordes).
+- Clic: elegirlo. Despues se mueve con las flechas de a 1 pixel
+  (Shift + flecha = 10). En la ventana del modo mover se le cambia la
+  escala, la transparencia, se lo oculta o vuelve a su lugar ("Original").
+- Clic derecho: vuelve a su lugar original.
+- "Restablecer todo" devuelve todo (ForeverHUD y Blizzard) a su lugar.
+Se puede mover: barras de accion (cada una), mascota, posturas/formas,
+totems, menu, bolsas, experiencia, reputacion, jugador, mascota, objetivo,
+foco, grupo, jefes, runas, barra de casteo, buffs y debuffs (con los
+venenos), minimapa, seguimiento de misiones, chat, durabilidad, asiento
+de vehiculo, tiradas de botin, marcador JcJ, errores, avisos de banda y
+emotes de jefe. Con las barras apiladas activas, la principal y las
+inferiores se mueven juntas (recuadro "Barras de accion").
+Si Blizzard los reacomoda (vehiculo, experiencia, etc.) vuelven solos
+a donde los dejaste. Todo se guarda por personaje; en la pagina
+Pantalla se pueden copiar solo las posiciones de otro personaje.
+En combate el modo mover sigue abierto, pero el juego no deja tocar
+barras de accion, marcos de unidad ni grupo: quedan en rojo hasta
+salir de combate. Lo demas se sigue pudiendo mover.
 
 QUE HACE
 - HUD central, panel oscuro con borde dorado (estilo WoW: Forever).
@@ -86,7 +104,7 @@ MODULO PICARO
 COMANDOS
 /fhud              abrir la configuracion
 /fhud help         lista de comandos
-/fhud mover        modo mover   (/fhud lock para terminar)
+/fhud mover        modo mover, todo lo de la pantalla (/fhud lock para terminar)
 /fhud scale 1.2    tamaño (0.5 a 2)
 /fhud fade on|off  atenuar fuera de combate
 /fhud swing on|off swing timer

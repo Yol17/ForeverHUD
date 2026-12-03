@@ -2,7 +2,7 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.3.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover con grilla y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio y alertas en pantalla. La v1.3.0 falta probarla en el juego.
+**Estado actual (v1.4.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio y alertas en pantalla. Las v1.3.0 y v1.4.0 faltan probarlas en el juego.
 
 ---
 
@@ -29,7 +29,7 @@ Interface\AddOns\
       CastBar.lua             casteo del objetivo y del foco
       Alerts.lua (hecho)      alertas en pantalla
     UI\
-      Minimap.lua  ActionBars.lua  (hechos)
+      Minimap.lua  ActionBars.lua  Screen.lua  (hechos)
       UnitFrames.lua  Nameplates.lua  Skins.lua  Tooltips.lua  Bags.lua
     QoL\
       Vendor.lua              reparar y vender basura
@@ -46,6 +46,14 @@ Interface\AddOns\
 
 - Ventana `/fhud config`, también accesible desde Interfaz > AddOns, con casillas, deslizadores y colores por módulo.
 - **Modo mover:** desbloquea todos los elementos a la vez para acomodarlos arrastrando, con una guía en pantalla.
+- **Mover todo lo de la pantalla** (**hecho, v1.4.0**; no solo lo de ForeverHUD): con el modo mover activo, cada elemento muestra un recuadro con su nombre y se puede arrastrar.
+  - **Qué se puede mover:** barras de acción (cada una por separado), barra de mascota y de posturas, minimapa, marcos de jugador, objetivo, foco y grupo, barra de casteo propia, buffs y debuffs, seguimiento de misiones, chat, menú y bolsas, barra de experiencia y reputación, durabilidad, asiento de vehículo, tiradas de botín y ventanas de avisos.
+  - **Por cada elemento:** escala propia, transparencia, ocultar y volver a su lugar original.
+  - **Ayudas:** grilla con imán para alinear, flechas del teclado para moverlo de a un píxel y botón "Restablecer todo".
+  - Las posiciones se guardan en el perfil del personaje y se pueden copiar a otro.
+  - Las posiciones se reaplican cuando Blizzard intenta reacomodar sus marcos (por ejemplo, al aparecer la barra de vehículo o la de experiencia), para que no vuelvan solos a su lugar.
+  - Limitación del 3.3.5a: los marcos protegidos (barras de acción, marcos de unidad, grupo) no se pueden mover durante el combate. Si se activa el modo mover en combate, esos quedan bloqueados (en rojo) hasta salir de combate.
+  - Cómo quedó (v1.4.0): recuadros verdes para ForeverHUD y azules para Blizzard. Un clic elige el elemento (flechas de a 1 px, Shift de a 10) y la ventana del modo mover muestra su escala, transparencia, ocultar y "Original". Página **Pantalla** en la configuración, con copia de solo las posiciones desde otro personaje. Con las barras apiladas activas, la principal y las inferiores se mueven juntas; lo que se mueva a mano (mascota, posturas, tótems, casteo) deja de acomodarse solo.
 - **Perfiles:** la configuración se guarda por personaje, con opción de copiarla de otro personaje.
 - Escala general, transparencia, atenuado fuera de combate y sonidos.
 - **Botón en el minimapa** con el ícono de ForeverHUD y borde dorado:
@@ -231,6 +239,7 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 | 1 | Ventana de configuración y modo mover, más los ajustes al HUD actual (**hecho, v1.1.0**; el brillo a 5 combos queda para Alertas) | Medio | Ordena todo lo que viene después |
 | 1b | Botón del minimapa y barras de acción apiladas al medio (**hecho, v1.2.0**) | Chico | Completa la etapa 1 |
 | 2 | Alertas en pantalla (**hecho, v1.3.0**) | Chico | Reusa lo que el HUD ya mide |
+| 2b | Mover todo lo de la pantalla (barras, minimapa, marcos, chat, buffs, misiones, etc.) (**hecho, v1.4.0**) | Medio | Amplía el modo mover que ya existe |
 | 3 | Barra de casteo con Patada | Chico | Muy útil y rápido |
 | 4 | Medidor de amenaza | Chico | La API ya da el dato exacto |
 | 5 | Medidor de daño (solo propio) | Medio | Más simple al ser solo tuyo |
