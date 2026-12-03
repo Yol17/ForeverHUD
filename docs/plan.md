@@ -106,6 +106,21 @@ Todas las clases comparten la base (vida, recurso y swing timer). Cada una suma 
 - Conexión con combate: al apuntar a un jefe aparecen sus tips en pantalla y sus casteos peligrosos activan la alerta de Patada.
 - **Volumen de datos:** hay unas 60 mazmorras y bandas entre Clásico, TBC y WotLK, cargadas a mano. Se empieza por las del rango de nivel actual (Profundidades de Roca Negra y alrededores) y se van sumando. Las posiciones en el mapa son aproximadas.
 
+## 4b. Boss mods (DBM)
+
+Análisis del DBM del usuario (DBM-Warmane 10.1.13 de Zidras, para 3.3.5a):
+
+- **Bandas y mazmorras de TBC y WotLK:** módulos completos, con tiempos reales.
+- **Mazmorras de Clásico:** 112 de 174 archivos usan temporizadores "AI" de relleno, sin tiempos reales. En Profundidades de Roca Negra son 17 de 18, y muchos módulos están comentados (no hacen nada).
+- **Licencia:** DBM-Core trae dos archivos que no coinciden: `LICENSE` dice "All Rights Reserved" y `license.txt` es Creative Commons BY-NC-SA 3.0. Por eso ForeverHUD **no copia código de DBM**. Se conecta a él por sus callbacks públicos y usa los IDs de hechizos y tiempos solo como referencia.
+- Callbacks disponibles: `DBM:RegisterCallback(evento, función)` con `DBM_Pull`, `DBM_Kill`, `DBM_Wipe`, `DBM_TimerStart`, `DBM_TimerStop`, `DBM_TimerUpdate`, `DBM_Announce`, `DBM_SetStage` y `DBM_PlaySound`.
+
+**Plan (camino mixto):**
+1. **Integración con DBM** (si está instalado): `DBM_Pull` abre los tips del jefe en el módulo de mapas, `DBM_Announce` de tipo interrupción enciende la alerta de Patada, y `DBM_Kill` tacha al jefe en la lista de la mazmorra.
+2. **Skin opcional** de las barras y avisos de DBM con el estilo dorado de ForeverHUD.
+3. **Motor propio** (`ForeverHUD_Bosses`) para las mazmorras de Clásico, donde DBM está vacío, empezando por Profundidades de Roca Negra: detección del jefe, avisos de interrupción, barras de cuenta regresiva y aviso de enrage. Los tiempos se afinan con logs de combate del servidor (`/combatlog` → `WoWCombatLog.txt`).
+4. Si algún día se quiere dejar DBM, se migran las instancias de TBC y WotLK al motor propio de a una.
+
 ## 5. Interfaz: resto de la UI
 
 Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la apariencia, así siguen funcionando igual. Cada una se puede apagar por separado.
@@ -139,6 +154,7 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
 | 1 | Ventana de configuración y modo mover, más los ajustes al HUD actual | Medio | Ordena todo lo que viene después |
 | 2 | Mapas de mazmorra: motor y primeras instancias | Grande | Prioridad alta, pedida por el usuario |
 | 3 | Alertas en pantalla | Chico | Reusa lo que el HUD ya mide |
+| 3b | Boss mods: integración con DBM y motor propio para mazmorras de Clásico | Medio | Comparte jefes y tips con los mapas |
 | 4 | Barra de casteo con Patada | Chico | Muy útil y rápido |
 | 5 | Medidor de amenaza | Chico | La API ya da el dato exacto |
 | 6 | Medidor de daño (solo propio) | Medio | Más simple al ser solo tuyo |
