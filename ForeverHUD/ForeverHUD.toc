@@ -1,8 +1,8 @@
 ## Interface: 30300
 ## Title: |cffe6c34cForever|rHUD
-## Notes: HUD de combate estilo WoW: Forever. Configuración con /fhud. Alertas en pantalla. Barra de casteo del objetivo y del foco con aviso de interrupción. Mover todo lo de la pantalla. Módulos por clase (por ahora: Pícaro).
+## Notes: HUD de combate estilo WoW: Forever. Configuración con /fhud. Alertas en pantalla. Barra de casteo del objetivo y del foco con aviso de interrupción. Medidor de amenaza arriba de la vida. Mover todo lo de la pantalla. Módulos por clase (por ahora: Pícaro).
 ## Author: Yoel
-## Version: 1.5.0
+## Version: 1.6.0
 ## SavedVariablesPerCharacter: ForeverHUDDB
 ## SavedVariables: ForeverHUDGlobal
 
@@ -11,6 +11,7 @@ Config.lua
 HUD\Rogue.lua
 Combat\Alerts.lua
 Combat\CastBar.lua
+Combat\Threat.lua
 UI\Minimap.lua
 UI\ActionBars.lua
 UI\Screen.lua

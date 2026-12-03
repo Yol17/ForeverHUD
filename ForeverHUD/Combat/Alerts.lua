@@ -66,6 +66,8 @@ local ALERTS = {
     { key = "weapon",   label = "Proc de armas (Mangosta, Rabiar)",                   sound = "none",  color = { 0.35, 0.85, 1.00 } },
     { key = "trinket",  label = "Abalorio de uso listo (en combate)",                 sound = "tell",  color = { 0.40, 1.00, 0.55 } },
     { key = "lowhp",    label = "Vida baja",                                          sound = "raid",  color = { 1.00, 0.15, 0.15 } },
+    { key = "threat",   label = "Amenaza alta: ¡Vas a sacar aggro!",                  sound = "raid",  color = { 1.00, 0.30, 0.15 } },
+    { key = "aggro",    label = "Sacaste aggro (en grupo)",                           sound = "alarm", color = { 1.00, 0.15, 0.15 } },
     { key = "procs",    label = "Procs de tu lista (página Procs)",                   sound = "bell",  color = { 0.45, 1.00, 0.35 } },
     { key = "missing",  label = "Falta un buff de tu lista al pelear",                sound = "alarm", color = { 1.00, 0.60, 0.15 } },
 }
@@ -81,6 +83,9 @@ local EA_ID = 8647                                               -- Exponer arma
 local function SoundFor(key)
     return DB().sounds[key] or (ALERT_BY_KEY[key] and ALERT_BY_KEY[key].sound) or "none"
 end
+
+-- Para otros modulos (amenaza): sonido elegido de una alerta
+H.AlertSoundFor = SoundFor
 
 local function ClassOK(a) return not a.class or a.class == F.class end
 
