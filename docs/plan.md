@@ -86,13 +86,10 @@ Todas las clases comparten la base (vida, recurso y swing timer). Cada una suma 
 - Usa la API oficial de amenaza de 3.3.5a (`UnitDetailedThreatSituation`), así que es exacta.
 
 ### 3d. Medidor de daño
-- Ventana movible con dos vistas:
-  - **Por habilidad (vos):** daño total, %, golpes, críticos, % de crítico y DPS de cada habilidad, con la mascota sumada aparte.
-  - **Por jugador (grupo/banda):** daño y DPS de cada integrante.
+- Ventana movible con **solo tu daño, por habilidad:** daño total, %, golpes, críticos, % de crítico y DPS de cada habilidad, con la mascota sumada aparte.
 - Segmentos: pelea actual, pelea anterior y total.
 - **Botón Reiniciar** en la ventana, más el comando `/fhud reset meter`.
 - Botón para mandar el resumen al chat de grupo.
-- Limitación: el registro de combate solo ve lo que pasa a unos 50 m. Si alguien está lejos, se pierde parte de su daño, igual que en Recount.
 
 ## 4. Interfaz: mapas de mazmorra
 
@@ -140,11 +137,11 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
 | # | Etapa | Esfuerzo | Por qué en este orden |
 |---|---|---|---|
 | 1 | Ventana de configuración y modo mover, más los ajustes al HUD actual | Medio | Ordena todo lo que viene después |
-| 2 | Alertas en pantalla | Chico | Reusa lo que el HUD ya mide |
-| 3 | Barra de casteo con Patada | Chico | Muy útil y rápido |
-| 4 | Medidor de amenaza | Chico | La API ya da el dato exacto |
-| 5 | Medidor de daño | Grande | Es lo más complejo del combate |
-| 6 | Mapas de mazmorra: motor y primeras instancias | Grande | El motor primero, después datos por tandas |
+| 2 | Mapas de mazmorra: motor y primeras instancias | Grande | Prioridad alta, pedida por el usuario |
+| 3 | Alertas en pantalla | Chico | Reusa lo que el HUD ya mide |
+| 4 | Barra de casteo con Patada | Chico | Muy útil y rápido |
+| 5 | Medidor de amenaza | Chico | La API ya da el dato exacto |
+| 6 | Medidor de daño (solo propio) | Medio | Más simple al ser solo tuyo |
 | 7 | Calidad de vida (reparar, vender, recordatorios, oro) | Chico | Rápido y se nota todos los días |
 | 8 | Marcos de jugador/objetivo/foco y tooltips | Medio | Unifica el estilo |
 | 9 | Nameplates, skin de barras, minimapa y chat | Grande | Mucho trabajo visual |
@@ -152,9 +149,9 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
 | 11 | HUD de las demás clases | Medio por clase | A medida que juegues otras clases |
 | 12 | Más mazmorras, pulido y perfiles | Continuo | — |
 
-## Decisiones (03/12/2026: "todo por ahora, después vamos viendo")
+## Decisiones (03/12/2026)
 
-- **Mazmorras:** todas (Clásico, TBC y WotLK). Se cargan por tandas en este orden: primero las del nivel actual (Profundidades de Roca Negra y alrededores), después el resto de Clásico, TBC y WotLK.
-- **Clases:** las 10, con un módulo HUD para cada una. El Pícaro ya está hecho; las demás se suman por etapas.
-- **Sonidos en alertas:** sí, con los sonidos del juego. Se pueden apagar por alerta desde la configuración.
-- **Medidor de daño:** tuyo (por habilidad) y del grupo/banda (por jugador) desde la primera versión.
+- **Mazmorras:** prioridad alta, pasa a la etapa 2. Al final se cubren todas (Clásico, TBC y WotLK), cargadas por tandas: primero las del nivel actual (Profundidades de Roca Negra y alrededores).
+- **Clases:** el orden no importa; lo importante es que cada una de las 10 tenga su propio HUD.
+- **Sonidos en alertas:** los del juego, con opción de apagarlos por alerta.
+- **Medidor de daño:** solo el tuyo, por habilidad. Sin vista de grupo.
