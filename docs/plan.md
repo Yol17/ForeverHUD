@@ -47,6 +47,10 @@ Interface\AddOns\
 - **Modo mover:** desbloquea todos los elementos a la vez para acomodarlos arrastrando, con una guía en pantalla.
 - **Perfiles:** la configuración se guarda por personaje, con opción de copiarla de otro personaje.
 - Escala general, transparencia, atenuado fuera de combate y sonidos.
+- **Botón en el minimapa** con el ícono de ForeverHUD y borde dorado:
+  - Clic izquierdo: abre la ventana de configuración.
+  - Clic derecho: activa o desactiva el modo mover.
+  - Se arrastra alrededor del minimapa, muestra un tooltip con los atajos y se puede ocultar desde la configuración.
 
 ## 2. HUD por clase
 
@@ -157,6 +161,11 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
 
 - **Marcos de jugador, objetivo y foco** con el estilo dorado: vida en números y %, retrato, clase coloreada, auras propias resaltadas y objetivo del objetivo.
 - **Nameplates:** vida en número, combos encima del enemigo, borde rojo si te está pegando a vos (amenaza) y barra de casteo chica.
+- **Barras de acción apiladas en el medio:** la barra principal y las dos barras inferiores (izquierda y derecha) quedan una arriba de la otra, centradas abajo de la pantalla, en 3 filas de 12 botones.
+  - Se pueden ocultar los grifos y el arte de la barra original, y el menú y las bolsas se reubican al costado.
+  - Se puede elegir el orden de las filas, el tamaño de los botones y la separación.
+  - Usa las barras de Blizzard (solo las mueve), así que los atajos de teclado, las macros y el cambio de páginas siguen igual.
+  - Limitación del 3.3.5a: las barras no se pueden mover durante el combate. Se acomodan al entrar al juego y al salir de combate.
 - **Skin de barras de acción, minimapa y chat:** bordes dorados, minimapa cuadrado opcional, chat más limpio con copiar URL.
 - **Tooltips mejorados:** nivel de objeto, a quién está apuntando el mob y clase coloreada del jugador.
 - **BiS en el tooltip** (estilo BiS Tooltip):
@@ -217,7 +226,7 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 
 | # | Etapa | Esfuerzo | Por qué en este orden |
 |---|---|---|---|
-| 1 | Ventana de configuración y modo mover, más los ajustes al HUD actual | Medio | Ordena todo lo que viene después |
+| 1 | Ventana de configuración, modo mover, botón del minimapa, barras de acción apiladas al medio y ajustes al HUD actual | Medio | Ordena todo lo que viene después |
 | 2 | Mapas de mazmorra: motor y primeras instancias | Grande | Prioridad alta, pedida por el usuario |
 | 3 | Alertas en pantalla | Chico | Reusa lo que el HUD ya mide |
 | 3b | Boss mods: integración con DBM y motor propio para mazmorras de Clásico | Medio | Comparte jefes y tips con los mapas |
