@@ -50,6 +50,9 @@ local function PlayAlertSound(key)
     if not s or not H.db.sound then return end
     if s.sound then PlaySound(s.sound) elseif s.file then PlaySoundFile(s.file) end
 end
+-- Para otros modulos (barra de casteo)
+H.ALERT_SOUNDS = SOUNDS
+H.PlayAlertSound = PlayAlertSound
 
 ---------------------------------------------------------------------------
 -- Alertas disponibles (orden de la pagina de configuracion)
