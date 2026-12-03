@@ -2,7 +2,7 @@
 
 HUD de combate y suite de utilidades para **World of Warcraft WotLK 3.3.5a**, con estilo WoW: Forever (paneles oscuros con borde dorado).
 
-**Versión actual:** 1.2.0, con HUD base (vida, recurso, swing timer), módulo de Pícaro (combos, auras, venenos, cooldowns), ventana de configuración, modo mover, perfiles, botón del minimapa y barras de acción apiladas al medio.
+**Versión actual:** 1.3.0, con HUD base (vida, recurso, swing timer), módulo de Pícaro (combos, auras, venenos, cooldowns), ventana de configuración, modo mover, perfiles, botón del minimapa, barras de acción apiladas al medio y alertas en pantalla.
 
 ## Instalación
 
@@ -25,6 +25,8 @@ HUD de combate y suite de utilidades para **World of Warcraft WotLK 3.3.5a**, co
 | `/fhud cd on\|off` | Fila de cooldowns |
 | `/fhud auras on\|off` | Barras de auras |
 | `/fhud reset` | Configuración por defecto |
+| `/fhud probar` | Mostrar una alerta de prueba |
+| `/fhud buffs` | Tus buffs actuales con su ID (para la lista de procs) |
 
 ## Plan
 

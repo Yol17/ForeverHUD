@@ -2,7 +2,7 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.2.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover con grilla y perfiles por personaje, botón del minimapa y barras de acción apiladas al medio. Funcionando en el juego.
+**Estado actual (v1.3.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover con grilla y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio y alertas en pantalla. La v1.3.0 falta probarla en el juego.
 
 ---
 
@@ -27,7 +27,7 @@ Interface\AddOns\
       Meter.lua               medidor de daño
       Threat.lua              amenaza
       CastBar.lua             casteo del objetivo y del foco
-      Alerts.lua              alertas en pantalla
+      Alerts.lua (hecho)      alertas en pantalla
     UI\
       Minimap.lua  ActionBars.lua  (hechos)
       UnitFrames.lua  Nameplates.lua  Skins.lua  Tooltips.lua  Bags.lua
@@ -102,11 +102,12 @@ Los nombres se leen del cliente por ID de hechizo, así que funcionan en cualqui
 
 ## 3. Combate
 
-### 3a. Alertas en pantalla
-- Texto grande en el centro con sonido opcional y un breve destello.
-- **Pícaro:** 5 combos ("¡FINALIZADOR!"), Hacer picadillo por vencer (menos de 3 s), proc de armas (Mangosta, Rabiar), Volver las tornas, abalorios.
-- **Genérico:** lista editable de procs de cualquier clase, vida baja y "sin veneno/sin buff" al entrar en combate.
+### 3a. Alertas en pantalla (hecho, v1.3.0)
+- Texto grande en el centro (hasta 3 a la vez, con animación), destello en los bordes de la pantalla y sonido del juego elegible por alerta (o sin sonido).
+- **Pícaro:** 5 combos ("¡FINALIZADOR!", con brillo del HUD), Hacer picadillo por vencer (menos de X s, en combate), Volver las tornas y sin veneno al entrar en combate.
+- **Genérico:** proc de armas (Mangosta, Rabiar), abalorio de uso listo, vida baja y una lista editable de procs (por ID o nombre) con dos modos: "al aparecer" y "si falta al pelear". La página Procs muestra los buffs cortos vistos en la sesión para agregarlos con un clic, y `/fhud buffs` lista tus buffs con su ID.
 - Tiempo mínimo entre alertas iguales, para que no saturen.
+- `/fhud probar` muestra una alerta de prueba. Se ubican con el modo mover.
 
 ### 3b. Barra de casteo del objetivo y del foco
 - Barra grande con nombre del hechizo y tiempo restante, en dorado si se puede interrumpir y en gris si no (escudo).
@@ -219,7 +220,7 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 - Barra de energía más alta, con el número más grande.
 - Cooldowns más chicos para que entren en una sola fila, o elegir cuáles mostrar.
 - Nueva posición por defecto, más abajo y lejos del personaje.
-- Brillo del HUD al llegar a 5 combos (se hace junto con las Alertas).
+- Brillo del HUD al llegar a 5 combos (**hecho, v1.3.0**).
 
 ---
 
@@ -229,7 +230,7 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 |---|---|---|---|
 | 1 | Ventana de configuración y modo mover, más los ajustes al HUD actual (**hecho, v1.1.0**; el brillo a 5 combos queda para Alertas) | Medio | Ordena todo lo que viene después |
 | 1b | Botón del minimapa y barras de acción apiladas al medio (**hecho, v1.2.0**) | Chico | Completa la etapa 1 |
-| 2 | Alertas en pantalla | Chico | Reusa lo que el HUD ya mide |
+| 2 | Alertas en pantalla (**hecho, v1.3.0**) | Chico | Reusa lo que el HUD ya mide |
 | 3 | Barra de casteo con Patada | Chico | Muy útil y rápido |
 | 4 | Medidor de amenaza | Chico | La API ya da el dato exacto |
 | 5 | Medidor de daño (solo propio) | Medio | Más simple al ser solo tuyo |

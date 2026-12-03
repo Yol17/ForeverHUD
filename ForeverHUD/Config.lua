@@ -258,7 +258,7 @@ local function BuildGeneral(_, p)
     y = y - 24
     C:Check(p, 0, y, "Sonidos de ForeverHUD",
         function() return db().sound end, function(v) db().sound = v end,
-        "Usa los sonidos del juego. Por ahora suena la ventana de configuración; las alertas (próxima etapa) también lo van a respetar.")
+        "Usa los sonidos del juego: la ventana de configuración y las alertas. Apagado, no suena nada de ForeverHUD. El sonido de cada alerta se elige en la página Alertas.")
     y = y - 40
 
     C:Header(p, 0, y, "Posición")

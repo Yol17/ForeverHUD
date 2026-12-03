@@ -1,4 +1,4 @@
-ForeverHUD v1.2.0 - WotLK 3.3.5a
+ForeverHUD v1.3.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -21,6 +21,9 @@ CONFIGURACION
 - Picaro: colores de los combos, aviso de venenos (y desde cuantos
   minutos avisa), cuales barras de auras mostrar y su color.
 - Interfaz: boton del minimapa y barras de accion apiladas.
+- Alertas: activar, destello, brillo a 5 combos, tamaño, duracion,
+  que avisar y el sonido de cada alerta, umbrales.
+- Procs: tu lista de procs / buffs a vigilar.
 - Perfiles: copiar la configuracion de otro personaje tuyo.
 
 BOTON DEL MINIMAPA
@@ -36,6 +39,25 @@ arriba de las filas. Se elige el orden, el tamaño y la separacion.
 Son los botones de Blizzard (solo se mueven): atajos, macros, paginas
 y la barra de sigilo siguen igual. En combate el juego no deja moverlos:
 los cambios se aplican al salir de combate.
+
+ALERTAS EN PANTALLA
+Texto grande en el centro, destello en los bordes y sonido del juego.
+- Picaro: 5 combos (FINALIZADOR, y el HUD brilla), Hacer picadillo
+  por vencer, Volver las tornas, sin veneno al entrar en combate.
+- Todas las clases: proc de armas (Mangosta, Rabiar), abalorio de
+  uso listo, vida baja, y tu lista de la pagina Procs.
+- Cada alerta se apaga sola y tiene su sonido (clic en el boton de
+  sonido para cambiarlo y escucharlo; puede ser "Sin sonido").
+- Pausa minima entre alertas iguales para que no saturen.
+- Se ubican con el modo mover (elemento "Alertas").
+- /fhud probar muestra una de prueba.
+
+LISTA DE PROCS
+En la pagina Procs: escribir el ID o el nombre exacto del buff y
+"Agregar". "Al aparecer" avisa cuando te entra; "Si falta al pelear"
+avisa al entrar en combate si no lo tenes. Abajo aparecen los buffs
+cortos que te entraron en la sesion, para agregarlos con un clic.
+/fhud buffs escribe en el chat tus buffs actuales con su ID.
 
 MODO MOVER
 /fhud mover (o el boton "Modo mover"): aparece una grilla y cada
@@ -71,6 +93,8 @@ COMANDOS
 /fhud cd on|off    fila de cooldowns
 /fhud auras on|off barras de auras
 /fhud reset        configuracion por defecto
+/fhud probar       alerta de prueba
+/fhud buffs        tus buffs con su ID
 
 ERRORES
 Si algo falla, instalar BugGrabber + BugSack y pasar el texto del error.

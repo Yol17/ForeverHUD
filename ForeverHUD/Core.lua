@@ -5,13 +5,15 @@
 
 ForeverHUD = ForeverHUD or {}
 local H = ForeverHUD
-H.version = "1.2.0"
+H.version = "1.3.0"
 H.modules = {}
 H.features = {}    -- modulos generales (minimapa, barras de accion...), para todas las clases
 H.featureOrder = {}
 H.panels = {}      -- paneles con el estilo (para recolorear borde y fondo)
 H.movers = {}      -- elementos que se pueden mover en el modo mover
 H.moverOrder = {}
+H.commands = {}     -- comandos extra que suman los modulos (/fhud <cmd>)
+H.commandHelp = {}
 
 local floor, format, max, min, abs = math.floor, string.format, math.max, math.min, math.abs
 
@@ -869,6 +871,8 @@ SlashCmdList["FOREVERHUD"] = function(msg)
         db.auras = OnOff(arg, db.auras); H:Print("barras de auras " .. State(db.auras)); Changed()
     elseif cmd == "reset" then
         H:ResetAll()
+    elseif H.commands[cmd] then
+        H.commands[cmd](arg)
     else
         H:Print("comandos:")
         H:Print("  /fhud                - abrir la configuración")
@@ -879,5 +883,6 @@ SlashCmdList["FOREVERHUD"] = function(msg)
         H:Print("  /fhud cd on|off      - fila de cooldowns")
         H:Print("  /fhud auras on|off   - barras de SnD / Ruptura / etc.")
         H:Print("  /fhud reset          - volver a la configuración por defecto")
+        for _, line in ipairs(H.commandHelp) do H:Print(line) end
     end
 end
