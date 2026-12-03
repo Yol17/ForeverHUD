@@ -167,6 +167,35 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
   - Conexión con mapas: en el panel de cada mazmorra, el botín de tu lista BiS aparece resaltado.
   - Datos: listas por clase/spec/fase cargadas a mano, empezando por Pícaro. Van en un addon aparte (`ForeverHUD_BiS`) que se carga solo al usarlo.
 
+## 5b. HUD de banda
+
+Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud raid`) y cambia según el tamaño del grupo (5, 10, 25, 40) y tu rol.
+
+**Marcos de banda (estilo Grid/VuhDo, con el borde dorado):**
+- Grilla compacta por grupo, coloreada por clase, con la vida que le falta a cada uno en número.
+- **Borde rojo con aggro**, gris si está fuera de rango, y marcas de muerto, fantasma o desconectado.
+- **Debuffs que vos podés limpiar** resaltados con el color del tipo (magia, maldición, veneno, enfermedad), según tu clase.
+- Íconos del rastreador de auras (punto 2b) en cada integrante, como Alma debilitada, Mareas vivas, Señal de luz o Abstención.
+- Íconos de rol (tanque, sanador, DPS) y de marca de banda.
+- **Clic para curar** (click-casting): asignás hechizos a clic izquierdo, derecho, Shift+clic, etc. Se configura fuera de combate, que es lo que permite el juego.
+- Layout más grande para sanadores y más chico para DPS, que se cambia solo según tu spec.
+- Limitación del 3.3.5a: el orden y el tamaño de la grilla no se pueden cambiar en medio del combate (lo protege Blizzard). Se acomoda antes del pull.
+
+**Cooldowns de la banda:**
+- Quién tiene disponible y quién ya usó: Heroísmo/Ansia de sangre, Renacer (resurrección en combate), Supresión de dolor, Espíritu guardián, Mano de sacrificio, Guardián divino, Innervación, Secretos del oficio, Redirección y los muros de los tanques.
+- Barras con lo que le falta a cada uno, leídas del registro de combate.
+
+**Chequeo de buffs (antes del pull):**
+- Quién no tiene frasco, comida, ni los buffs de clase (Reyes, Fortaleza, Marca de lo salvaje, Intelecto, etc.).
+- Resumen del ready check: quién está listo, quién no respondió y quién está lejos.
+
+**Info de la pelea:**
+- Vida del jefe y fase actual (desde DBM, si está instalado).
+- Para sanadores: maná de los demás sanadores.
+- Para tanques: lista de amenaza del jefe.
+
+**Herramientas de líder:** botones de marcas de banda, pull timer (usa el de DBM si está) y cuenta regresiva en el chat de banda.
+
 ## 6. Calidad de vida
 
 - **Reparar automático** al hablar con un vendedor que repara, con opción de usar el banco de la hermandad.
@@ -197,6 +226,7 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
 | 6 | Medidor de daño (solo propio) | Medio | Más simple al ser solo tuyo |
 | 7 | Calidad de vida (reparar, vender, recordatorios, oro) | Chico | Rápido y se nota todos los días |
 | 8 | Marcos de jugador/objetivo/foco, tooltips y BiS en tooltip | Medio | Unifica el estilo; BiS empieza por Pícaro |
+| 8b | HUD de banda: marcos, cooldowns de banda, chequeo de buffs | Grande | Usa los marcos y el rastreador de auras |
 | 9 | Nameplates, skin de barras, minimapa y chat | Grande | Mucho trabajo visual |
 | 10 | Bolsas unificadas | Grande | Reemplaza una parte importante de la UI |
 | 11 | Rastreador de auras y HUD de las demás clases | Medio por clase | El motor primero; después cada clase con su lista |
