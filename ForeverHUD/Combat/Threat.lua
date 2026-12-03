@@ -511,7 +511,7 @@ function F:BuildPage(C, p)
     y = y - 24
     C:Check(p, 0, y, "Mostrar el top del grupo sobre tu objetivo",
         function() return db().list end, function(v) db().list = v; Apply() end,
-        "Solo en grupo o banda. En dorado vos; » marca quién tiene el aggro. Se ubica con el modo mover.")
+        "Solo en grupo o banda. En dorado vos; > marca quién tiene el aggro. Se ubica con el modo mover.")
     C:Slider(p, 300, y + 4, "Filas", 3, 10, 1,
         function() return db().listRows end, function(v) db().listRows = v end, nil, 120)
 end
