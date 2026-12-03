@@ -229,13 +229,13 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 |---|---|---|---|
 | 1 | Ventana de configuración y modo mover, más los ajustes al HUD actual (**hecho, v1.1.0**; el brillo a 5 combos queda para Alertas) | Medio | Ordena todo lo que viene después |
 | 1b | Botón del minimapa y barras de acción apiladas al medio (**hecho, v1.2.0**) | Chico | Completa la etapa 1 |
-| 2 | Mapas de mazmorra: motor y primeras instancias | Grande | Prioridad alta, pedida por el usuario |
-| 3 | Alertas en pantalla | Chico | Reusa lo que el HUD ya mide |
-| 3b | Boss mods: integración con DBM y motor propio para mazmorras de Clásico | Medio | Comparte jefes y tips con los mapas |
-| 4 | Barra de casteo con Patada | Chico | Muy útil y rápido |
-| 5 | Medidor de amenaza | Chico | La API ya da el dato exacto |
-| 6 | Medidor de daño (solo propio) | Medio | Más simple al ser solo tuyo |
-| 7 | Calidad de vida (reparar, vender, recordatorios, oro) | Chico | Rápido y se nota todos los días |
+| 2 | Alertas en pantalla | Chico | Reusa lo que el HUD ya mide |
+| 3 | Barra de casteo con Patada | Chico | Muy útil y rápido |
+| 4 | Medidor de amenaza | Chico | La API ya da el dato exacto |
+| 5 | Medidor de daño (solo propio) | Medio | Más simple al ser solo tuyo |
+| 6 | Calidad de vida (reparar, vender, recordatorios, oro) | Chico | Rápido y se nota todos los días |
+| 7 | Mapas de mazmorra: motor y primeras instancias | Grande | Se dejó para más adelante (decisión del 03/12) |
+| 7b | Boss mods: integración con DBM y motor propio para mazmorras de Clásico | Medio | Va junto con los mapas: comparte jefes y tips |
 | 8 | Marcos de jugador/objetivo/foco, tooltips y BiS en tooltip | Medio | Unifica el estilo; BiS empieza por Pícaro |
 | 8b | HUD de banda: marcos, cooldowns de banda, chequeo de buffs | Grande | Usa los marcos y el rastreador de auras |
 | 9 | Nameplates, skin de barras, minimapa y chat | Grande | Mucho trabajo visual |
@@ -245,7 +245,7 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 
 ## Decisiones (03/12/2026)
 
-- **Mazmorras:** prioridad alta, pasa a la etapa 2. Al final se cubren todas (Clásico, TBC y WotLK), cargadas por tandas: primero las del nivel actual (Profundidades de Roca Negra y alrededores).
+- **Mazmorras:** se dejan para más adelante (etapa 7, junto con los boss mods en la 7b). Al final se cubren todas (Clásico, TBC y WotLK), cargadas por tandas: primero las del nivel actual (Profundidades de Roca Negra y alrededores).
 - **Clases:** el orden no importa; lo importante es que cada una de las 10 tenga su propio HUD.
 - **Sonidos en alertas:** los del juego, con opción de apagarlos por alerta.
 - **Medidor de daño:** solo el tuyo, por habilidad. Sin vista de grupo.
