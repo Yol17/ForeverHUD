@@ -1,0 +1,9 @@
+## Interface: 30300
+## Title: |cffe6c34cForever|rHUD
+## Notes: HUD de combate estilo WoW: Forever. Modulos por clase (por ahora: Picaro).
+## Author: Yoel
+## Version: 1.0.1
+## SavedVariablesPerCharacter: ForeverHUDDB
+
+Core.lua
+Rogue.lua

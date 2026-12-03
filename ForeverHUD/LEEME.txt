@@ -1,0 +1,43 @@
+ForeverHUD v1.0.1 - WotLK 3.3.5a
+================================
+
+INSTALACION
+1. Descomprimir el zip.
+2. Copiar la carpeta "ForeverHUD" a:  World of Warcraft\Interface\AddOns\
+   (tiene que quedar: Interface\AddOns\ForeverHUD\ForeverHUD.toc)
+3. En la pantalla de personajes > AddOns, activar ForeverHUD
+   (si dice "desactualizado", tildar "Cargar addons desactualizados").
+
+QUE HACE
+- HUD central, panel oscuro con borde dorado (estilo WoW: Forever).
+- Vida y recurso (energia/mana/ira/runico) con valores.
+- Swing timer de mano principal y secundaria.
+- Se atenua fuera de combate y vuelve al 100% en combate, al tener
+  un enemigo seleccionado o cuando falta vida/energia.
+- Se oculta solo cuando estas en un vehiculo.
+- No oculta ni reemplaza nada de Blizzard y no captura clics.
+
+MODULO PICARO
+- 5 puntos de combo (se ponen rojos a 5).
+- Barras con tiempo de: Hacer picadillo, Ruptura, Garrote, Envenenar,
+  Ansia de sangre, Exponer armadura y Veneno mortal (con stacks).
+  Solo cuenta TUS debuffs, no los de otro picaro.
+- Aviso de venenos: rojo si falta, amarillo si quedan menos de 3 min.
+- Fila de cooldowns (solo los que conoces): Patada, Golpe en los
+  rinones, Gubia, Ceguera, Desarmar, Evasion, Capa, Esfumarse, Sprint,
+  Secretos, Paso de las sombras, Danza, Subidon, Aluvion, Sangre fria,
+  Preparacion. Azul = falta energia.
+
+COMANDOS
+/fhud              ayuda
+/fhud unlock       desbloquear para mover (arrastrar con click izq.)
+/fhud lock         bloquear
+/fhud scale 1.2    tamano (0.5 a 2)
+/fhud fade on|off  atenuar fuera de combate
+/fhud swing on|off swing timer
+/fhud cd on|off    fila de cooldowns
+/fhud auras on|off barras de auras
+/fhud reset        configuracion por defecto
+
+ERRORES
+Si algo falla, instalar BugGrabber + BugSack y pasar el texto del error.
