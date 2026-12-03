@@ -129,6 +129,13 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
 - **Nameplates:** vida en número, combos encima del enemigo, borde rojo si te está pegando a vos (amenaza) y barra de casteo chica.
 - **Skin de barras de acción, minimapa y chat:** bordes dorados, minimapa cuadrado opcional, chat más limpio con copiar URL.
 - **Tooltips mejorados:** nivel de objeto, a quién está apuntando el mob y clase coloreada del jugador.
+- **BiS en el tooltip** (estilo BiS Tooltip):
+  - Al pasar el mouse sobre un objeto: "BiS para Pícaro Combate (Fase ICC)" o "Alternativa #2 para Asesinato", con el ícono de cada clase/spec para la que sirve.
+  - Dónde cae: jefe, instancia y dificultad (10/25, normal/heroico), o si es de facción, profesión o emblemas.
+  - Fases de WotLK: pre-banda, Naxxramas/T7, Ulduar/T8, Prueba del Cruzado/T9, Ciudadela de la Corona de Hielo/T10 y Sagrario Rubí.
+  - Ventana de lista BiS: tu equipo actual contra el BiS de la fase elegida, marcando lo que ya tenés y lo que te falta.
+  - Conexión con mapas: en el panel de cada mazmorra, el botín de tu lista BiS aparece resaltado.
+  - Datos: listas por clase/spec/fase cargadas a mano, empezando por Pícaro. Van en un addon aparte (`ForeverHUD_BiS`) que se carga solo al usarlo.
 
 ## 6. Calidad de vida
 
@@ -159,7 +166,7 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
 | 5 | Medidor de amenaza | Chico | La API ya da el dato exacto |
 | 6 | Medidor de daño (solo propio) | Medio | Más simple al ser solo tuyo |
 | 7 | Calidad de vida (reparar, vender, recordatorios, oro) | Chico | Rápido y se nota todos los días |
-| 8 | Marcos de jugador/objetivo/foco y tooltips | Medio | Unifica el estilo |
+| 8 | Marcos de jugador/objetivo/foco, tooltips y BiS en tooltip | Medio | Unifica el estilo; BiS empieza por Pícaro |
 | 9 | Nameplates, skin de barras, minimapa y chat | Grande | Mucho trabajo visual |
 | 10 | Bolsas unificadas | Grande | Reemplaza una parte importante de la UI |
 | 11 | HUD de las demás clases | Medio por clase | A medida que juegues otras clases |
