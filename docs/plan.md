@@ -2,7 +2,7 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.2.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover con grilla y perfiles por personaje (v1.1.0, funcionando en el juego). La v1.2.0 suma el botón del minimapa y las barras de acción apiladas al medio; falta probarla en el juego.
+**Estado actual (v1.2.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover con grilla y perfiles por personaje, botón del minimapa y barras de acción apiladas al medio. Funcionando en el juego.
 
 ---
 
