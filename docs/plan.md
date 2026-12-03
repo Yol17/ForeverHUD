@@ -152,9 +152,9 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
 | 11 | HUD de las demás clases | Medio por clase | A medida que juegues otras clases |
 | 12 | Más mazmorras, pulido y perfiles | Continuo | — |
 
-## Pendiente de decidir
+## Decisiones (03/12/2026: "todo por ahora, después vamos viendo")
 
-- Mazmorras para empezar el módulo de mapas.
-- Orden de las otras clases (¿alguna alt?).
-- Sonidos: los del juego o ninguno.
-- Medidor de daño: solo tuyo o también del grupo desde el principio.
+- **Mazmorras:** todas (Clásico, TBC y WotLK). Se cargan por tandas en este orden: primero las del nivel actual (Profundidades de Roca Negra y alrededores), después el resto de Clásico, TBC y WotLK.
+- **Clases:** las 10, con un módulo HUD para cada una. El Pícaro ya está hecho; las demás se suman por etapas.
+- **Sonidos en alertas:** sí, con los sonidos del juego. Se pueden apagar por alerta desde la configuración.
+- **Medidor de daño:** tuyo (por habilidad) y del grupo/banda (por jugador) desde la primera versión.
