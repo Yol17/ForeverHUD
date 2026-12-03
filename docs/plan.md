@@ -65,6 +65,36 @@ Todas las clases comparten la base (vida, recurso y swing timer). Cada una suma 
 | Druida | Cambia con la forma: energía + combos (gato), ira (oso), maná | Rajar, Destrozar, Rejuvenecimiento | Rugido, Innervación |
 | Caballero de la Muerte | Runas (6, con recarga) y poder rúnico | Fiebre de escarcha, Plaga de sangre | Helada mental, Escudo antimagia |
 
+### 2b. Rastreador de auras (estilo WeakAuras liviano)
+
+Un motor común para todas las clases, que muestra buffs y debuffs con su tiempo restante donde haga falta.
+
+- **Qué puede seguir:** cualquier buff o debuff, por ID de hechizo, en vos, objetivo, foco, mouseover y miembros del grupo.
+- **Filtro "solo míos":** muestra únicamente lo que lanzaste vos (por ejemplo, tu Alma debilitada y no la de otro sacerdote).
+- **Formas de mostrarlo:** ícono con contador, barra con tiempo, brillo del ícono o borde, y texto de stacks o cargas.
+- **Avisos:** cuando falta un aura ("¡Sin Escudo de agua!"), cuando está por vencer (menos de X segundos) o cuando entra un proc.
+- **En el grupo:** íconos chicos sobre los marcos de grupo de Blizzard (y sobre los marcos propios cuando estén), para ver de un vistazo a quién no le podés volver a tirar algo.
+- **Lista editable** desde la configuración: agregar o quitar auras sin tocar código. Cada clase trae su lista por defecto (abajo).
+
+**Ejemplo pedido:** el sacerdote ve, en el objetivo y en cada miembro del grupo, el ícono de **Alma debilitada** con los segundos que le quedan (15 s), para saber cuándo puede volver a tirarle Palabra de poder: Escudo.
+
+#### Qué vigila cada clase por defecto
+
+| Clase | En el objetivo / grupo | En vos (procs y buffs) | Generales |
+|---|---|---|---|
+| **Sacerdote** | Alma debilitada, Renovar, Rezo de alivio (quién lo tiene y cargas), Gracia (stacks), Palabra de las sombras: dolor, Toque vampírico, Plaga devoradora | Tiempo prestado, Oleada de luz, Serendipia, Tejido de las sombras (stacks), Fuego interno (cargas) | Maldoliente/Sombra CD |
+| **Paladín** | Señal de luz (en quién y cuánto queda), Juicio activo, **Abstención** (no se puede volver a tirar burbuja/Imposición de manos/Mano de protección) | Arte de la guerra, Infusión de luz, Escudo sagrado (cargas), Sello activo | Ira vengativa, Escudo divino |
+| **Guerrero** | Desgarrar, Hender armadura (5 stacks), Grito desmoralizador, Atronador | Gusto por la sangre, Muerte súbita, Oleada de sangre, Espada y escudo, Enfurecer | Represalia, Muro de escudo |
+| **Cazador** | Picadura de serpiente, Marca del cazador, Disparo explosivo, Redirección (a quién) | Cerrar y cargar, Disparo firme mejorado, Ira bestial | Vida y felicidad de la mascota |
+| **Chamán** | Escudo de tierra (cargas), Mareas vivas en el grupo, Choque de llamas | Arma vorágine (5 stacks), Ondas de marea, Escudo de agua/relámpago | Duración de cada tótem, **Agotamiento/Saciado** tras Ansia de sangre/Heroísmo |
+| **Mago** | Bomba viviente, Abrasar mejorado (stacks) | Racha caliente, Andanada de proyectiles, Cerebro congelado, Dedos de escarcha, Explosión arcana (stacks) | **Hipotermia** (bloqueo de Bloque de hielo) |
+| **Brujo** | Corrupción, Agonía/Perdición, Inmolar, Aflicción inestable, Embrujo, Maldición de los elementos | Diezmar, Núcleo fundido (stacks), Contragolpe, Erradicación | Fragmentos de alma |
+| **Druida** | Rajar, Destrozar, Mutilar, Fuego feérico, Fuego lunar, Enjambre de insectos; en el grupo: Rejuvenecimiento, Recrecimiento, Flor de vida (stacks) | Rugido salvaje, Eclipse solar/lunar (y su recarga interna), Claridad | Combos en forma de gato |
+| **Caballero de la Muerte** | Fiebre de escarcha, Plaga de sangre (con tiempo para no dejarlas caer) | Máquina de matar, Escarcha (Rime), Fatalidad súbita, Escudo de hueso (cargas), Desolación | Runas y su recarga |
+| **Pícaro** (hecho) | Ruptura, Garrote, Exponer armadura, Veneno mortal (stacks) | Hacer picadillo, Envenenar, Ansia de sangre | Venenos en las armas |
+
+Los nombres se leen del cliente por ID de hechizo, así que funcionan en cualquier idioma. Las listas se pueden ampliar en cualquier momento.
+
 ## 3. Combate
 
 ### 3a. Alertas en pantalla
@@ -169,7 +199,7 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
 | 8 | Marcos de jugador/objetivo/foco, tooltips y BiS en tooltip | Medio | Unifica el estilo; BiS empieza por Pícaro |
 | 9 | Nameplates, skin de barras, minimapa y chat | Grande | Mucho trabajo visual |
 | 10 | Bolsas unificadas | Grande | Reemplaza una parte importante de la UI |
-| 11 | HUD de las demás clases | Medio por clase | A medida que juegues otras clases |
+| 11 | Rastreador de auras y HUD de las demás clases | Medio por clase | El motor primero; después cada clase con su lista |
 | 12 | Más mazmorras, pulido y perfiles | Continuo | — |
 
 ## Decisiones (03/12/2026)
