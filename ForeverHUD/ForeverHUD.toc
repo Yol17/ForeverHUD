@@ -2,10 +2,12 @@
 ## Title: |cffe6c34cForever|rHUD
 ## Notes: HUD de combate estilo WoW: Forever. Configuración con /fhud. Módulos por clase (por ahora: Pícaro).
 ## Author: Yoel
-## Version: 1.1.0
+## Version: 1.2.0
 ## SavedVariablesPerCharacter: ForeverHUDDB
 ## SavedVariables: ForeverHUDGlobal
 
 Core.lua
 Config.lua
 HUD\Rogue.lua
+UI\Minimap.lua
+UI\ActionBars.lua

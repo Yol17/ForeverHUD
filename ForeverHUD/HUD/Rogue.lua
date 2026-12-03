@@ -110,7 +110,7 @@ function M:Create(hud, top, bottom)
     self.cdRow = cdRow
     self.cdButtons = {}
     self.activeCDs = {}
-    H:RegisterMover("cd", "Cooldowns", cdRow, function() return H.db.cds and H.db.cdDetached end)
+    H:RegisterMover("cd", "Cooldowns", cdRow, function() return H.db.cds and H.db.cdDetached end, { scaled = true })
 
     -- Eventos propios del modulo
     local ev = CreateFrame("Frame")

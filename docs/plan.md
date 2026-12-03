@@ -2,7 +2,7 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.1.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover con grilla y perfiles por personaje. Funcionando en el juego.
+**Estado actual (v1.2.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover con grilla y perfiles por personaje (v1.1.0, funcionando en el juego). La v1.2.0 suma el botón del minimapa y las barras de acción apiladas al medio; falta probarla en el juego.
 
 ---
 
@@ -29,6 +29,7 @@ Interface\AddOns\
       CastBar.lua             casteo del objetivo y del foco
       Alerts.lua              alertas en pantalla
     UI\
+      Minimap.lua  ActionBars.lua  (hechos)
       UnitFrames.lua  Nameplates.lua  Skins.lua  Tooltips.lua  Bags.lua
     QoL\
       Vendor.lua              reparar y vender basura
@@ -227,7 +228,7 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 | # | Etapa | Esfuerzo | Por qué en este orden |
 |---|---|---|---|
 | 1 | Ventana de configuración y modo mover, más los ajustes al HUD actual (**hecho, v1.1.0**; el brillo a 5 combos queda para Alertas) | Medio | Ordena todo lo que viene después |
-| 1b | Botón del minimapa y barras de acción apiladas al medio | Chico | Completa la etapa 1 |
+| 1b | Botón del minimapa y barras de acción apiladas al medio (**hecho, v1.2.0**) | Chico | Completa la etapa 1 |
 | 2 | Mapas de mazmorra: motor y primeras instancias | Grande | Prioridad alta, pedida por el usuario |
 | 3 | Alertas en pantalla | Chico | Reusa lo que el HUD ya mide |
 | 3b | Boss mods: integración con DBM y motor propio para mazmorras de Clásico | Medio | Comparte jefes y tips con los mapas |

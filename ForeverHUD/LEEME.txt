@@ -1,10 +1,10 @@
-ForeverHUD v1.1.0 - WotLK 3.3.5a
+ForeverHUD v1.2.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
 1. Descomprimir el zip.
 2. BORRAR la carpeta vieja World of Warcraft\Interface\AddOns\ForeverHUD
-   (en esta version Rogue.lua se movio a la carpeta HUD).
+   (asi no quedan archivos de versiones anteriores).
 3. Copiar la carpeta "ForeverHUD" nueva a:  World of Warcraft\Interface\AddOns\
    (tiene que quedar: Interface\AddOns\ForeverHUD\ForeverHUD.toc)
 4. Cerrar el juego por completo y volver a abrirlo.
@@ -20,7 +20,22 @@ CONFIGURACION
   iconos, cuales mostrar, y separarlos del HUD para ubicarlos aparte.
 - Picaro: colores de los combos, aviso de venenos (y desde cuantos
   minutos avisa), cuales barras de auras mostrar y su color.
+- Interfaz: boton del minimapa y barras de accion apiladas.
 - Perfiles: copiar la configuracion de otro personaje tuyo.
+
+BOTON DEL MINIMAPA
+Clic izquierdo: configuracion. Clic derecho: modo mover.
+Se arrastra alrededor del minimapa. Se oculta desde Interfaz.
+
+BARRAS DE ACCION APILADAS
+La barra principal y las dos inferiores quedan una arriba de la otra,
+centradas abajo (activar las inferiores en Esc > Interfaz > Barras de
+accion). Se ocultan los grifos y el fondo, y el menu y las bolsas van
+al costado. Mascota, posturas, totems y la barra de casteo quedan
+arriba de las filas. Se elige el orden, el tamaño y la separacion.
+Son los botones de Blizzard (solo se mueven): atajos, macros, paginas
+y la barra de sigilo siguen igual. En combate el juego no deja moverlos:
+los cambios se aplican al salir de combate.
 
 MODO MOVER
 /fhud mover (o el boton "Modo mover"): aparece una grilla y cada

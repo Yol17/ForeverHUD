@@ -5,8 +5,10 @@
 
 ForeverHUD = ForeverHUD or {}
 local H = ForeverHUD
-H.version = "1.1.0"
+H.version = "1.2.0"
 H.modules = {}
+H.features = {}    -- modulos generales (minimapa, barras de accion...), para todas las clases
+H.featureOrder = {}
 H.panels = {}      -- paneles con el estilo (para recolorear borde y fondo)
 H.movers = {}      -- elementos que se pueden mover en el modo mover
 H.moverOrder = {}
@@ -35,6 +37,9 @@ H.defaults = {
     pos = {
         hud = { "CENTER", "CENTER", 0, -220 },
         cd  = { "CENTER", "CENTER", 0, -330 },
+        bars  = { "BOTTOM", "BOTTOM", 0, 16 },
+        micro = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 14 },
+        bags  = { "BOTTOMRIGHT", "BOTTOMRIGHT", -8, 54 },
     },
     scale = 1,
     alpha = 1,           -- transparencia general
@@ -56,6 +61,17 @@ H.defaults = {
     cdDetached = false,
     cdHidden = {},
     auras = true,        -- barras de auras (modulo de clase)
+    minimap = { show = true, angle = 200 },
+    bars = {
+        enabled = true,      -- barras de accion apiladas al medio
+        hideArt = true,      -- grifos y fondo de la barra original
+        order = "br,bl,main",-- filas de arriba hacia abajo
+        size = 36,
+        gap = 4,
+        moveMicro = true,    -- menu (botones de personaje, hechizos, etc.)
+        moveBags = true,
+        moveExtras = true,   -- mascota, posturas, totems y barra de casteo arriba de las filas
+    },
     rogue = {
         showCombos = true,
         comboColor = { 1, 0.8, 0.15 },
@@ -80,6 +96,17 @@ end
 
 function H:RegisterModule(class, mod)
     self.modules[class] = mod
+end
+
+-- Modulos generales: Create() al entrar, Refresh() al cambiar la configuracion,
+-- ConfigPages() opcional para sumar paginas a la ventana.
+function H:RegisterFeature(key, mod)
+    if not self.features[key] then self.featureOrder[#self.featureOrder + 1] = key end
+    self.features[key] = mod
+end
+
+function H:EachFeature(fn)
+    for _, key in ipairs(self.featureOrder) do fn(self.features[key], key) end
 end
 
 function H.Short(n)
@@ -208,9 +235,13 @@ end
 ---------------------------------------------------------------------------
 -- isActive (opcional): funcion que dice si el elemento se posiciona solo
 -- (por ejemplo, los cooldowns solo cuando estan separados del HUD).
-function H:RegisterMover(key, label, frame, isActive)
+-- opts.protected: tiene botones de Blizzard anclados, no se mueve en combate.
+-- opts.scaled: usa la escala del HUD (sus coordenadas se ajustan al cambiarla).
+function H:RegisterMover(key, label, frame, isActive, opts)
     if not self.movers[key] then self.moverOrder[#self.moverOrder + 1] = key end
-    self.movers[key] = { key = key, label = label, frame = frame, isActive = isActive }
+    opts = opts or {}
+    self.movers[key] = { key = key, label = label, frame = frame, isActive = isActive,
+        protected = opts.protected, scaled = opts.scaled }
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
 end
@@ -224,6 +255,10 @@ function H:ApplyMoverPosition(key)
     if not m then return end
     local p = self.db.pos[key] or self.defaults.pos[key]
     if not p then return end
+    if m.protected and InCombatLockdown() then
+        self.pendingPositions = true -- se aplica al salir de combate
+        return
+    end
     m.frame:ClearAllPoints()
     m.frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
 end
@@ -289,13 +324,18 @@ local function Build()
         b.bar:SetMinMaxValues(0, 1)
     end
 
-    H:RegisterMover("hud", "HUD principal", hud)
+    H:RegisterMover("hud", "HUD principal", hud, nil, { scaled = true })
 
     local mod = H.modules[playerClass]
     if mod then
         H.module = mod
         mod:Create(hud, hp, swingBox)
     end
+
+    H:EachFeature(function(f, key)
+        local ok, err = pcall(f.Create, f)
+        if not ok then H:Print("|cffff4040ERROR en " .. key .. ":|r " .. tostring(err)) end
+    end)
 end
 
 local lastPType
@@ -320,8 +360,9 @@ end
 function H:SetScale(s)
     local old = self.db.scale or 1
     if old ~= s then
-        for _, p in pairs(self.db.pos) do
-            if type(p) == "table" and p[3] then
+        for key, m in pairs(self.movers) do
+            local p = self.db.pos[key]
+            if m.scaled and type(p) == "table" and p[3] then
                 p[3] = p[3] * old / s
                 p[4] = p[4] * old / s
             end
@@ -611,6 +652,12 @@ function H:ApplyAll()
     self:Layout()
     self:ApplyPositions()
     if self.module and self.module.Refresh then self.module:Refresh() end
+    self:EachFeature(function(f, key)
+        if f.Refresh then
+            local ok, err = pcall(f.Refresh, f)
+            if not ok then H:Print("|cffff4040ERROR en " .. key .. ":|r " .. tostring(err)) end
+        end
+    end)
     UpdateAll()
     if self.moveMode then self:SetMoveMode(true) end
 end
@@ -733,7 +780,7 @@ ev:SetScript("OnEvent", function(self, event, ...)
             "UNIT_MAXMANA", "UNIT_MAXRAGE", "UNIT_MAXENERGY", "UNIT_MAXRUNIC_POWER",
             "PLAYER_ENTERING_WORLD", "COMBAT_LOG_EVENT_UNFILTERED",
             "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE",
-            "PLAYER_REGEN_DISABLED", "PLAYER_LOGOUT",
+            "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LOGOUT",
         }) do
             self:RegisterEvent(e)
         end
@@ -758,6 +805,11 @@ ev:SetScript("OnEvent", function(self, event, ...)
         if H.moveMode then
             H:SetMoveMode(false)
             H:Print("modo mover cerrado al entrar en combate.")
+        end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if H.pendingPositions then
+            H.pendingPositions = nil
+            H:ApplyPositions()
         end
     elseif event == "PLAYER_LOGOUT" then
         H:SnapshotProfile()

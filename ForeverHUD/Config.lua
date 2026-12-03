@@ -488,6 +488,11 @@ function C:Build()
     if H.module and H.module.ConfigPages then
         for _, pg in ipairs(H.module:ConfigPages()) do self:AddPage(pg.key, pg.title, pg.build) end
     end
+    H:EachFeature(function(f)
+        if f.ConfigPages then
+            for _, pg in ipairs(f:ConfigPages()) do self:AddPage(pg.key, pg.title, pg.build) end
+        end
+    end)
     self:AddPage("profiles", "Perfiles", BuildProfiles)
 
     local move = CreateFrame("Button", "ForeverHUDConfigMove", win, "UIPanelButtonTemplate")
