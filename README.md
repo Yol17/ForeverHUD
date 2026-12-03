@@ -2,7 +2,7 @@
 
 HUD de combate y suite de utilidades para **World of Warcraft WotLK 3.3.5a**, con estilo WoW: Forever (paneles oscuros con borde dorado).
 
-**Versión actual:** 1.2.0, con HUD base (vida, recurso, swing timer), módulo de Pícaro (combos, auras, venenos, cooldowns), ventana de configuración, modo mover, perfiles, botón del minimapa y barras de acción apiladas al medio.
+**Versión actual:** 1.4.0, con HUD base (vida, recurso, swing timer), módulo de Pícaro (combos, auras, venenos, cooldowns), ventana de configuración, modo mover para todo lo de la pantalla (también los marcos de Blizzard, con grilla con imán y flechas), perfiles, botón del minimapa, barras de acción apiladas al medio y alertas en pantalla.
 
 ## Instalación
 
@@ -18,13 +18,15 @@ HUD de combate y suite de utilidades para **World of Warcraft WotLK 3.3.5a**, co
 |---|---|
 | `/fhud` | Abrir la configuración (también en Interfaz > AddOns) |
 | `/fhud help` | Lista de comandos |
-| `/fhud mover` / `lock` | Modo mover: todos los elementos a la vez, con grilla |
+| `/fhud mover` / `lock` | Modo mover: todo lo de la pantalla (ForeverHUD y Blizzard), con grilla con imán y flechas |
 | `/fhud scale 1.2` | Tamaño (0.5 a 2) |
 | `/fhud fade on\|off` | Atenuar fuera de combate |
 | `/fhud swing on\|off` | Swing timer |
 | `/fhud cd on\|off` | Fila de cooldowns |
 | `/fhud auras on\|off` | Barras de auras |
 | `/fhud reset` | Configuración por defecto |
+| `/fhud probar` | Mostrar una alerta de prueba |
+| `/fhud buffs` | Tus buffs actuales con su ID (para la lista de procs) |
 
 ## Plan
 

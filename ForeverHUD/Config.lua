@@ -258,14 +258,17 @@ local function BuildGeneral(_, p)
     y = y - 24
     C:Check(p, 0, y, "Sonidos de ForeverHUD",
         function() return db().sound end, function(v) db().sound = v end,
-        "Usa los sonidos del juego. Por ahora suena la ventana de configuración; las alertas (próxima etapa) también lo van a respetar.")
+        "Usa los sonidos del juego: la ventana de configuración y las alertas. Apagado, no suena nada de ForeverHUD. El sonido de cada alerta se elige en la página Alertas.")
     y = y - 40
 
     C:Header(p, 0, y, "Posición")
     y = y - 28
     C:Button(p, 0, y, 140, "Modo mover", function() H:SetMoveMode(true) end,
-        "Desbloquea todos los elementos a la vez, con una grilla de guía. También: /fhud mover")
-    C:Button(p, 150, y, 180, "Restablecer posiciones", function() H:ResetPositions() end)
+        "Desbloquea todo a la vez (ForeverHUD y los marcos de Blizzard), con una grilla de guía. También: /fhud mover")
+    C:Button(p, 150, y, 180, "Restablecer todo", function()
+        C:Confirm("¿Devolver TODO a su lugar original? (ForeverHUD y los marcos de Blizzard que moviste)",
+            function() H:ResetPositions() end)
+    end, "Las posiciones, escalas y lo oculto de cada elemento. El resto de la configuración no cambia.")
     y = y - 40
     C:Button(p, 0, y, 260, "Restablecer toda la configuración", function()
         C:Confirm("¿Volver toda la configuración de ForeverHUD de este personaje a los valores por defecto?",
