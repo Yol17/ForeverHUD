@@ -1,7 +1,7 @@
 -- ForeverHUD - Combat\Alerts.lua
 -- Alertas en pantalla: texto grande en el centro, destello en los bordes
 -- y sonido del juego (elegible o apagable por alerta).
--- Picaro: 5 combos (y brillo del HUD), Hacer picadillo por vencer,
+-- Picaro: 5 combos (y brillo del HUD), Hacer picadillo y Exponer armadura por vencer,
 -- Volver las tornas, sin veneno al entrar en combate.
 -- Todas las clases: procs de armas, abalorios de uso, vida baja y una
 -- lista editable de procs / buffs que tienen que estar al pelear.
@@ -21,7 +21,7 @@ H.defaults.alerts = {
     size = 30,          -- tamaño del texto
     duration = 1.6,     -- segundos en pantalla
     throttle = 4,       -- segundos minimos entre dos alertas iguales
-    sndSec = 3,         -- Hacer picadillo: avisar cuando quedan menos de X s
+    sndSec = 3,         -- Hacer picadillo / Exponer armadura: avisar cuando quedan menos de X s
     hpPct = 30,         -- vida baja: por debajo de X %
     off = {},           -- alertas apagadas
     sounds = {},        -- sonido elegido por alerta
@@ -57,6 +57,7 @@ end
 local ALERTS = {
     { key = "finisher", class = "ROGUE", label = "5 combos: ¡FINALIZADOR!",          sound = "raid",  color = { 1.00, 0.45, 0.10 } },
     { key = "snd",      class = "ROGUE", label = "Hacer picadillo por vencer",        sound = "bell",  color = { 1.00, 0.82, 0.20 } },
+    { key = "expose",   class = "ROGUE", label = "Exponer armadura por vencer o caída", sound = "bell", color = { 0.75, 0.75, 0.85 } },
     { key = "tott",     class = "ROGUE", label = "Volver las tornas",                 sound = "ready", color = { 0.95, 0.35, 0.95 } },
     { key = "poison",   class = "ROGUE", label = "Sin veneno al entrar en combate",   sound = "alarm", color = { 1.00, 0.25, 0.25 } },
     { key = "weapon",   label = "Proc de armas (Mangosta, Rabiar)",                   sound = "none",  color = { 0.35, 0.85, 1.00 } },
@@ -72,6 +73,7 @@ for _, a in ipairs(ALERTS) do ALERT_BY_KEY[a.key] = a end
 local WEAPON_PROCS = { [28093] = true, [59620] = true }        -- Mangosta, Rabiar
 local TOTT = { [52910] = true, [52914] = true, [52915] = true } -- Volver las tornas (rangos 1-3)
 local SND_ID = 5171                                              -- Hacer picadillo
+local EA_ID = 8647                                               -- Exponer armadura
 
 local function SoundFor(key)
     return DB().sounds[key] or (ALERT_BY_KEY[key] and ALERT_BY_KEY[key].sound) or "none"
@@ -273,6 +275,7 @@ end
 ---------------------------------------------------------------------------
 local buffs          -- [spellId o nombre] = { name, icon, duration, expires, id }
 local sndName, sndExp, sndWarned
+local eaName, eaExp, eaWarned, eaGUID
 F.recent = {}        -- procs vistos en esta sesion (para agregarlos a la lista)
 
 local function MatchEntry(e, b)
@@ -329,6 +332,31 @@ function F:ScanBuffs()
         end
     end
     buffs = cur
+end
+
+-- Exponer armadura tuya en el objetivo
+function F:ScanTarget(changed)
+    if self.class ~= "ROGUE" or not eaName then return end
+    local guid = UnitGUID("target")
+    local exp
+    if guid and UnitCanAttack("player", "target") then
+        local name, _, _, _, _, duration, expires, caster = UnitAura("target", eaName, nil, "HARMFUL|PLAYER")
+        if name and (not caster or caster == "player") and duration and duration > 0 then exp = expires end
+    end
+    if not changed and not exp and eaExp and guid == eaGUID and UnitAffectingCombat("player")
+        and not UnitIsDead("target") then
+        self:Fire("expose", format("¡%s cayó!", eaName), "fall")
+    end
+    eaExp, eaGUID = exp, guid
+end
+
+function F:CheckExpose(now)
+    if not eaExp or not UnitAffectingCombat("player") then return end
+    local rem = eaExp - now
+    if rem > 0 and rem <= DB().sndSec and eaWarned ~= eaExp then
+        eaWarned = eaExp
+        self:Fire("expose", format("¡%s por vencer!", eaName))
+    end
 end
 
 function F:HasBuff(e)
@@ -425,6 +453,7 @@ function F:Create()
     local _, class = UnitClass("player")
     self.class = class
     sndName = GetSpellInfo(SND_ID)
+    eaName = GetSpellInfo(EA_ID)
 
     anchor = CreateFrame("Frame", "ForeverHUDAlerts", UIParent)
     anchor:SetWidth(420)
@@ -443,13 +472,15 @@ function F:Create()
     end
     ev:SetScript("OnEvent", function(_, event, unit)
         if event == "UNIT_AURA" then
-            if unit == "player" then F:ScanBuffs() end
+            if unit == "player" then F:ScanBuffs()
+            elseif unit == "target" then F:ScanTarget(false) end
         elseif event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
             if unit == "player" then F:CheckHealth() end
         elseif event == "UNIT_COMBO_POINTS" then
             if unit == "player" then F:CheckCombo(true) end
         elseif event == "PLAYER_TARGET_CHANGED" then
             F:CheckCombo(false)
+            F:ScanTarget(true)
         elseif event == "PLAYER_REGEN_DISABLED" then
             F:OnCombatStart()
         elseif event == "PLAYER_ENTERING_WORLD" then
@@ -469,6 +500,7 @@ function F:Create()
         if acc >= 0.1 then
             acc = 0
             F:CheckSnD(now)
+            F:CheckExpose(now)
         end
         if accT >= 0.25 then
             accT = 0
@@ -604,7 +636,7 @@ function F:BuildAlertsPage(C, p)
                 function() return not db().off[a.key] end,
                 function(v) db().off[a.key] = (not v) or nil end)
             SoundButton(C, p, 300, y - 1, a.key)
-            y = y - 26
+            y = y - 24
         end
     end
     y = y - 6
@@ -613,10 +645,10 @@ function F:BuildAlertsPage(C, p)
     y = y - 24
     local x = 0
     if rogue then
-        C:Slider(p, x, y, "Picadillo: avisar con", 1, 6, 1,
+        C:Slider(p, x, y, "Avisar al vencer con", 1, 6, 1,
             function() return db().sndSec end, function(v) db().sndSec = v end,
             function(v) return floor(v + 0.5) .. " s" end, 130,
-            "Avisa cuando a Hacer picadillo le quedan menos de estos segundos (solo en combate).")
+            "Avisa cuando a Hacer picadillo o a tu Exponer armadura les quedan menos de estos segundos (solo en combate).")
         x = 155
     end
     C:Slider(p, x, y, "Vida baja", 10, 60, 5,

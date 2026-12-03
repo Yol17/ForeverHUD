@@ -43,7 +43,7 @@ los cambios se aplican al salir de combate.
 ALERTAS EN PANTALLA
 Texto grande en el centro, destello en los bordes y sonido del juego.
 - Picaro: 5 combos (FINALIZADOR, y el HUD brilla), Hacer picadillo
-  por vencer, Volver las tornas, sin veneno al entrar en combate.
+  por vencer, Exponer armadura por vencer o caida, Volver las tornas, sin veneno al entrar en combate.
 - Todas las clases: proc de armas (Mangosta, Rabiar), abalorio de
   uso listo, vida baja, y tu lista de la pagina Procs.
 - Cada alerta se apaga sola y tiene su sonido (clic en el boton de

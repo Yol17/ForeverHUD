@@ -104,7 +104,7 @@ Los nombres se leen del cliente por ID de hechizo, así que funcionan en cualqui
 
 ### 3a. Alertas en pantalla (hecho, v1.3.0)
 - Texto grande en el centro (hasta 3 a la vez, con animación), destello en los bordes de la pantalla y sonido del juego elegible por alerta (o sin sonido).
-- **Pícaro:** 5 combos ("¡FINALIZADOR!", con brillo del HUD), Hacer picadillo por vencer (menos de X s, en combate), Volver las tornas y sin veneno al entrar en combate.
+- **Pícaro:** 5 combos ("¡FINALIZADOR!", con brillo del HUD), Hacer picadillo por vencer (menos de X s, en combate), Exponer armadura tuya por vencer o caída del objetivo, Volver las tornas y sin veneno al entrar en combate.
 - **Genérico:** proc de armas (Mangosta, Rabiar), abalorio de uso listo, vida baja y una lista editable de procs (por ID o nombre) con dos modos: "al aparecer" y "si falta al pelear". La página Procs muestra los buffs cortos vistos en la sesión para agregarlos con un clic, y `/fhud buffs` lista tus buffs con su ID.
 - Tiempo mínimo entre alertas iguales, para que no saturen.
 - `/fhud probar` muestra una alerta de prueba. Se ubican con el modo mover.
