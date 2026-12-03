@@ -1,12 +1,32 @@
-ForeverHUD v1.0.1 - WotLK 3.3.5a
+ForeverHUD v1.1.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
 1. Descomprimir el zip.
-2. Copiar la carpeta "ForeverHUD" a:  World of Warcraft\Interface\AddOns\
+2. BORRAR la carpeta vieja World of Warcraft\Interface\AddOns\ForeverHUD
+   (en esta version Rogue.lua se movio a la carpeta HUD).
+3. Copiar la carpeta "ForeverHUD" nueva a:  World of Warcraft\Interface\AddOns\
    (tiene que quedar: Interface\AddOns\ForeverHUD\ForeverHUD.toc)
-3. En la pantalla de personajes > AddOns, activar ForeverHUD
-   (si dice "desactualizado", tildar "Cargar addons desactualizados").
+4. Cerrar el juego por completo y volver a abrirlo.
+   Tu configuracion anterior se conserva.
+
+CONFIGURACION
+/fhud abre la ventana (tambien: Esc > Interfaz > AddOns > ForeverHUD).
+- General: escala, transparencia, opacidad del fondo, color del borde,
+  atenuado fuera de combate, sonidos, posiciones.
+- Barras: alto de la vida y del recurso, tamaño del numero de energia,
+  texto de la vida, color de clase, color del recurso, swing timer.
+- Cooldowns: una sola fila (se achican para entrar), tamaño de los
+  iconos, cuales mostrar, y separarlos del HUD para ubicarlos aparte.
+- Picaro: colores de los combos, aviso de venenos (y desde cuantos
+  minutos avisa), cuales barras de auras mostrar y su color.
+- Perfiles: copiar la configuracion de otro personaje tuyo.
+
+MODO MOVER
+/fhud mover (o el boton "Modo mover"): aparece una grilla y cada
+elemento se marca en verde. Arrastrar con clic izquierdo; clic derecho
+lo devuelve a su lugar. "Listo" o /fhud lock para terminar.
+Se cierra solo si entras en combate.
 
 QUE HACE
 - HUD central, panel oscuro con borde dorado (estilo WoW: Forever).
@@ -15,24 +35,22 @@ QUE HACE
 - Se atenua fuera de combate y vuelve al 100% en combate, al tener
   un enemigo seleccionado o cuando falta vida/energia.
 - Se oculta solo cuando estas en un vehiculo.
-- No oculta ni reemplaza nada de Blizzard y no captura clics.
+- No oculta ni reemplaza nada de Blizzard y no captura clics
+  (solo en el modo mover se pueden agarrar los elementos).
 
 MODULO PICARO
-- 5 puntos de combo (se ponen rojos a 5).
+- 5 puntos de combo (cambian de color a 5).
 - Barras con tiempo de: Hacer picadillo, Ruptura, Garrote, Envenenar,
   Ansia de sangre, Exponer armadura y Veneno mortal (con stacks).
   Solo cuenta TUS debuffs, no los de otro picaro.
-- Aviso de venenos: rojo si falta, amarillo si quedan menos de 3 min.
-- Fila de cooldowns (solo los que conoces): Patada, Golpe en los
-  rinones, Gubia, Ceguera, Desarmar, Evasion, Capa, Esfumarse, Sprint,
-  Secretos, Paso de las sombras, Danza, Subidon, Aluvion, Sangre fria,
-  Preparacion. Azul = falta energia.
+- Aviso de venenos: rojo si falta, amarillo si esta por vencer.
+- Fila de cooldowns (solo los que conoces). Azul = falta energia.
 
 COMANDOS
-/fhud              ayuda
-/fhud unlock       desbloquear para mover (arrastrar con click izq.)
-/fhud lock         bloquear
-/fhud scale 1.2    tamano (0.5 a 2)
+/fhud              abrir la configuracion
+/fhud help         lista de comandos
+/fhud mover        modo mover   (/fhud lock para terminar)
+/fhud scale 1.2    tamaño (0.5 a 2)
 /fhud fade on|off  atenuar fuera de combate
 /fhud swing on|off swing timer
 /fhud cd on|off    fila de cooldowns

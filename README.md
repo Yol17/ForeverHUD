@@ -2,21 +2,23 @@
 
 HUD de combate y suite de utilidades para **World of Warcraft WotLK 3.3.5a**, con estilo WoW: Forever (paneles oscuros con borde dorado).
 
-**Versión actual:** 1.0.1, con HUD base (vida, recurso, swing timer) y módulo de Pícaro (combos, auras, venenos, cooldowns).
+**Versión actual:** 1.1.0, con HUD base (vida, recurso, swing timer), módulo de Pícaro (combos, auras, venenos, cooldowns), ventana de configuración, modo mover y perfiles.
 
 ## Instalación
 
 1. En esta página: **Code > Download ZIP**.
-2. Descomprimir y copiar la carpeta `ForeverHUD` (la de adentro) a `World of Warcraft\Interface\AddOns\`.
-3. Tiene que quedar `Interface\AddOns\ForeverHUD\ForeverHUD.toc`.
-4. **Cerrar el juego por completo** y volver a abrirlo (con `/reload` no alcanza para addons nuevos).
+2. Borrar la carpeta `ForeverHUD` vieja de `Interface\AddOns` (en la 1.1.0 cambió la estructura).
+3. Descomprimir y copiar la carpeta `ForeverHUD` (la de adentro) a `World of Warcraft\Interface\AddOns\`.
+4. Tiene que quedar `Interface\AddOns\ForeverHUD\ForeverHUD.toc`.
+5. **Cerrar el juego por completo** y volver a abrirlo (con `/reload` no alcanza para addons nuevos).
 
 ## Comandos
 
 | Comando | Qué hace |
 |---|---|
-| `/fhud` | Ayuda |
-| `/fhud unlock` / `lock` | Mover el HUD |
+| `/fhud` | Abrir la configuración (también en Interfaz > AddOns) |
+| `/fhud help` | Lista de comandos |
+| `/fhud mover` / `lock` | Modo mover: todos los elementos a la vez, con grilla |
 | `/fhud scale 1.2` | Tamaño (0.5 a 2) |
 | `/fhud fade on\|off` | Atenuar fuera de combate |
 | `/fhud swing on\|off` | Swing timer |
