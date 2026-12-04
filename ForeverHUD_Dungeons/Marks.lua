@@ -50,7 +50,7 @@ function D:Bosses(inst)
         list[i] = {
             index = i, data = b, name = b.name, heroic = b.heroic,
             approx = (src == "data") and b.approx or nil, src = src,
-            floor = pos and pos.floor or b.floor,
+            floor = D:Alias(inst, pos and pos.floor or b.floor),
             x = pos and pos.x or b.x, y = pos and pos.y or b.y,
         }
     end
@@ -92,6 +92,16 @@ function D:Marks(inst)
                 floor = m.floor, x = m.x, y = m.y }
         end
     end
+    -- Pisos con el mismo dibujo: se muestran juntos, y las escaleras entre ellos sobran
+    if inst.floorAlias then
+        local out = {}
+        for _, m in ipairs(list) do
+            m.floor = D:Alias(inst, m.floor)
+            if m.to then m.to = D:Alias(inst, m.to) end
+            if not (m.to and m.to == m.floor) then out[#out + 1] = m end
+        end
+        list = out
+    end
     return list
 end
 
@@ -132,6 +142,7 @@ function D:PlayerPos(lazy)
     -- Piso 0: zona de la instancia sin mapa propio (por ejemplo, la entrada de Ulduar)
     if lvl == 0 and (GetNumDungeonMapLevels and GetNumDungeonMapLevels() or 0) > 0 then return nil end
     if lvl == 0 then lvl = 1 end
+    lvl = self:Alias(self.here, lvl)
     local x, y = GetPlayerMapPosition("player")
     if not x or (x == 0 and y == 0) then return nil end
     return lvl, floor(x * 1000 + 0.5) / 10, floor(y * 1000 + 0.5) / 10

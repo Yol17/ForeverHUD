@@ -54,7 +54,7 @@ end
 local function ShownFloor()
     local fl = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 1
     if fl == 0 and (GetNumDungeonMapLevels and GetNumDungeonMapLevels() or 0) == 0 then fl = 1 end
-    return fl
+    return D:Alias(ShownInstance(), fl)
 end
 
 -- Posición en % del mapa; el offset va en la escala propia de la marca
@@ -285,7 +285,8 @@ end
 
 local function DrawFloorBar(inst, fl)
     local n = GetNumDungeonMapLevels and GetNumDungeonMapLevels() or 0
-    if n < 2 then floorBar:Hide(); BlizzardFloorMenu(true); return end
+    if inst.floorAlias then n = D:Floors(inst) end
+    if n < 2 then floorBar:Hide(); BlizzardFloorMenu(n == 0); return end
     BlizzardFloorMenu(false)
     floorBar.inst = inst
     floorBar:SetScale(k)

@@ -22,7 +22,10 @@ D.instances = {
     { key = "hallsoflightning", kind = "dungeon", name = "Cámaras de Relámpagos",    level = "80",    area = 525, file = "HallsofLightning",  floors = 2, wowhead = 4272 },
     { key = "oculus",        kind = "dungeon", name = "El Oculus",                   level = "80",    area = 528, file = "Nexus80",           floors = 4, wowhead = 4228 },
     { key = "utgardepinnacle", kind = "dungeon", name = "Pináculo de Utgarde",       level = "80",    area = 524, file = "UtgardePinnacle",   floors = 2, wowhead = 1196 },
-    { key = "cullingofstratholme", kind = "dungeon", name = "La Matanza de Stratholme", level = "80", area = 521, file = "CoTStratholme",     floors = 2, wowhead = 4100 },
+    { key = "cullingofstratholme", kind = "dungeon", name = "La Matanza de Stratholme", level = "80", area = 521, file = "CoTStratholme",     floors = 1, wowhead = 4100,
+      -- El juego tiene 2 niveles con el mismo dibujo (afuera de la puerta y la
+      -- ciudad): se muestran como un solo piso.
+      floorAlias = { [2] = 1 } },
     { key = "trialofthechampion", kind = "dungeon", name = "Prueba del Campeón",     level = "80",    area = 542, file = "TheArgentColiseum", floors = 1, wowhead = 4723 },
     { key = "forgeofsouls",  kind = "dungeon", name = "La Forja de Almas",           level = "80",    area = 601, file = "TheForgeofSouls",   floors = 1, wowhead = 4809 },
     { key = "pitofsaron",    kind = "dungeon", name = "Foso de Saron",               level = "80",    area = 602, file = "PitofSaron",        floors = 1, wowhead = 4813 },

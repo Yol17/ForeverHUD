@@ -90,12 +90,26 @@ function D:Probe(inst)
     return r
 end
 
+-- Pisos del juego que se muestran como otro (mismo dibujo): devuelve el piso a mostrar
+function D:Alias(inst, f)
+    if inst and inst.floorAlias and f then return inst.floorAlias[f] or f end
+    return f
+end
+
 function D:Floors(inst)
+    local n
     local l = self.db.learned[inst.key]
-    if l and l.floors and l.floors > 0 then return l.floors end
-    local p = self:Probe(inst)
-    if p.floors then return p.floors end
-    return inst.floors or 1
+    if l and l.floors and l.floors > 0 then
+        n = l.floors
+    else
+        local p = self:Probe(inst)
+        n = p.floors or inst.floors or 1
+    end
+    if inst.floorAlias then
+        for _ in pairs(inst.floorAlias) do n = n - 1 end
+        if n < 1 then n = 1 end
+    end
+    return n
 end
 
 function D:FloorName(inst, lvl)
@@ -176,7 +190,7 @@ function D:OnZone()
     if n and n > 0 then l.floors = n end
     self.db.learned[inst.key] = l
     inst.probed = nil
-    self.hereFloor = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 1
+    self.hereFloor = self:Alias(inst, GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 1)
     if DB().autoOpen and lastEntered ~= inst.key then
         lastEntered = inst.key
         self:Open(inst, self.hereFloor)
@@ -715,7 +729,7 @@ function D:UpdatePositions()
         if cur ~= inst then show = false end
     end
     if show then
-        local lvl = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 1
+        local lvl = self:Alias(inst, GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 1)
         if lvl ~= self.hereFloor then
             self.hereFloor = lvl
             self:UpdateStatus()

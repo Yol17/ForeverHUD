@@ -217,11 +217,11 @@ D.data.utgardepinnacle = {
 
 D.data.cullingofstratholme = {
     bosses = {
-        { npc = 26529, name = "Garfio de carne (oleada 5)", floor = 1, x = 49.0, y = 66.0, approx = true },
-        { npc = 26530, name = "Salramm el Esculpecarne (oleada 10)", floor = 1, x = 54.0, y = 66.0, approx = true },
-        { npc = 26532, name = "Señor Crono Época", floor = 1, x = 65.3, y = 25.2, approx = true },
-        { npc = 32273, name = "Corruptor Infinito (heroico, contrarreloj)", heroic = true },
-        { name = "Mal'Ganis", floor = 1, x = 32.0, y = 45.5, approx = true },
+        { npc = 26529, name = "Garfio de carne (oleada 5)", floor = 1, x = 59.5, y = 46.3 },
+        { npc = 26530, name = "Salramm el Esculpecarne (oleada 10)", floor = 1, x = 58.9, y = 38.9 },
+        { npc = 26532, name = "Señor Crono Época", floor = 1, x = 65.7, y = 27.0 },
+        { npc = 32273, name = "Corruptor Infinito (heroico, contrarreloj)", floor = 1, x = 38.6, y = 41.9, heroic = true },
+        { name = "Mal'Ganis", floor = 1, x = 32.0, y = 45.5 },
     },
     marks = {
         { kind = "entrance", floor = 1, x = 50.6, y = 94.0 },
