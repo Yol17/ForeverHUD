@@ -21,6 +21,7 @@ H.defaults.unitframes = {
     text = "both",        -- both | value | pct | none
     classBars = true,     -- vida de los demas jugadores del color de su clase
     className = true,     -- nombre del color de la clase
+    powerText = true,     -- numeros sobre la barra de recurso (mana con %)
     ownAuras = true,      -- resaltar tus auras en objetivo y foco
     tot = true,           -- mostrar el objetivo del objetivo
     focus = true,         -- tambien el foco
@@ -273,11 +274,10 @@ local function Layout(key)
     pb:Show()
     d.name:SetFont(H.FONT, 11, "OUTLINE")
     hb.text:SetFont(H.FONT, round and 10 or 11, "OUTLINE")
-    pb.text:SetText("")
     if not round then
         -- A: compacto, ocupa el lugar del retrato y las barras de Blizzard
         box:SetWidth(188)
-        box:SetHeight(52)
+        box:SetHeight(57)
         box:SetPoint("TOPLEFT", d, "TOPLEFT", right and 6 or 38, -22)
         d.pf:Hide(); d.badge:Hide()
         d.level:Show(); d.tag:Show()
@@ -292,7 +292,8 @@ local function Layout(key)
         hb:SetHeight(18)
         pb:SetPoint("TOPLEFT", hb, "BOTTOMLEFT", 0, -2)
         pb:SetPoint("TOPRIGHT", hb, "BOTTOMRIGHT", 0, -2)
-        pb:SetHeight(9)
+        pb:SetHeight(13)
+        pb.text:SetFont(H.FONT, 9, "OUTLINE")
         return
     end
     -- B: retrato redondo encimado sobre la punta de las barras
@@ -302,7 +303,7 @@ local function Layout(key)
     d.portrait:SetPoint("CENTER", d.pf, "CENTER", 0, 0)
     d.portrait:SetWidth(P * 0.84); d.portrait:SetHeight(P * 0.84)
     box:SetWidth(140)
-    box:SetHeight(42)
+    box:SetHeight(46)
     if right then
         d.pf:SetPoint("TOPLEFT", d, "TOPLEFT", 128, -14)
         box:SetPoint("RIGHT", d.pf, "CENTER", -14, -2)
@@ -320,7 +321,8 @@ local function Layout(key)
     hb:SetHeight(13)
     pb:SetPoint("TOPLEFT", hb, "BOTTOMLEFT", 0, -2)
     pb:SetPoint("TOPRIGHT", hb, "BOTTOMRIGHT", 0, -2)
-    pb:SetHeight(6)
+    pb:SetHeight(10)
+    pb.text:SetFont(H.FONT, 8, "OUTLINE")
     d.level:Hide()
     d.tag:Show()
     d.tag:SetPoint("BOTTOM", d.pf, "TOP", 0, 1)
@@ -363,10 +365,21 @@ local function UpdateDisplay(key)
     if not c.small then
         local pm = UnitPowerMax(unit)
         if pm and pm > 0 then
+            local pv = UnitPower(unit)
             d.power:SetMinMaxValues(0, pm)
-            d.power:SetValue(UnitPower(unit))
+            d.power:SetValue(pv)
             d.power:SetColor(PowerColor(unit))
+            if DB().powerText and mode ~= "none" and not UnitIsDeadOrGhost(unit) then
+                -- Mana con % (lo que importa de un sanador); energia, ira y poder runico solo el valor
+                local isMana = UnitPowerType(unit) == 0
+                local pmode = (mode == "pct" and isMana) and "pct" or ((isMana and not round) and "both" or "value")
+                if isMana and round then pmode = "short" end
+                d.power.text:SetText(ValueText(pv, pm, pmode))
+            else
+                d.power.text:SetText("")
+            end
         else
+            d.power.text:SetText("")
             d.power:SetMinMaxValues(0, 1)
             d.power:SetValue(0)
             d.power:SetColor(0.3, 0.3, 0.3)
@@ -406,7 +419,7 @@ local function HitRect(key, custom)
     if not custom then
         f:SetHitRectInsets(0, 0, 0, 0)
     elseif Style() == "compact" then
-        if c.side == "right" then f:SetHitRectInsets(6, 38, 22, 26) else f:SetHitRectInsets(38, 6, 22, 26) end
+        if c.side == "right" then f:SetHitRectInsets(6, 38, 22, 21) else f:SetHitRectInsets(38, 6, 22, 21) end
     else
         if c.side == "right" then f:SetHitRectInsets(0, 36, 12, 22) else f:SetHitRectInsets(36, 0, 12, 22) end
     end
@@ -644,6 +657,9 @@ function F:ConfigPages()
             { text = "Nada", value = "none" },
         }, function() return db().text end, Set("text"))
         y = y - 50
+        C:Check(p, 0, y, "Números sobre la barra de recurso", function() return db().powerText end, Set("powerText"),
+            "Maná con valor y % (para ver cuánto le queda al sanador); energía, ira y poder rúnico con el valor.")
+        y = y - 26
         C:Check(p, 0, y, "Vida de los demás jugadores del color de su clase", function() return db().classBars end,
             Set("classBars"), "La tuya siempre es verde, para no confundirla con la energía o la ira. " ..
             "Los PNJ van por reacción: rojo enemigo, amarillo neutral, verde amistoso; gris si lo tocó otro.")
