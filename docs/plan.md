@@ -2,7 +2,7 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.7.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada medidor de amenaza arriba de la vida y medidor de daño propio por habilidad. La v1.5.0 ya se probó en el juego y anda bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1 y la v1.7.0.
+**Estado actual (v1.7.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida y medidor de daño propio por habilidad. La v1.5.0 ya se probó en el juego y anda bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1 y la v1.7.0.
 
 ---
 
@@ -59,6 +59,7 @@ Interface\AddOns\
 - **Botón en el minimapa** con el ícono de ForeverHUD y borde dorado:
   - Clic izquierdo: abre la ventana de configuración.
   - Clic derecho: activa o desactiva el modo mover.
+  - Shift+clic: muestra u oculta el medidor de daño (v1.7.0).
   - Se arrastra alrededor del minimapa, muestra un tooltip con los atajos y se puede ocultar desde la configuración.
 
 ## 2. HUD por clase
