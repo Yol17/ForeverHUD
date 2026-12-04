@@ -12,7 +12,8 @@ local H = ForeverHUD
 local GOLD_HEX = "|cffe6c34c"
 local format = string.format
 
-local overlay, holder, toggleBtn, list
+local overlay, holder, toggleBtn, list, floorBar
+local floorBtns = {}
 local bossPool, markPool, rowPool = {}, {}, {}
 local listOpen = true
 local k = 1 -- escala para que todo se vea igual de grande que en el resto de la pantalla
@@ -241,7 +242,85 @@ local function DrawList(inst, fl)
 end
 
 ---------------------------------------------------------------------------
+-- Barra de pisos (reemplaza al desplegable de Blizzard en las instancias de WotLK)
+---------------------------------------------------------------------------
+local function BlizzardFloorMenu(show)
+    local dd = WorldMapLevelDropDown
+    if not dd then return end
+    if show then
+        if dd.fhudHidden then dd.fhudHidden = nil; dd:SetAlpha(1); dd:EnableMouse(true) end
+    else
+        dd.fhudHidden = true
+        dd:SetAlpha(0)
+        dd:EnableMouse(false)
+        if WorldMapLevelDropDownButton then WorldMapLevelDropDownButton:EnableMouse(false) end
+    end
+    if show and WorldMapLevelDropDownButton then WorldMapLevelDropDownButton:EnableMouse(true) end
+end
+
+local function GetFloorBtn(i)
+    if floorBtns[i] then return floorBtns[i] end
+    local b = CreateFrame("Button", nil, floorBar)
+    b:SetWidth(24)
+    b:SetHeight(22)
+    b:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    b.text = b:CreateFontString(nil, "OVERLAY")
+    b.text:SetFont(H.FONT, 12, "OUTLINE")
+    b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.text:SetText(i)
+    b:SetScript("OnClick", function() if SetDungeonMapLevel then SetDungeonMapLevel(i) end end)
+    b:SetScript("OnEnter", function(self)
+        self:SetBackdropBorderColor(1, 1, 1, 1)
+        if not floorBar.inst then return end
+        WorldMapTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        WorldMapTooltip:SetText("Piso " .. i .. ": " .. D:FloorName(floorBar.inst, i), 1, 0.82, 0)
+        if D.here == floorBar.inst and D.hereFloor == i then WorldMapTooltip:AddLine("Estás en este piso", 0.4, 1, 0.4) end
+        WorldMapTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() WorldMapTooltip:Hide(); D:DrawWorldMap() end)
+    floorBtns[i] = b
+    return b
+end
+
+local function DrawFloorBar(inst, fl)
+    local n = GetNumDungeonMapLevels and GetNumDungeonMapLevels() or 0
+    if n < 2 then floorBar:Hide(); BlizzardFloorMenu(true); return end
+    BlizzardFloorMenu(false)
+    floorBar.inst = inst
+    floorBar:SetScale(k)
+    local x = floorBar.label:GetStringWidth() + 14
+    for i = 1, n do
+        local b = GetFloorBtn(i)
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", floorBar, "LEFT", x, 0)
+        x = x + 27
+        local here = D.here == inst and D.hereFloor == i
+        if i == fl then
+            b:SetBackdropColor(0.30, 0.22, 0.06, 0.95)
+            b.text:SetTextColor(1, 0.88, 0.35)
+        else
+            b:SetBackdropColor(0.06, 0.05, 0.04, 0.92)
+            b.text:SetTextColor(0.85, 0.85, 0.85)
+        end
+        if here then
+            b:SetBackdropBorderColor(1, 0.25, 0.2, 1)
+        else
+            b:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], i == fl and 1 or 0.45)
+        end
+        b:Show()
+    end
+    for i = n + 1, #floorBtns do floorBtns[i]:Hide() end
+    floorBar.name:ClearAllPoints()
+    floorBar.name:SetPoint("LEFT", floorBar, "LEFT", x + 6, 0)
+    floorBar.name:SetText(D:FloorName(inst, fl))
+    floorBar:SetWidth(x + 12 + floorBar.name:GetStringWidth() + 6)
+    floorBar:Show()
+end
+
+---------------------------------------------------------------------------
 -- Dibujo
+---------------------------------------------------------------------------
 ---------------------------------------------------------------------------
 function D:DrawWorldMap()
     if not overlay then return end
@@ -301,8 +380,11 @@ function D:DrawWorldMap()
         holder:SetScale(k)
         holder:Show()
         DrawList(inst, fl)
+        DrawFloorBar(inst, fl)
     else
         holder:Hide()
+        floorBar:Hide()
+        BlizzardFloorMenu(true)
     end
     for i = nb + 1, #bossPool do bossPool[i]:Hide() end
     for i = nm + 1, #markPool do markPool[i]:Hide() end
@@ -382,12 +464,33 @@ function D:BuildWorldMap()
 
     listOpen = DB().worldMapList ~= false
 
+    -- Barra de pisos, arriba a la izquierda adentro del mapa
+    floorBar = H:Panel(overlay, 200, 30, 10, true)
+    floorBar:SetBackdropColor(0.03, 0.03, 0.05, 0.88)
+    floorBar:SetPoint("TOPLEFT", overlay, "TOPLEFT", 8, -8)
+    floorBar:SetFrameLevel(overlay:GetFrameLevel() + 10)
+    floorBar:EnableMouse(true)
+    floorBar.label = floorBar:CreateFontString(nil, "OVERLAY")
+    floorBar.label:SetFont(H.FONT, 12, "OUTLINE")
+    floorBar.label:SetPoint("LEFT", floorBar, "LEFT", 9, 0)
+    floorBar.label:SetText(GOLD_HEX .. "Piso|r")
+    floorBar.name = floorBar:CreateFontString(nil, "OVERLAY")
+    floorBar.name:SetFont(H.FONT, 11, "OUTLINE")
+    floorBar.name:SetTextColor(0.85, 0.85, 0.85)
+    floorBar:Hide()
+    -- Blizzard vuelve a mostrar su desplegable al actualizar el mapa: se oculta de nuevo
+    if WorldMapLevelDropDown_Update then
+        hooksecurefunc("WorldMapLevelDropDown_Update", function()
+            if floorBar:IsShown() then BlizzardFloorMenu(false) end
+        end)
+    end
+
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("WORLD_MAP_UPDATE")
     ev:RegisterEvent("DISPLAY_SIZE_CHANGED")
     ev:SetScript("OnEvent", function() if WorldMapFrame:IsShown() then D:DrawWorldMap() end end)
     WorldMapFrame:HookScript("OnShow", function() D:DrawWorldMap() end)
-    WorldMapFrame:HookScript("OnHide", function() holder:Hide() end)
+    WorldMapFrame:HookScript("OnHide", function() holder:Hide(); floorBar:Hide(); BlizzardFloorMenu(true) end)
     -- El mapa del mundo cambia de tamaño (pantalla completa / ventana): redibujar
     WorldMapButton:HookScript("OnSizeChanged", function() if WorldMapFrame:IsShown() then D:DrawWorldMap() end end)
     for _, fn in ipairs({ "WorldMap_ToggleSizeUp", "WorldMap_ToggleSizeDown", "WorldMapFrame_SetFullMapView", "WorldMapFrame_SetQuestMapView" }) do

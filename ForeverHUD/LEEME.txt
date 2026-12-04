@@ -1,4 +1,4 @@
-ForeverHUD v1.14.0 - WotLK 3.3.5a
+ForeverHUD v1.14.1 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -228,6 +228,9 @@ mapas que trae el propio juego.
   achicado, con los tips del jefe en el tooltip. Boton "ForeverHUD
   Jefes" arriba a la derecha: abre o cierra la lista de jefes (clic en
   uno: va a su piso; otra vez: lo abre en ForeverHUD).
+  Arriba a la izquierda, la barra "Piso 1 2 3" de ForeverHUD reemplaza
+  al desplegable de pisos de Blizzard (que en el modo ventana quedaba
+  afuera del mapa); el piso donde estas tiene el borde rojo.
 
 LISTA DE PROCS
 En la pagina Procs: escribir el ID o el nombre exacto del buff y
