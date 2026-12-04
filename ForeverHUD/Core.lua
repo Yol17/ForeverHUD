@@ -5,7 +5,7 @@
 
 ForeverHUD = ForeverHUD or {}
 local H = ForeverHUD
-H.version = "1.5.0"
+H.version = "1.6.1"
 H.modules = {}
 H.features = {}    -- modulos generales (minimapa, barras de accion...), para todas las clases
 H.featureOrder = {}
@@ -376,12 +376,22 @@ local function Build()
         b.bar:SetMinMaxValues(0, 1)
     end
 
+    -- Espacio justo arriba de la vida, para el medidor de amenaza
+    -- (Combat\Threat.lua). El modulo de clase (combos) va arriba de este espacio.
+    -- Vacio mide 1 px y su borde de arriba coincide con el de la vida.
+    local topSlot = CreateFrame("Frame", nil, hud)
+    topSlot:SetWidth(W + 6)
+    topSlot:SetHeight(1)
+    topSlot:SetPoint("BOTTOM", hp, "TOP", 0, -1)
+    topSlot:EnableMouse(false)
+    H.hpBar, H.topSlot = hp, topSlot
+
     H:RegisterMover("hud", "HUD principal", hud, nil, { scaled = true })
 
     local mod = H.modules[playerClass]
     if mod then
         H.module = mod
-        mod:Create(hud, hp, swingBox)
+        mod:Create(hud, topSlot, swingBox)
     end
 
     H:EachFeature(function(f, key)

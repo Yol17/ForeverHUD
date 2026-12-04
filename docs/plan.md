@@ -2,7 +2,7 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.5.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla y barra de casteo del objetivo y del foco con aviso de Patada. Las v1.3.0, v1.4.0 y v1.5.0 faltan probarlas en el juego.
+**Estado actual (v1.6.1):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada y medidor de amenaza arriba de la vida. La v1.5.0 ya se probó en el juego y anda bien; faltan probar la v1.3.0, la v1.4.0 y la v1.6.1.
 
 ---
 
@@ -25,7 +25,7 @@ Interface\AddOns\
       Rogue.lua (hecho)  Warrior.lua  Druid.lua  ...
     Combat\
       Meter.lua               medidor de daño
-      Threat.lua              amenaza
+      Threat.lua (hecho)      amenaza
       CastBar.lua (hecho)     casteo del objetivo y del foco
       Alerts.lua (hecho)      alertas en pantalla
     UI\
@@ -125,11 +125,16 @@ Los nombres se leen del cliente por ID de hechizo, así que funcionan en cualqui
 - **Casteos peligrosos:** lista editable (página Peligrosos) por nombre o ID, con los casteos enemigos vistos en la sesión para sumarlos con un clic. Se ven en rojo y avisan con su sonido y texto. Queda el enganche `F.extraDanger` para que el módulo de mazmorras (etapa 7) cargue los suyos.
 - Opción de ocultar las barras de casteo de Blizzard del objetivo y del foco. Se ubican con el modo mover; `/fhud casteo` muestra una de prueba.
 
-### 3c. Medidor de amenaza
-- Barra con tu % de amenaza sobre el objetivo actual y el foco.
-- Aviso en amarillo al 80% y en rojo al 95% ("¡Vas a sacar aggro!"), con sonido.
-- Sugerencia de clase: en pícaro, "Usá Amago / Secretos del oficio".
-- Lista chica del top 5 de amenaza del grupo sobre el objetivo.
+### 3c. Medidor de amenaza (hecho, v1.6.0; mascotas y % de todos en v1.6.1)
+- **Barra fina justo arriba de tu vida** con tu % de amenaza sobre el objetivo (100% = le sacás el aggro al que lo tiene). Los combos quedan arriba de ella. Se puede separar del HUD y ubicar con el modo mover.
+- Verde, amarillo desde el 80% y rojo desde el 95% (umbrales y colores configurables). Con aggro dice "¡AGGRO!".
+- A la derecha, el % sobre el foco ("F 45%"), en su color. A la izquierda, el de tu mascota ("M 100%"): verde si tiene el aggro, naranja si no.
+- **Mascotas (v1.6.1):** con mascota (cazador, brujo, necrófago), la barra y la lista aparecen también sin grupo, y "¡Sacaste aggro!" avisa si se lo sacás a tu mascota.
+- Aviso "¡Vas a sacar aggro!" al llegar al rojo (una vez; vuelve a avisar al bajar del amarillo) y "¡Sacaste aggro!" en grupo, con su sonido. Usan las alertas en pantalla.
+- Sugerencia de clase en el aviso: el primero que conozcas y tengas listo (pícaro: Amago, Secretos del oficio, Esfumarse; también cazador, mago, sacerdote, brujo, druida y paladín).
+- Lista del top 5 sobre tu objetivo (de 3 a 10 filas) con el **% de cada uno** en su color (100% = le saca el aggro al que lo tiene), color de clase, vos en dorado, las mascotas con "(mascota)" en el color apagado de su dueño y > en quien tiene el aggro. En grupo o banda, o solo con mascota.
+- Por defecto solo aparece en grupo (solo siempre tenés el aggro); se puede activar también sin grupo.
+- Página **Amenaza** en la configuración y `/fhud amenaza` para una prueba.
 - Usa la API oficial de amenaza de 3.3.5a (`UnitDetailedThreatSituation`), así que es exacta.
 
 ### 3d. Medidor de daño
@@ -244,7 +249,7 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 | 2 | Alertas en pantalla (**hecho, v1.3.0**) | Chico | Reusa lo que el HUD ya mide |
 | 2b | Mover todo lo de la pantalla (barras, minimapa, marcos, chat, buffs, misiones, etc.) (**hecho, v1.4.0**) | Medio | Amplía el modo mover que ya existe |
 | 3 | Barra de casteo con Patada (**hecho, v1.5.0**) | Chico | Muy útil y rápido |
-| 4 | Medidor de amenaza | Chico | La API ya da el dato exacto |
+| 4 | Medidor de amenaza arriba de la vida (**hecho, v1.6.0–1.6.1**) | Chico | La API ya da el dato exacto |
 | 5 | Medidor de daño (solo propio) | Medio | Más simple al ser solo tuyo |
 | 6 | Calidad de vida (reparar, vender, recordatorios, oro) | Chico | Rápido y se nota todos los días |
 | 7 | Mapas de mazmorra: motor y primeras instancias | Grande | Se dejó para más adelante (decisión del 03/12) |
