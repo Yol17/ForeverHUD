@@ -191,6 +191,15 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
   - Limitación del 3.3.5a: las barras no se pueden mover durante el combate. Se acomodan al entrar al juego y al salir de combate.
 - **Skin de barras de acción, minimapa y chat:** bordes dorados, minimapa cuadrado opcional, chat más limpio con copiar URL.
 - **Tooltips mejorados:** nivel de objeto, a quién está apuntando el mob y clase coloreada del jugador.
+- **GearScore e item level:**
+  - Cálculo propio del GearScore (la fórmula clásica de 3.3.5a) y del item level promedio. El juego no trae item level promedio en esta versión, así que lo calcula ForeverHUD.
+  - Se muestra en el tooltip de cualquier jugador al pasarle el mouse (con colores por rango, como el GearScore original), en tu panel de personaje y en la ventana de inspeccionar.
+  - Para ver el de otros hay que inspeccionarlos: se hace solo y de a uno por vez cuando están cerca, con una pausa entre consultas para no saturar al servidor. Los valores quedan guardados un rato para no repetir consultas.
+- **Panel de personaje e inspeccionar como en la captura de referencia:**
+  - Número de item level sobre o debajo de cada ícono de equipo, con el borde del color de la calidad (verde, azul, épico, legendario).
+  - Item level promedio y GearScore abajo del panel.
+  - Aviso en rojo de lo que falta: encantamientos, gemas en huecos vacíos y hebilla en el cinturón.
+  - Funciona en tu panel (tecla C) y al inspeccionar a otro jugador.
 - **BiS en el tooltip** (estilo BiS Tooltip):
   - Al pasar el mouse sobre un objeto: "BiS para Pícaro Combate (Fase ICC)" o "Alternativa #2 para Asesinato", con el ícono de cada clase/spec para la que sirve.
   - Dónde cae: jefe, instancia y dificultad (10/25, normal/heroico), o si es de facción, profesión o emblemas.
@@ -259,7 +268,7 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 | 6 | Calidad de vida (reparar, vender, recordatorios, oro) | Chico | Rápido y se nota todos los días |
 | 7 | Mapas de mazmorra: motor y primeras instancias | Grande | Se dejó para más adelante (decisión del 03/12) |
 | 7b | Boss mods: integración con DBM y motor propio para mazmorras de Clásico | Medio | Va junto con los mapas: comparte jefes y tips |
-| 8 | Marcos de jugador/objetivo/foco, tooltips y BiS en tooltip | Medio | Unifica el estilo; BiS empieza por Pícaro |
+| 8 | Marcos de jugador/objetivo/foco, tooltips, BiS en tooltip, GearScore/item level y panel de personaje con item level por objeto | Medio | Unifica el estilo; BiS empieza por Pícaro |
 | 8b | HUD de banda: marcos, cooldowns de banda, chequeo de buffs | Grande | Usa los marcos y el rastreador de auras |
 | 9 | Nameplates, skin de barras, minimapa y chat | Grande | Mucho trabajo visual |
 | 10 | Bolsas unificadas | Grande | Reemplaza una parte importante de la UI |
