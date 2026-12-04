@@ -450,6 +450,7 @@ local function Build()
     D.ui = { win = win, scroll = scroll, child = child, pw = MAP_W * SCALE, ph = MAP_H * SCALE,
         over = over, status = statusText, title = titleText }
     if D.BuildMarks then D:BuildMarks() end
+    if D.BuildPanel then D:BuildPanel() end
 
     H:RegisterMover("dungeonMap", "Mapa de instancia", win, function() return win:IsShown() end)
     win:Hide()
@@ -717,6 +718,7 @@ function D:Open(inst, lvl)
     inst = inst or self.here or self.cur or self.instances[1]
     local changed = self.cur ~= inst
     self.cur = inst
+    if changed then self.expanded = nil end
     titleText:SetText(GOLD_HEX .. inst.name .. "|r  |cff999999" ..
         (inst.kind == "raid" and "Banda" or "Mazmorra") .. ", nivel " .. inst.level .. "|r")
     UIDropDownMenu_SetText(dropdown, inst.name)
@@ -761,6 +763,7 @@ function D:Refresh()
     H:ApplyMoverPosition("dungeonMap")
     if not db.enabled then win:Hide() end
     if win:IsShown() then self:UpdatePositions() end
+    if self.RefreshPanel then self:RefreshPanel() end
 end
 
 ---------------------------------------------------------------------------

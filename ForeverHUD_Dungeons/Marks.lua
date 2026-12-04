@@ -439,6 +439,17 @@ function D:DrawMarks()
     if editLabel then
         if self.editMode then editLabel:Show() else editLabel:Hide() end
     end
+    if self.RefreshPanel then self:RefreshPanel() end
+end
+
+-- Hace titilar la marca de un jefe (desde el panel)
+function D:FlashBoss(index)
+    for _, f in ipairs(pool.boss) do
+        if f:IsShown() and f.boss and f.boss.index == index and not f.boss.extra then
+            if UIFrameFlash then UIFrameFlash(f, 0.2, 0.2, 1.6, true, 0, 0) end
+            return
+        end
+    end
 end
 
 function D:BuildMarks()

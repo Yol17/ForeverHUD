@@ -8,7 +8,8 @@ local H = ForeverHUD
 local F = {}
 H:RegisterFeature("dungeons", F)
 
-H.defaults.pos.dungeonMap = { "CENTER", "CENTER", 0, 40 }
+H.defaults.pos.dungeonMap = { "CENTER", "CENTER", -130, 40 }
+H.defaults.pos.dungeonTips = { "TOP", "TOP", 0, -150 }
 H.defaults.dungeons = {
     enabled = true,
     autoOpen = true,     -- abrir el mapa al entrar a una instancia de WotLK
@@ -16,6 +17,8 @@ H.defaults.dungeons = {
     showGroup = true,    -- puntos del grupo o la banda
     followFloor = true,  -- cambiar solo al piso donde estas
     showMarks = true,    -- jefes, entrada, escaleras, portales y trash
+    showPanel = true,    -- panel de jefes al costado del mapa
+    targetTips = true,   -- tips en pantalla al apuntar a un jefe
     scale = 1,
     alpha = 1,
 }
@@ -145,6 +148,14 @@ function F:BuildPage(C, p)
     C:Check(p, 0, y, "Mostrar marcas (jefes, entrada, escaleras, portales y trash)",
         function() return db().showMarks end, function(v) db().showMarks = v; Apply() end,
         "Las marcas se corrigen solas: al matar a un jefe se guarda dónde estaba, y al subir o bajar de piso se guarda la escalera. También a mano con /fhud marcar y /fhud editor.")
+    y = y - 28
+    C:Check(p, 0, y, "Panel de jefes al costado del mapa (tips y trash)",
+        function() return db().showPanel end, function(v) db().showPanel = v; Apply() end,
+        "Lista de jefes que se tachan al matarlos, con qué hace cada uno, qué interrumpir, de qué alejarse y qué hace cada rol. También con el botón Jefes del mapa.")
+    y = y - 28
+    C:Check(p, 0, y, "Tips en pantalla al apuntar a un jefe",
+        function() return db().targetTips end, function(v) db().targetTips = v end,
+        "Al poner de objetivo a un jefe vivo de la instancia aparece un cuadro con sus tips por unos segundos. Se ubica con el modo mover.")
     y = y - 36
     C:Slider(p, 0, y, "Tamaño de la ventana", 0.6, 1.5, 0.05,
         function() return db().scale end, function(v) db().scale = v; Apply() end,

@@ -1,4 +1,4 @@
-ForeverHUD v1.11.3 - WotLK 3.3.5a
+ForeverHUD v1.12.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -212,7 +212,13 @@ mapas que trae el propio juego.
   /fhud editor              arrastrar marcas en el mapa; clic derecho
                             borra una marca o vuelve un jefe a su lugar
   /fhud exportar            todo lo corregido, para copiarlo y pasarlo
-- Proximamente: panel de jefes con tips, botin y trash.
+- Panel de jefes al costado del mapa (boton Jefes): la lista en orden,
+  tachados al matarlos, y con un clic los tips del jefe (que hace, que
+  interrumpir, de que alejarse y que hace cada rol); ademas se muestra
+  en el mapa. Abajo, el trash peligroso de la instancia.
+- Al poner de objetivo a un jefe vivo aparecen sus tips en pantalla
+  unos segundos (se ubica con el modo mover; se apaga en la pagina Mapas).
+- Proximamente: botin para tu clase en el panel.
 
 LISTA DE PROCS
 En la pagina Procs: escribir el ID o el nombre exacto del buff y
