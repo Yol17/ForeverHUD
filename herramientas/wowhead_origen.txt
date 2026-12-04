@@ -1,0 +1,231 @@
+# Origen de los objetos BiS que no estaban en las referencias, consultado en Wowhead (wotlk) el 04/12/2026.
+# Formato: id|nombre|source|sourcemore (t,ti,n,z,s,dd; entradas separadas por ;). Lo lee herramientas/bisgen.py.
+# Las líneas con nombre entre paréntesis se dedujeron de los objetos vecinos de la misma serie.
+25643|Harold's Rejuvenating Broach|[4]|5,9852,The Ultimate Bloodsport,,,
+28523|Totem of Healing Rains|[2]|1,16457,Maiden of Virtue,3457,,1
+28795|Bladespire Warbands|[2]|1,18831,High King Maulgar,3923,,2
+28823|Eye of Gruul|[2]|1,19044,Gruul the Dragonkiller,3923,,2
+30032|Red Belt of Battle|[1]|6,36390,Red Belt of Battle,,164,
+30063|Libram of Absolute Truth|[2]|1,21217,The Lurker Below,3607,,2
+30872|Chronicle of Dark Secrets|[2]|1,17767,Rage Winterchill,3606,,2
+32235|Cursed Vision of Sargeras|[2]|1,22917,Illidan Stormrage,3959,,
+32345|Dreadboots of the Legion|[2]|1,23420,Essence of Anger,3959,,
+32373|Helm of the Illidari Shatterer|[2]|1,22950,High Nethermancer Zerevor,3959,,
+32387|Idol of the Raven Goddess|[4]|5,11001,Vanquish the Raven God,,,
+32483|The Skull of Gul'dan|[2]|1,22917,Illidan Stormrage,3959,,
+33281|Brooch of Nature's Mercy|[2]|1,23574,Akil'zon,3805,,1
+34180|Felfury Legplates|[2]|,,,4075,,
+34181|Leggings of Calamity|[2]|,,,4075,,
+34186|Chain Links of the Tumultuous Storm|[2]|1,25038,Felmyst,4075,,2
+34188|Leggings of the Immortal Night|[2]|1,25038,Felmyst,4075,,2
+34195|Shoulderpads of Vehemence|[2]|1,25166,Grand Warlock Alythess,4075,,2
+34202|Shawl of Wonderment|[2]|1,25166,Grand Warlock Alythess,4075,,2
+34209|Spaulders of Reclamation|[2]|1,25166,Grand Warlock Alythess,4075,,2
+34210|Amice of the Convoker|[2]|1,25166,Grand Warlock Alythess,4075,,2
+34211|Harness of Carnal Instinct|[2]|,,,4075,,2
+34213|Ring of Hardened Resolve|[2]|,,,4075,,2
+34215|Warharness of Reckless Fury|[2]|,,,4075,,2
+34233|Robes of Faltered Light|[2]|,,,4075,,2
+34240|Gauntlets of the Soothed Soul|[2]|,,,4075,,2
+34241|Cloak of Unforgivable Sin|[2]|1,25315,Kil'jaeden,4075,,2
+34242|Tattered Cape of Antonidas|[2]|1,25315,Kil'jaeden,4075,,2
+34244|Duplicitous Guise|[2]|1,25315,Kil'jaeden,4075,,2
+34332|Cowl of Gul'dan|[2]|1,25315,Kil'jaeden,4075,,2
+34333|Coif of Alleria|[2]|1,25315,Kil'jaeden,4075,,2
+34339|Cowl of Light's Purity|[2]|1,25315,Kil'jaeden,4075,,2
+34340|Dark Conjuror's Collar|[2]|1,25315,Kil'jaeden,4075,,2
+34341|Borderland Paingrips|[2]|1,25315,Kil'jaeden,4075,,2
+34342|Handguards of the Dawn|[2]|1,25315,Kil'jaeden,4075,,2
+34344|Handguards of Defiled Worlds|[2]|1,25315,Kil'jaeden,4075,,2
+34346|Mounting Vengeance|[2]|,,,4075,,
+34347|Wand of the Demonsoul|[2]|,,,4075,,
+34348|Wand of Cleansing Light|[2]|,,,4075,,
+34350|Gauntlets of the Ancient Shadowmoon|[2]|,,,4075,,
+34370|Gloves of Immortal Dusk|[1]|6,46134,Gloves of Immortal Dusk,,165,
+34378|Hard Khorium Battlefists|[1]|6,46141,Hard Khorium Battlefists,,164,
+34381|Felstrength Legplates|[5]|1,25977,Yrma,4080,,
+34386|Pantaloons of Growing Strife|[5]|1,25977,Yrma,4080,,
+34388|Pauldrons of Berserking|[5]|1,25977,Yrma,4080,,
+34389|Spaulders of the Thalassian Defender|[5]|1,25977,Yrma,4080,,
+34390|Erupting Epaulets|[5]|1,25977,Yrma,4080,,
+34392|Demontooth Shoulderpads|[5]|1,25977,Yrma,4080,,
+34394|Breastplate of Agony's Aversion|[5]|1,25977,Yrma,4080,,
+34396|Garments of Crashing Shores|[5]|1,25977,Yrma,4080,,
+34397|Bladed Chaos Tunic|[5]|1,25977,Yrma,4080,,
+34398|Utopian Tunic of Elune|[5]|1,25977,Yrma,4080,,
+34399|Robes of Ghostly Hatred|[5]|1,25977,Yrma,4080,,
+34401|Helm of Uther's Resolve|[5]|1,25977,Yrma,4080,,
+34404|Mask of the Fury Hunter|[5]|1,25977,Yrma,4080,,
+34406|Gloves of Tyri's Power|[5]|1,25977,Yrma,4080,,
+34427|Blackened Naaru Sliver|[2]|,,,4075,,2
+37115|Crusader's Square Pauldrons|[2]|,,,4100,,
+37117|King's Square Bracers|[2]|,,,4100,,
+37196|Runecaster's Mantle|[2]|,,,206,,-2
+37243|Treasure Seeker's Belt|[2]|,,,4277,,-2
+37366|Drake-Champion's Bracers|[2]|,,,4228,,-2
+37574|Libram of Furious Blows|[4]|,,,3537,,
+37590|Bands of Fading Light|[2]|,,,1196,,-2
+37671|Refined Ore Gloves|[2]|,,,4264,,-2
+37673|Dark Runic Mantle|[2]|,,,4264,,-2
+37799|Reanimator's Cloak|[2]|,,,4196,,-2
+37801|Waistguard of the Risen Knight|[2]|,,,4196,,-2
+37856|Librarian's Paper Cutter|[2]|,,,4272,,-2
+37858|Awakened Handguards|[2]|,,,4272,,-2
+37889|Prison Manifest|[2]|,,,4415,,-2
+37890|Chain Gang Legguards|[2]|,,,4415,,-2
+37891|Cast Iron Shackles|[2]|,,,4415,,-2
+38206|Wand of Blinding Light|[4]|5,12545,The Cleansing Of Jintha'kalar,,,
+39427|Omen of Ruin|[2]|,,,3456,,
+39467|Minion Bracers|[2]|,,,3456,,
+39468|The Stray|[2]|,,,3456,,
+39470|Medallion of the Disgraced|[2]|,,,3456,,
+39472|Chain of Latent Energies|[2]|,,,3456,,
+39473|Contortion|[2]|,,,3456,,
+40406|Inevitable Defeat|[2]|,,,3456,,
+40407|Silent Crusader|[2]|,,,3456,,
+40408|Haunting Call|[2]|,,,3456,,
+40409|Boots of the Escaped Captive|[2]|,,,3456,,
+40410|Shadow of the Ghoul|[2]|,,,3456,,
+40414|Shoulderguards of the Undaunted|[2]|,,,3456,,
+40490|Necromantic Wristguards|[2]|1,26631,Novos the Summoner,4196,,-2
+40585|Signet of the Kirin Tor|[5]|1,32172,Harold Winston,4395,,
+40586|Band of the Kirin Tor|[5]|1,32172,Harold Winston,4395,,
+40767|Sonic Booster|[1]|6,56466,Sonic Booster,,202,
+41168|Armor Plated Combat Shotgun|[1]|6,56479,Armor Plated Combat Shotgun,,202,
+41257|Titansteel Destroyer|[1]|6,55369,Titansteel Destroyer,,164,
+41344|Helm of Command|[1,5]|6,55302,Helm of Command,,164,;1,199649,Crafted Gearataur,,,
+41345|Daunting Legplates|[1,5]|6,55303,Daunting Legplates,,164,;1,199649,Crafted Gearataur,,,
+41355|Vengeance Bindings|[1,5]|6,55298,Vengeance Bindings,,164,;1,199649,Crafted Gearataur,,,
+41383|Titansteel Bonecrusher|[1]|6,55370,Titansteel Bonecrusher,,164,
+41384|Titansteel Guardian|[1]|6,55371,Titansteel Guardian,,164,
+41386|Spiked Titansteel Helm|[1]|6,55372,Spiked Titansteel Helm,,164,
+41387|Tempered Titansteel Helm|[1]|6,55373,Tempered Titansteel Helm,,164,
+41392|Tempered Titansteel Treads|[1]|6,55376,Tempered Titansteel Treads,,164,
+41550|Duskweave Shoulders|[1]|6,55923,Duskweave Shoulders,,197,
+41553|Black Duskweave Leggings|[1]|6,55925,Black Duskweave Leggings,,197,
+41555|Black Duskweave Wristwraps|[1]|6,55943,Black Duskweave Wristwraps,,197,
+41609|Wispcloak|[1]|6,56016,Wispcloak,,197,
+41610|Deathchill Cloak|[1]|6,56017,Deathchill Cloak,,197,
+41984|Hat of Wintry Doom|[1]|6,56018,Hat of Wintry Doom,,197,
+42102|Spellweave Robe|[1]|6,56028,Spellweave Robe,,197,
+42113|Spellweave Gloves|[1]|6,56029,Spellweave Gloves,,197,
+42341|Figurine - Ruby Hare|[1]|6,56199,Ruby Hare,,755,
+42395|Figurine - Twilight Serpent|[1]|6,56201,Twilight Serpent,,755,
+42413|Figurine - Sapphire Owl|[1]|6,56202,Sapphire Owl,,755,
+42435|Titansteel Shanker|[1]|6,56234,Titansteel Shanker,,164,
+42508|Titansteel Shield Wall|[1]|6,56400,Titansteel Shield Wall,,164,
+42549|Armored Titanium Goggles|[1]|6,56480,Armored Titanium Goggles,,202,
+42550|Weakness Spectralizers|[1]|6,56481,Weakness Spectralizers,,202,
+42551|(gafas de ingeniería)|[1]|6,0,,,202,
+42552|(gafas de ingeniería)|[1]|6,0,,,202,
+42553|(gafas de ingeniería)|[1]|6,0,,,202,
+42554|(gafas de ingeniería)|[1]|6,0,,,202,
+42555|Electroflux Sight Enhancers|[1]|6,56487,Electroflux Sight Enhancers,,202,
+42642|Titanium Impact Band|[1]|6,56496,Titanium Impact Band,,755,
+42643|(joyería de titanio)|[1]|6,0,,,755,
+42644|(joyería de titanio)|[1]|6,0,,,755,
+42645|(joyería de titanio)|[1]|6,0,,,755,
+42646|(joyería de titanio)|[1]|6,0,,,755,
+42647|Titanium Spellshock Necklace|[1]|6,56501,Titanium Spellshock Necklace,,755,
+42842|Fur-Lined Shoulder Warmers|[4]|5,12843,They Took Our Men!,,,
+42987|Darkmoon Card: Greatness|[4]|5,13326,Darkmoon Nobles Deck,,,
+42988|Darkmoon Card: Illusion|[4]|5,13324,Darkmoon Prisms Deck,,,
+42990|Darkmoon Card: Death|[4]|5,13327,Darkmoon Undeath Deck,,,
+43131|Eaglebane Bracers|[1]|6,60652,Eaglebane Bracers,,165,
+43198|Mantle of Volkhan|[4]|5,13109,Diametrically Opposed,,,
+43213|Gauntlets of Vigilance|[4]|5,13047,The Reckoning,,,
+43251|Ring of Scarlet Shadows|[1]|6,58148,Ring of Scarlet Shadows,,755,
+43253|Ring of Northern Tears|[1]|6,58150,Ring of Northern Tears,,755,
+43458|Giantmaim Legguards|[1]|6,60754,Giantmaim Legguards,,165,
+43461|Revenant's Breastplate|[1]|6,60756,Revenant's Breastplate,,165,
+43469|Revenant's Treads|[1]|6,60757,Revenant's Treads,,165,
+43481|Trollwoven Spaulders|[1]|6,60758,Trollwoven Spaulders,,165,
+43484|Trollwoven Girdle|[1]|6,60759,Trollwoven Girdle,,165,
+43495|Earthgiving Legguards|[1]|6,60760,Earthgiving Legguards,,165,
+43502|Earthgiving Boots|[1]|6,60761,Earthgiving Boots,,165,
+43565|Durable Nerubhide Cape|[1]|6,60640,Durable Nerubhide Cape,,165,
+43566|Ice Striker's Cloak|[1]|6,60637,Ice Striker's Cloak,,165,
+43573|Tears of Bitter Anguish|[2]|1,29570,Nascent Val'kyr,67,,
+43582|Titanium Frostguard Ring|[1]|6,58954,Titanium Frostguard Ring,,755,
+43590|Polar Vest|[1]|6,60996,Polar Vest,,165,
+43591|Polar Cord|[1]|6,0,,,165,
+43592|Polar Boots|[1]|6,60998,Polar Boots,,165,
+43944|Rings of Nergeld|[4]|5,13043,The Sum is Greater than the Parts,,,
+44024|The Darkspeaker's Treads|[4]|5,13308,Mind Tricks,,,
+44032|Bulwark of Redemption|[4]|5,13142,Banshee's Revenge,,,
+44063|Figurine - Monarch Crab|[1]|6,59759,Monarch Crab,,755,
+44210|Faces of Doom|[1]|6,59498,Faces of Doom,,773,
+44253|Darkmoon Card: Greatness|[4]|5,13326,Darkmoon Nobles Deck,,,
+44255|Darkmoon Card: Greatness|[4]|5,13326,Darkmoon Nobles Deck,,,
+44322|Mercurial Alchemist Stone|[1]|6,60396,Mercurial Alchemist Stone,,171,
+44323|Indestructible Alchemist's Stone|[1]|6,60403,Indestructible Alchemist Stone,,171,
+44370|Mantle of the Intrepid Explorer|[4]|5,13207,Halls of Stone,,,
+44372|Spaulders of Lost Secrets|[4]|5,13207,Halls of Stone,,,
+44373|Pauldrons of Reconnaissance|[4]|5,13207,Halls of Stone,,,
+44397|Handwraps of Preserved History|[4]|5,13151,A Royal Escort,,,
+44399|Gauntlets of The Culling|[4]|5,13151,A Royal Escort,,,
+44407|Silver-Plated Battlechest|[4]|5,13131,Junk in My Trunk,,,
+44504|Nesingwary 4000|[1]|6,60874,Nesingwary 4000,,202,
+44930|Windripper Boots|[1]|6,62176,Windripper Boots,,165,
+44931|Windripper Leggings|[1]|6,62177,Windripper Leggings,,165,
+44934|Loop of the Kirin Tor|[5]|1,32172,Harold Winston,4395,,
+44935|Ring of the Kirin Tor|[5]|1,32172,Harold Winston,4395,,
+44949|Unbreakable Healing Amplifiers|[1]|6,62271,Unbreakable Healing Amplifiers,,202,
+45085|Titansteel Spellblade|[1]|6,63182,Titansteel Spellblade,,164,
+45538|Titanstone Pendant|[2]|,,,4273,,2
+45539|Pendant of Focused Energies|[2]|,,,4273,,2
+45540|(trash de Ulduar)|[2]|,,,4273,,2
+45541|(trash de Ulduar)|[2]|,,,4273,,2
+45542|(trash de Ulduar)|[2]|,,,4273,,2
+45543|(trash de Ulduar)|[2]|,,,4273,,2
+45544|Leggings of the Tortured Earth|[2]|,,,4273,,2
+45547|Relic Hunter's Cord|[2]|,,,4273,,2
+45549|Grips of Chaos|[2]|,,,4273,,2
+45550|Belt of the Titans|[1]|6,63187,Belt of the Titans,,164,
+45551|Indestructible Plate Girdle|[1]|6,63191,Indestructible Plate Girdle,,164,
+45552|(cinturón de herrería)|[1]|6,0,,,164,
+45553|Belt of Dragons|[1]|6,63194,Belt of Dragons,,165,
+45554|(cinturón de peletería)|[1]|6,0,,,165,
+45555|Death-warmed Belt|[1]|6,63198,Death-warmed Belt,,165,
+45556|(cinturón de peletería)|[1]|6,0,,,165,
+45557|Sash of Ancient Power|[1]|6,63203,Sash of Ancient Power,,197,
+45558|(fajín de sastrería)|[1]|6,0,,,197,
+45559|Battlelord's Plate Boots|[1]|6,63188,Battlelord's Plate Boots,,164,
+45560|Spiked Deathdealers|[1]|6,63192,Spiked Deathdealers,,164,
+45561|Treads of Destiny|[1]|6,63190,Treads of Destiny,,164,
+45562|Boots of Living Scale|[1]|6,63195,Boots of Living Scale,,165,
+45563|Lightning Grounded Boots|[1]|6,63197,Lightning Grounded Boots,,165,
+45564|Footpads of Silence|[1]|6,63199,Footpads of Silence,,165,
+45566|Spellslinger's Slippers|[1]|6,63204,Spellslinger's Slippers,,197,
+45567|Savior's Slippers|[1]|6,63206,Savior's Slippers,,197,
+45605|Daschal's Bite|[2]|,,,4273,,2
+45859|The 5 Ring|[2]|3,45986,Tiny Titanium Lockbox,,,
+46340|Adamant Handguards|[2]|,,,4273,,1
+46343|Fervor of the Protectorate|[2]|,,,4273,,1
+46345|Bracers of Righteous Reformation|[2]|,,,4273,,1
+47570|Saronite Swordbreakers|[1]|6,67092,Saronite Swordbreakers,,164,
+47572|Titanium Spikeguards|[1]|6,67094,Titanium Spikeguards,,164,
+47576|Crusader's Dragonscale Bracers|[1]|6,67083,Crusader's Dragonscale Bracers,,165,
+47579|Black Chitin Bracers|[1]|6,67081,Black Chitin Bracers,,165,
+47581|Bracers of Swift Death|[1]|6,67087,Bracers of Swift Death,,165,
+47585|Bejeweled Wizard's Bracers|[1]|6,67079,Bejeweled Wizard's Bracers,,197,
+47587|Royal Moonshroud Bracers|[1]|6,67065,Royal Moonshroud Bracers,,197,
+47589|Titanium Razorplate|[1]|6,67093,Titanium Razorplate,,164,
+47591|Breastplate of the White Knight|[1]|6,67091,Breastplate of the White Knight,,164,
+47599|Knightbane Carapace|[1]|6,67086,Knightbane Carapace,,165,
+47603|Merlin's Robe|[1]|6,67066,Merlin's Robe,,197,
+47605|Royal Moonshroud Robe|[1]|6,67064,Royal Moonshroud Robe,,197,
+49888|Shadow's Edge|[4]|5,24743,Shadow's Edge,,,
+49890|Deathfrost Boots|[1]|6,70551,Deathfrost Boots,,197,
+49891|Leggings of Woven Death|[1]|6,70550,Leggings of Woven Death,,197,
+49892|Lightweave Leggings|[1]|6,70552,Lightweave Leggings,,197,
+49893|Sandals of Consecration|[1]|6,70553,Sandals of Consecration,,197,
+49894|Blessed Cenarion Boots|[1]|6,70555,Blessed Cenarion Boots,,165,
+49895|Footpads of Impending Death|[1]|6,70557,Footpads of Impending Death,,165,
+49896|Earthsoul Boots|[1]|6,70559,Earthsoul Boots,,165,
+49899|Bladeborn Leggings|[1]|6,70556,Bladeborn Leggings,,165,
+49901|Draconic Bonesplinter Legguards|[1]|6,70560,Draconic Bonesplinter Legguards,,165,
+49903|Legplates of Painful Death|[1]|6,70565,Legplates of Painful Death,,164,
+49904|Pillars of Might|[1]|6,70567,Pillars of Might,,164,
+49906|Hellfrozen Bonegrinders|[1]|6,70566,Hellfrozen Bonegrinders,,164,
+49907|Boots of Kingly Upheaval|[1]|6,70568,Boots of Kingly Upheaval,,164,

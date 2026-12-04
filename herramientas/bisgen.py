@@ -247,6 +247,54 @@ for m in re.finditer(r'\n    \["([^"]+)"\] = \{(.*?)\n    \},', ls, re.S):
     for b, ids in re.findall(r'\["([^"]+)"\] = \{([^}]*)\}', m.group(2)):
         for i in re.findall(r'\d+', ids): lsrc.setdefault(int(i), (m.group(1), b))
 
+# Origen consultado en Wowhead para lo que no esta en las referencias (herramientas/wowhead_origen.txt)
+ZONE = {3457: 'Karazhan', 3923: 'Guarida de Gruul', 3607: 'Caverna Santuario Serpiente', 3606: 'Monte Hyjal',
+        3959: 'Templo Oscuro', 3805: "Zul'Aman", 4075: 'Meseta de La Fuente del Sol', 4080: "Isla de Quel'Danas",
+        4100: 'La Matanza de Stratholme', 206: 'Fortaleza de Utgarde', 4277: 'Azjol-Nerub', 4228: 'El Oculus',
+        1196: 'Pináculo de Utgarde', 4264: 'Cámaras de Piedra', 4196: "Fortaleza de Drak'Tharon",
+        4272: 'Cámaras de Relámpagos', 4415: 'El Bastión Violeta', 3456: 'Naxxramas', 4395: 'Dalaran',
+        4273: 'Ulduar', 67: 'Las Cumbres Tormentosas', 3537: 'Tundra Boreal'}
+RAID10_25 = {3456, 4273}
+PROF = {164: 'Herrería', 165: 'Peletería', 197: 'Sastrería', 202: 'Ingeniería', 755: 'Joyería',
+        773: 'Inscripción', 171: 'Alquimia', 333: 'Encantamiento'}
+def wh_text(src_codes, more):
+    out = []
+    for ent in [e for e in more.split(';') if e.strip()]:
+        f = (ent.split(',') + [''] * 6)[:6]
+        t, ti, n, z, sk, dd = f
+        z = int(z) if z.strip().isdigit() else None
+        zone = ZONE.get(z, '')
+        dif = ''
+        if dd.strip():
+            d = int(dd)
+            if z in RAID10_25: dif = {1: ' (10)', 2: ' (25)'}.get(d, '')
+            elif d == -2: dif = ' (heroico)'
+            elif d == -1: dif = ' (normal)'
+        if t == '6' and sk.strip():
+            out.append('Profesión: ' + PROF.get(int(sk), 'profesión'))
+        elif t == '5':
+            out.append('Misión: ' + n + ' (nombre en inglés)')
+        elif t == '3':
+            out.append('Sale de: ' + n)
+        elif t == '1' and ti.strip() and int(ti) >= 100000:
+            continue  # vendedor de versiones nuevas del juego
+        elif t == '1' and '5' in src_codes:
+            out.append('Vendedor: %s%s' % (n, (', ' + zone) if zone else ''))
+        elif t == '1':
+            out.append('%s, %s%s' % (n, zone or '?', dif))
+        elif zone:
+            out.append('Botín en %s%s (trash o varios jefes)' % (zone, dif))
+    if not out and '2' in src_codes:
+        out.append('Botín (sin más datos)')
+    return '; '.join(dict.fromkeys(out))
+wh = {}
+for line in open(R + 'herramientas/wowhead_origen.txt', encoding='utf-8'):
+    if line.startswith('#') or not line.strip(): continue
+    parts = line.rstrip('\n').split('|')
+    i, codes, more = int(parts[0]), parts[2], parts[3] if len(parts) > 3 else ''
+    t = wh_text(codes, more)
+    if t: wh[i] = t
+
 src, kinds = {}, collections.Counter()
 for i in sorted(allids):
     parts = []
@@ -272,6 +320,8 @@ for i in sorted(allids):
             t = '%s: %s' % (z, b)
         parts.append(t)
         kinds['bistooltip'] += 1
+    if not parts and i in wh:
+        parts.append(wh[i]); kinds['wowhead'] += 1
     if parts:
         src[i] = '; '.join(parts)
 log('objetos BiS:', len(allids), 'con origen:', len(src), dict(kinds))
