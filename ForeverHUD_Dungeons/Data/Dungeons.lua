@@ -124,7 +124,7 @@ D.data.gundrak = {
         { npc = 29304, name = "Slad'ran", floor = 1, x = 54.1, y = 48.7 },
         { npc = 29307, name = "Coloso Drakkari", floor = 1, x = 46.6, y = 65.6 },
         { npc = 29305, name = "Moorabi", floor = 1, x = 39.3, y = 49.1 },
-        { npc = 29932, name = "Eck el Feroz (heroico)", heroic = true },
+        { npc = 29932, name = "Eck el Feroz (heroico)", floor = 1, x = 25.2, y = 70.2, heroic = true },
         { npc = 29306, name = "Gal'darah", floor = 1, x = 46.5, y = 25.5 },
     },
     marks = {

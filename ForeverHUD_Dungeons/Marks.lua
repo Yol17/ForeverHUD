@@ -54,6 +54,15 @@ function D:Bosses(inst)
             x = pos and pos.x or b.x, y = pos and pos.y or b.y,
         }
     end
+    -- Marcas extra del mismo jefe en otros pisos (vista general, otra fase)
+    for i, b in ipairs(Data(inst).bosses) do
+        if b.alt then
+            for _, a2 in ipairs(b.alt) do
+                list[#list + 1] = { index = i, data = b, name = b.name, heroic = b.heroic, src = "data", extra = true,
+                    label = a2.label, floor = a2.floor, x = a2.x, y = a2.y }
+            end
+        end
+    end
     return list
 end
 
@@ -270,6 +279,10 @@ local function GetBossBtn(i)
         if not b then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(b.index .. ". " .. b.name, 1, 0.82, 0)
+        if b.label then GameTooltip:AddLine(b.label, 0.8, 0.8, 0.8) end
+        if b.extra and b.data.floor and b.data.floor ~= D.floor then
+            GameTooltip:AddLine("Su sala está en el piso " .. b.data.floor .. " (clic para verlo)", 0.7, 0.7, 0.7)
+        end
         if b.heroic then GameTooltip:AddLine("Solo en heroico", 0.75, 0.45, 1) end
         if self.dead then GameTooltip:AddLine("Muerto en esta visita", 0.4, 1, 0.4) end
         if b.approx then GameTooltip:AddLine("Ubicación aproximada: se corrige sola al matarlo", 0.7, 0.7, 0.7, true) end
@@ -281,6 +294,11 @@ local function GetBossBtn(i)
     end)
     f:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f:SetScript("OnClick", function(self, btn)
+        if self.boss and self.boss.extra then
+            local f = self.boss.data.floor
+            if f and f ~= D.floor then D:ShowFloor(f, true) end
+            return
+        end
         if D.editMode and btn == "RightButton" and self.boss then
             local key = D.cur.key
             Edits(key).bosses[self.boss.index] = nil
@@ -290,6 +308,7 @@ local function GetBossBtn(i)
         end
     end)
     EnableDrag(f, function(self, x, y)
+        if self.boss.extra then return end
         Edits(D.cur.key).bosses[self.boss.index] = { floor = D.floor, x = x, y = y }
     end)
     pool.boss[i] = f
