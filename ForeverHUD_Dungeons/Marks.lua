@@ -120,6 +120,8 @@ function D:PlayerPos(lazy)
     self.SetToCurrent(not lazy)
     if self.CurrentInstance() ~= self.here then return nil end
     local lvl = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 1
+    -- Piso 0: zona de la instancia sin mapa propio (por ejemplo, la entrada de Ulduar)
+    if lvl == 0 and (GetNumDungeonMapLevels and GetNumDungeonMapLevels() or 0) > 0 then return nil end
     if lvl == 0 then lvl = 1 end
     local x, y = GetPlayerMapPosition("player")
     if not x or (x == 0 and y == 0) then return nil end
@@ -372,7 +374,8 @@ function D:DrawMarks()
     if not layer then return end
     local inst, fl = self.cur, self.floor
     local nb, nm = 0, 0
-    if inst and fl and fl > 0 and ShowMarks() then
+    -- Sin mapa en el cliente (por ejemplo, Onyxia) no se dibujan marcas sobre el fondo negro
+    if inst and fl and fl > 0 and ShowMarks() and D:Probe(inst).found ~= false then
         for _, m in ipairs(self:Marks(inst)) do
             if m.floor == fl and m.x then
                 nm = nm + 1
