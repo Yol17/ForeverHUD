@@ -3,7 +3,8 @@
 -- amenaza sobre el objetivo (100% = le sacas el aggro al que lo tiene).
 -- Verde, amarillo desde el 80% y rojo desde el 95%, con aviso
 -- "¡Vas a sacar aggro!" y sugerencia de clase (en picaro: Amago).
--- A la derecha, el % sobre el foco. Opcional: lista del top 5 del grupo.
+-- A la derecha, el % sobre el foco; a la izquierda, el de tu mascota.
+-- Opcional: lista del top 5 del grupo (con el % de cada uno y las mascotas).
 -- Usa la API oficial de 3.3.5a (UnitDetailedThreatSituation): el dato es exacto.
 
 local H = ForeverHUD
@@ -28,7 +29,9 @@ H.defaults.threat = {
     colLow  = { 0.30, 0.75, 0.30 },
     colWarn = { 1.00, 0.78, 0.10 },
     colHigh = { 1.00, 0.22, 0.15 },
-    list = true,            -- top del grupo (solo en grupo)
+    pet = true,             -- con mascota: barra y lista tambien sin grupo
+    petBar = true,          -- % de la mascota a la izquierda de la barra
+    list = true,            -- top del grupo (en grupo, o solo con mascota)
     listRows = 5,
 }
 
@@ -49,6 +52,15 @@ local DROPS = {
 
 local function InGroup()
     return GetNumRaidMembers() > 0 or GetNumPartyMembers() > 0
+end
+
+local function HasPet()
+    return UnitExists("pet") and not UnitIsDead("pet")
+end
+
+-- En grupo, o solo con mascota (cazador, brujo...): ahi la amenaza importa
+local function Shared()
+    return InGroup() or (DB().pet and HasPet())
 end
 
 -- % de amenaza de una unidad sobre un mob, o nil si no esta en su lista
@@ -91,7 +103,7 @@ local function Wanted()
     local db = DB()
     if not db.enabled then return false end
     if H.moveMode or F.test then return true end
-    return db.solo or InGroup()
+    return db.solo or Shared()
 end
 
 function F:Layout()
@@ -100,7 +112,9 @@ function F:Layout()
     local w = db.detached and db.width or H.WIDTH
     bar:SetWidth(w + 6)
     bar.width = w
-    bar:SetBarHeight(db.height, max(8, min(14, floor(db.height * 0.9))))
+    local fs = max(8, min(14, floor(db.height * 0.9)))
+    bar:SetBarHeight(db.height, fs)
+    bar.ltext:SetFont(H.FONT, fs, "OUTLINE")
     bar:ClearAllPoints()
     if not Wanted() then
         bar:Hide()
@@ -128,6 +142,18 @@ function F:SetDetached(v)
     H:ApplyAll()
 end
 
+local PET_OK, PET_LOST = { 0.45, 1, 0.45 }, { 1, 0.55, 0.2 }
+
+-- % de la mascota: verde si tiene el aggro (bien), naranja si no
+local function DrawPet(ppct, ptank)
+    if ppct then
+        local c = ptank and PET_OK or PET_LOST
+        bar.ltext:SetText(format("|cff%02x%02x%02xM %d%%|r", floor(c[1] * 255), floor(c[2] * 255), floor(c[3] * 255), floor(ppct + 0.5)))
+    else
+        bar.ltext:SetText("")
+    end
+end
+
 local function Draw(pct, tanking, fpct, ftank)
     local c = ColorFor(pct, tanking)
     bar:SetColor(c[1], c[2], c[3])
@@ -150,6 +176,7 @@ local function DrawEmpty()
     bar.bar:SetValue(0)
     bar.text:SetText("")
     bar.rtext:SetText("")
+    bar.ltext:SetText("")
     bar:SetAlpha(0.35)
 end
 
@@ -186,26 +213,26 @@ end
 ---------------------------------------------------------------------------
 -- Lista del grupo (top 5 sobre tu objetivo)
 ---------------------------------------------------------------------------
-local LIST_W, ROW_H = 180, 15
-local units = {}
+local LIST_W, ROW_H = 200, 15
+local units, owners = {}, {}
 
+-- Unidades del grupo y, para cada mascota, su dueño
 local function GroupUnits()
     wipe(units)
+    wipe(owners)
+    local function Add(u, pet)
+        units[#units + 1] = u
+        units[#units + 1] = pet
+        owners[pet] = u
+    end
     local nr = GetNumRaidMembers()
     if nr > 0 then
-        for i = 1, nr do
-            units[#units + 1] = "raid" .. i
-            units[#units + 1] = "raidpet" .. i
-        end
+        for i = 1, nr do Add("raid" .. i, "raidpet" .. i) end
     else
-        units[#units + 1] = "player"
-        units[#units + 1] = "pet"
-        for i = 1, GetNumPartyMembers() do
-            units[#units + 1] = "party" .. i
-            units[#units + 1] = "partypet" .. i
-        end
+        Add("player", "pet")
+        for i = 1, GetNumPartyMembers() do Add("party" .. i, "partypet" .. i) end
     end
-    return units
+    return units, owners
 end
 
 local function BuildList()
@@ -251,12 +278,20 @@ local function ShowList(entries)
     for i = 1, n do
         local e, r = entries[i], ListRow(i)
         local cc = e.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[e.class]
-        if cc then r:SetStatusBarColor(cc.r * 0.7, cc.g * 0.7, cc.b * 0.7, 0.9)
+        -- Las mascotas, con el color de su dueño mas apagado
+        local k = e.pet and 0.4 or 0.7
+        if cc then r:SetStatusBarColor(cc.r * k, cc.g * k, cc.b * k, 0.9)
         else r:SetStatusBarColor(0.45, 0.45, 0.45, 0.9) end
         r:SetValue(min(100, e.pct))
-        r.name:SetText((e.tanking and "|cffff4040> |r" or "") .. (e.name or "?"))
-        if e.me then r.name:SetTextColor(1, 0.85, 0.3) else r.name:SetTextColor(1, 1, 1) end
-        r.pct:SetText(e.tanking and "aggro" or (floor(e.pct + 0.5) .. "%"))
+        r.name:SetText((e.tanking and "|cffff4040> |r" or "") .. (e.name or "?") ..
+            (e.pet and " |cffaaaaaa(mascota)|r" or ""))
+        if e.me then r.name:SetTextColor(1, 0.85, 0.3)
+        elseif e.myPet then r.name:SetTextColor(1, 0.95, 0.65)
+        else r.name:SetTextColor(1, 1, 1) end
+        -- % de cada uno: 100% = le saca el aggro al que lo tiene
+        local c = ColorFor(e.pct, e.tanking)
+        r.pct:SetText(floor(e.pct + 0.5) .. "%")
+        r.pct:SetTextColor(c[1], c[2], c[3])
         r:Show()
     end
     for i = n + 1, #list.rows do list.rows[i]:Hide() end
@@ -268,15 +303,19 @@ local entries = {}
 local function UpdateList()
     local db = DB()
     if not db.enabled or not db.list or F.test or H.moveMode then return end
-    if not InGroup() or not Hostile("target") then list:Hide(); return end
+    if not Shared() or not Hostile("target") then list:Hide(); return end
     wipe(entries)
-    for _, u in ipairs(GroupUnits()) do
+    local us, own = GroupUnits()
+    for _, u in ipairs(us) do
         if UnitExists(u) then
             local pct, tanking, value = Read(u, "target")
             if pct and (value > 0 or tanking) then
-                local _, class = UnitClass(u)
+                local owner = own[u]
+                local _, class = UnitClass(owner or u)
                 entries[#entries + 1] = { name = UnitName(u), pct = pct, tanking = tanking, value = value,
-                    class = UnitIsPlayer(u) and class or nil, me = UnitIsUnit(u, "player") }
+                    class = class, pet = owner and true or nil,
+                    me = not owner and UnitIsUnit(u, "player"),
+                    myPet = owner and UnitIsUnit(owner, "player") }
             end
         end
     end
@@ -309,15 +348,25 @@ local function Update(now)
             local pct = min(110, t / 4 * 110)
             local tanking = pct >= 100
             Draw(pct, tanking, db.focus and 40 or nil, false)
+            if db.petBar and F.withPet then DrawPet(tanking and 90 or 100, not tanking) end
             CheckAlerts(pct, tanking, "test", true)
             if db.list then
-                ShowList({
+                local t = {
                     { name = UnitName("player"), pct = pct, tanking = tanking, me = true, class = F.class },
                     { name = "Tanque", pct = tanking and 90 or 100, tanking = not tanking, class = "WARRIOR" },
                     { name = "Mago", pct = 62, class = "MAGE" },
-                    { name = "Cazador", pct = 48, class = "HUNTER" },
+                    { name = "Lobo", pct = 48, class = "HUNTER", pet = true },
                     { name = "Sacerdote", pct = 21, class = "PRIEST" },
-                })
+                }
+                if F.withPet then
+                    t[2] = { name = UnitName("pet") or "Mascota", pct = tanking and 90 or 100, tanking = not tanking,
+                        class = F.class, pet = true, myPet = true }
+                end
+                table.sort(t, function(a, b)
+                    if (a.tanking or false) ~= (b.tanking or false) then return a.tanking end
+                    return a.pct > b.pct
+                end)
+                ShowList(t)
             end
             return
         end
@@ -330,12 +379,21 @@ local function Update(now)
     if db.focus and Hostile("focus") and not UnitIsUnit("focus", "target") then
         fpct, ftank = Read("player", "focus")
     end
+    local ppct, ptank
+    if db.petBar and HasPet() and Hostile("target") then ppct, ptank = Read("pet", "target") end
     if pct then
         Draw(pct, tanking, fpct, ftank)
-        CheckAlerts(pct, tanking, UnitGUID("target"), InGroup())
+        DrawPet(ppct, ptank)
+        CheckAlerts(pct, tanking, UnitGUID("target"), Shared())
     elseif fpct then
         -- Sin amenaza sobre el objetivo, pero si sobre el foco
         Draw(0, false, fpct, ftank)
+        DrawPet(ppct, ptank)
+        bar.text:SetText("")
+    elseif ppct then
+        -- Tu mascota pelea y vos todavia no
+        Draw(0, false)
+        DrawPet(ppct, ptank)
         bar.text:SetText("")
     else
         DrawEmpty()
@@ -352,11 +410,13 @@ function F:OnMoveMode(on)
     self:Layout()
     if on and bar:IsShown() then
         Draw(72, false, DB().focus and 35 or nil, false)
+        DrawPet(DB().petBar and HasPet() and 100 or nil, true)
         if DB().list then
             ShowList({
-                { name = UnitName("player"), pct = 72, me = true, class = F.class },
                 { name = "Tanque", pct = 100, tanking = true, class = "WARRIOR" },
+                { name = UnitName("player"), pct = 72, me = true, class = F.class },
                 { name = "Mago", pct = 55, class = "MAGE" },
+                { name = "Lobo", pct = 30, class = "HUNTER", pet = true },
             })
         end
     else
@@ -371,6 +431,7 @@ function F:Test()
         return
     end
     self.test = GetTime()
+    self.withPet = HasPet() or self.class == "HUNTER"
     state.guid = nil
     self:Layout()
 end
@@ -382,6 +443,9 @@ function F:Create()
     bar = H:Bar(H.frame, H.WIDTH, DB().height, 0.3, 0.75, 0.3, 8)
     bar.bar:SetMinMaxValues(0, 100)
     bar.rtext:SetJustifyH("RIGHT")
+    bar.ltext = bar.over:CreateFontString(nil, "OVERLAY")
+    bar.ltext:SetPoint("LEFT", bar.bar, "LEFT", 3, 0)
+    bar.ltext:SetFont(H.FONT, 9, "OUTLINE")
     H:RegisterMover("threat", "Amenaza", bar,
         function() return DB().enabled and DB().detached end, { scaled = true })
 
@@ -390,10 +454,13 @@ function F:Create()
         function() return DB().enabled and DB().list end, { scaled = true })
 
     local ev = CreateFrame("Frame")
-    for _, e in ipairs({ "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD" }) do
+    for _, e in ipairs({ "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "UNIT_PET" }) do
         ev:RegisterEvent(e)
     end
-    ev:SetScript("OnEvent", function() F:Layout() end)
+    ev:SetScript("OnEvent", function(_, event, unit)
+        if event == "UNIT_PET" and unit ~= "player" then return end
+        F:Layout()
+    end)
 
     local acc = 0
     ev:SetScript("OnUpdate", function(_, elapsed)
@@ -463,8 +530,15 @@ function F:BuildPage(C, p)
         function() return db().detached end, function(v) F:SetDetached(v) end,
         "Pegada al HUD queda justo arriba de tu vida, con los combos arriba de ella.")
     y = y - 26
-    C:Check(p, 0, y, "Mostrar el % sobre el foco a la derecha (F 45%)",
+    C:Check(p, 0, y, "% del foco a la derecha (F 45%)",
         function() return db().focus end, function(v) db().focus = v end)
+    C:Check(p, 230, y, "% de tu mascota a la izquierda (M 100%)",
+        function() return db().petBar end, function(v) db().petBar = v end,
+        "Verde si tu mascota tiene el aggro, naranja si no. Para cazador, brujo o caballero de la muerte con necrófago.")
+    y = y - 26
+    C:Check(p, 0, y, "Con mascota, mostrar la barra y la lista también sin grupo",
+        function() return db().pet end, function(v) db().pet = v; Apply() end,
+        "Así ves cuánto te falta para sacarle el aggro a tu mascota cuando jugás solo.")
     y = y - 30
     C:Slider(p, 0, y, "Alto", 6, 20, 1,
         function() return db().height end, function(v) db().height = v; Apply() end, nil, 130)
@@ -494,7 +568,7 @@ function F:BuildPage(C, p)
     end
     AlertCheck("threat", "Aviso: ¡Vas a sacar aggro!",
         "Texto grande y sonido al llegar al rojo, una vez. Vuelve a avisar cuando bajás del amarillo.")
-    AlertCheck("aggro", "Aviso: ¡Sacaste aggro! (en grupo)")
+    AlertCheck("aggro", "Aviso: ¡Sacaste aggro! (en grupo o a tu mascota)")
     local drops = DROPS[self.class]
     if drops then
         local names = {}
@@ -507,11 +581,12 @@ function F:BuildPage(C, p)
     C:Text(p, 0, y - 2, "|cff999999Los avisos usan el tamaño y el destello de la página Alertas (y se apagan si apagás las alertas).|r")
     y = y - 26
 
-    C:Header(p, 0, y, "Lista del grupo")
+    C:Header(p, 0, y, "Lista de amenaza")
     y = y - 24
     C:Check(p, 0, y, "Mostrar el top del grupo sobre tu objetivo",
         function() return db().list end, function(v) db().list = v; Apply() end,
-        "Solo en grupo o banda. En dorado vos; > marca quién tiene el aggro. Se ubica con el modo mover.")
+        "En grupo o banda (o solo, con mascota). Cada uno con su %: 100% = le saca el aggro al que lo tiene. " ..
+        "En dorado vos, las mascotas con (mascota), y > marca quién tiene el aggro. Se ubica con el modo mover.")
     C:Slider(p, 300, y + 4, "Filas", 3, 10, 1,
         function() return db().listRows end, function(v) db().listRows = v end, nil, 120)
 end

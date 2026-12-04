@@ -67,7 +67,7 @@ local ALERTS = {
     { key = "trinket",  label = "Abalorio de uso listo (en combate)",                 sound = "tell",  color = { 0.40, 1.00, 0.55 } },
     { key = "lowhp",    label = "Vida baja",                                          sound = "raid",  color = { 1.00, 0.15, 0.15 } },
     { key = "threat",   label = "Amenaza alta: ¡Vas a sacar aggro!",                  sound = "raid",  color = { 1.00, 0.30, 0.15 } },
-    { key = "aggro",    label = "Sacaste aggro (en grupo)",                           sound = "alarm", color = { 1.00, 0.15, 0.15 } },
+    { key = "aggro",    label = "Sacaste aggro (en grupo o a tu mascota)",          sound = "alarm", color = { 1.00, 0.15, 0.15 } },
     { key = "procs",    label = "Procs de tu lista (página Procs)",                   sound = "bell",  color = { 0.45, 1.00, 0.35 } },
     { key = "missing",  label = "Falta un buff de tu lista al pelear",                sound = "alarm", color = { 1.00, 0.60, 0.15 } },
 }

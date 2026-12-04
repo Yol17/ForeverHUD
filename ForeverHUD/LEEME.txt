@@ -1,4 +1,4 @@
-ForeverHUD v1.6.0 - WotLK 3.3.5a
+ForeverHUD v1.6.1 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -83,13 +83,17 @@ Barra fina justo arriba de tu vida con tu % de amenaza sobre el
 objetivo (100% = le sacas el aggro al que lo tiene). Los combos quedan
 arriba de ella.
 - Verde; amarillo desde el 80%; rojo desde el 95%. Con aggro: "AGGRO!".
-- A la derecha, el % sobre el foco ("F 45%").
+- A la derecha, el % sobre el foco ("F 45%"). A la izquierda, el de
+  tu mascota ("M 100%"): verde si tiene el aggro, naranja si no.
 - Aviso "Vas a sacar aggro!" al llegar al rojo, con la sugerencia de
   tu clase (picaro: Amago, Secretos del oficio o Esfumarse, el primero
   que tengas listo). Avisa una vez y vuelve a avisar si bajas del
   amarillo. En grupo, tambien "Sacaste aggro!".
-- Lista del grupo: top 5 sobre tu objetivo, tu nombre en dorado y
-  > en quien tiene el aggro. Se ubica con el modo mover.
+- Lista: top 5 sobre tu objetivo con el % de cada uno (100% = le saca
+  el aggro al que lo tiene), tu nombre en dorado, las mascotas con
+  "(mascota)" y > en quien tiene el aggro. Se ubica con el modo mover.
+- Con mascota (cazador, brujo...) la barra y la lista aparecen tambien
+  sin grupo, para ver cuanto te falta para sacarle el aggro.
 - Por defecto solo aparece en grupo o banda (solo, siempre tenes el
   aggro). En la pagina Amenaza se puede activar tambien sin grupo,
   separarla del HUD, cambiar alto, umbrales, colores y sonidos.
