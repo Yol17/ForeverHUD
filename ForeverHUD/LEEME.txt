@@ -1,4 +1,4 @@
-ForeverHUD v1.19.0 - WotLK 3.3.5a
+ForeverHUD v1.19.1 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -205,11 +205,21 @@ SPEC Y GEARSCORE DE LOS DEMAS
 MARCOS DE JUGADOR, OBJETIVO Y FOCO (pagina Marcos)
 Siguen siendo los marcos de Blizzard (clics, menus, vehiculo y modo
 mover andan igual); solo cambia como se ven. Todo se apaga por separado.
-- Estilo dorado: se oculta el arte de Blizzard y quedan un panel oscuro
-  con borde dorado detras del nombre y las barras, y un marco dorado en
-  el retrato. Como el dragon de elite era parte del arte, arriba del
-  retrato dice "Elite", "Raro" o "Jefe". En un vehiculo se ve el de
-  Blizzard.
+- Estilo (se elige en la pagina Marcos):
+  A. Compacto: un panel dorado sin retrato, con nombre y nivel arriba,
+     la vida grande y el recurso fino abajo, como el HUD.
+  B. Retrato redondo: retrato con aro dorado (textura propia) encimado
+     sobre las barras, con el nivel en una placa abajo del aro.
+  C. Blizzard con mejoras: el arte de Blizzard con numeros y colores.
+  En A y B ForeverHUD dibuja su propio marco encima del de Blizzard: los
+  clics, el menu, tus auras, los combos y los iconos de banda siguen
+  siendo los de Blizzard. "Elite", "Raro" o "Jefe" arriba del nombre o
+  del retrato. El objetivo del objetivo usa el mismo estilo. En un
+  vehiculo se ve el de Blizzard.
+- Tu vida es siempre verde (para no confundirla con la energia); la de
+  los demas jugadores, del color de su clase (opcional); los PNJ por
+  reaccion: rojo enemigo, amarillo neutral, verde amistoso, gris si
+  lo toco otro.
 - Vida y recurso en numeros sobre las barras: valor y % (12,3k / 15k
   82%), solo valor, solo % o nada.
 - Barra de vida y nombre del color de la clase (jugadores), tambien el
