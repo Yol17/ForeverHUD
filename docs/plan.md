@@ -2,7 +2,7 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.6.1):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada y medidor de amenaza arriba de la vida. La v1.5.0 ya se probó en el juego y anda bien; faltan probar la v1.3.0, la v1.4.0 y la v1.6.1.
+**Estado actual (v1.7.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida y medidor de daño propio por habilidad. La v1.5.0 ya se probó en el juego y anda bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1 y la v1.7.0.
 
 ---
 
@@ -24,7 +24,7 @@ Interface\AddOns\
     HUD\                      un archivo por clase
       Rogue.lua (hecho)  Warrior.lua  Druid.lua  ...
     Combat\
-      Meter.lua               medidor de daño
+      Meter.lua (hecho)       medidor de daño
       Threat.lua (hecho)      amenaza
       CastBar.lua (hecho)     casteo del objetivo y del foco
       Alerts.lua (hecho)      alertas en pantalla
@@ -59,6 +59,7 @@ Interface\AddOns\
 - **Botón en el minimapa** con el ícono de ForeverHUD y borde dorado:
   - Clic izquierdo: abre la ventana de configuración.
   - Clic derecho: activa o desactiva el modo mover.
+  - Shift+clic: muestra u oculta el medidor de daño (v1.7.0).
   - Se arrastra alrededor del minimapa, muestra un tooltip con los atajos y se puede ocultar desde la configuración.
 
 ## 2. HUD por clase
@@ -137,11 +138,15 @@ Los nombres se leen del cliente por ID de hechizo, así que funcionan en cualqui
 - Página **Amenaza** en la configuración y `/fhud amenaza` para una prueba.
 - Usa la API oficial de amenaza de 3.3.5a (`UnitDetailedThreatSituation`), así que es exacta.
 
-### 3d. Medidor de daño
-- Ventana movible con **solo tu daño, por habilidad:** daño total, %, golpes, críticos, % de crítico y DPS de cada habilidad, con la mascota sumada aparte.
-- Segmentos: pelea actual, pelea anterior y total.
-- **Botón Reiniciar** en la ventana, más el comando `/fhud reset meter`.
-- Botón para mandar el resumen al chat de grupo.
+### 3d. Medidor de daño (hecho, v1.7.0)
+- Ventana movible con **solo tu daño, por habilidad:** daño total, %, golpes, críticos, % de crítico y DPS de cada habilidad, con ícono y barra en el color de la escuela. La mascota (y guardianes, tótems o vehículo) va al final, sumada aparte, con el detalle de sus habilidades al pasar el mouse.
+- Arriba: el mob al que más le pegaste (en verde si la pelea sigue), duración, tu daño, tu DPS y el daño de la mascota.
+- Segmentos: pelea actual (o la última), pelea anterior y total. La pelea empieza al entrar en combate y termina al salir; si no le pegaste a nada, no pisa la anterior. Opción de volver solo a "Actual" al empezar una pelea.
+- Tooltip por habilidad: golpe promedio y máximo, crítico promedio y máximo, tics de DoT y fallos por tipo (esquivado, parado, etc.).
+- **Botón Reiniciar** en la ventana (pide confirmación; con Shift no), más el comando `/fhud reset meter`.
+- Botón **Chat** que manda el resumen del segmento al grupo o banda (sin grupo, se muestra solo a vos), con la cantidad de habilidades configurable.
+- Se arrastra desde el título (se puede bloquear) o con el modo mover; rueda del mouse si hay más habilidades que filas. Página **Daño** con filas, ancho y escala. `/fhud daño` y Shift+clic en el botón del minimapa la muestran u ocultan.
+- Los datos se guardan por personaje (`ForeverHUDMeterDB`), así no se pierden con /reload.
 
 ## 4. Interfaz: mapas de mazmorra
 
@@ -250,7 +255,7 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 | 2b | Mover todo lo de la pantalla (barras, minimapa, marcos, chat, buffs, misiones, etc.) (**hecho, v1.4.0**) | Medio | Amplía el modo mover que ya existe |
 | 3 | Barra de casteo con Patada (**hecho, v1.5.0**) | Chico | Muy útil y rápido |
 | 4 | Medidor de amenaza arriba de la vida (**hecho, v1.6.0–1.6.1**) | Chico | La API ya da el dato exacto |
-| 5 | Medidor de daño (solo propio) | Medio | Más simple al ser solo tuyo |
+| 5 | Medidor de daño (solo propio) (**hecho, v1.7.0**) | Medio | Más simple al ser solo tuyo |
 | 6 | Calidad de vida (reparar, vender, recordatorios, oro) | Chico | Rápido y se nota todos los días |
 | 7 | Mapas de mazmorra: motor y primeras instancias | Grande | Se dejó para más adelante (decisión del 03/12) |
 | 7b | Boss mods: integración con DBM y motor propio para mazmorras de Clásico | Medio | Va junto con los mapas: comparte jefes y tips |

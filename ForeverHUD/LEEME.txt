@@ -1,4 +1,4 @@
-ForeverHUD v1.6.1 - WotLK 3.3.5a
+ForeverHUD v1.7.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -29,10 +29,13 @@ CONFIGURACION
 - Peligrosos: tu lista de casteos peligrosos.
 - Amenaza: medidor de amenaza, umbrales, colores, avisos y lista
   del grupo.
+- Daño: medidor de daño propio, filas, ancho, escala, mascota y
+  cuantas habilidades manda el resumen al chat.
 - Perfiles: copiar la configuracion de otro personaje tuyo.
 
 BOTON DEL MINIMAPA
 Clic izquierdo: configuracion. Clic derecho: modo mover.
+Shift+clic: mostrar u ocultar el medidor de daño.
 Se arrastra alrededor del minimapa. Se oculta desde Interfaz.
 
 BARRAS DE ACCION APILADAS
@@ -99,6 +102,27 @@ arriba de ella.
   separarla del HUD, cambiar alto, umbrales, colores y sonidos.
 - /fhud amenaza: prueba (sube de 0 a 110% en 4 segundos).
 
+MEDIDOR DE DAÑO (SOLO EL TUYO)
+Ventana movible con tu daño por habilidad: daño, %, golpes, criticos,
+% de critico y DPS de cada una. Tu mascota (y guardianes, totems o
+vehiculo) aparece al final, sumada aparte, con "(mascota)".
+- Segmentos: Actual (la pelea en curso, o la ultima), Anterior y Total
+  (todo desde el ultimo reinicio). La pelea empieza al entrar en combate
+  y termina al salir. Si no le pegaste a nada, no pisa la anterior.
+- Arriba: el mob al que mas le pegaste (en verde si seguis peleando),
+  el tiempo, tu daño, tu DPS y el daño de la mascota.
+- Pasando el mouse por una habilidad: golpe promedio y maximo, critico
+  promedio y maximo, tics y fallos (esquivado, parado, etc.). Por la
+  mascota: el detalle de sus habilidades.
+- Botones: Chat (manda el resumen del segmento al grupo o banda; sin
+  grupo te lo muestra solo a vos), Reiniciar (pide confirmacion; con
+  Shift no pregunta) y x (oculta la ventana, pero sigue midiendo).
+- Se arrastra desde el titulo (se puede bloquear) o con el modo mover.
+  Con mas habilidades que filas, la rueda del mouse baja la lista.
+- Los datos se guardan por personaje: no se pierden con /reload.
+- /fhud daño muestra u oculta la ventana (tambien Shift+clic en el
+  boton del minimapa). /fhud reset meter la reinicia.
+
 LISTA DE PROCS
 En la pagina Procs: escribir el ID o el nombre exacto del buff y
 "Agregar". "Al aparecer" avisa cuando te entra; "Si falta al pelear"
@@ -158,6 +182,9 @@ COMANDOS
 /fhud cd on|off    fila de cooldowns
 /fhud auras on|off barras de auras
 /fhud reset        configuracion por defecto
+/fhud reset meter  reiniciar el medidor de daño
+/fhud daño         mostrar u ocultar el medidor de daño
+/fhud daño chat    mandar el resumen de daño al grupo
 /fhud probar       alerta de prueba
 /fhud buffs        tus buffs con su ID
 /fhud casteo       casteo de prueba en la barra del objetivo
