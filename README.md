@@ -2,7 +2,7 @@
 
 HUD de combate y suite de utilidades para **World of Warcraft WotLK 3.3.5a**, con estilo WoW: Forever (paneles oscuros con borde dorado).
 
-**Versión actual:** 1.6.1, con HUD base (vida, recurso, swing timer), módulo de Pícaro (combos, auras, venenos, cooldowns), ventana de configuración, modo mover para todo lo de la pantalla (también los marcos de Blizzard, con grilla con imán y flechas), perfiles, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada y medidor de amenaza arriba de la vida (con aviso antes de sacar aggro y top 5 del grupo con el % de cada uno y las mascotas).
+**Versión actual:** 1.7.0, con HUD base (vida, recurso, swing timer), módulo de Pícaro (combos, auras, venenos, cooldowns), ventana de configuración, modo mover para todo lo de la pantalla (también los marcos de Blizzard, con grilla con imán y flechas), perfiles, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada medidor de amenaza arriba de la vida (con aviso antes de sacar aggro y top 5 del grupo con el % de cada uno y las mascotas) y medidor de daño propio por habilidad (pelea actual, anterior y total, con la mascota aparte y resumen al chat).
 
 ## Instalación
 
@@ -25,10 +25,12 @@ HUD de combate y suite de utilidades para **World of Warcraft WotLK 3.3.5a**, co
 | `/fhud cd on\|off` | Fila de cooldowns |
 | `/fhud auras on\|off` | Barras de auras |
 | `/fhud reset` | Configuración por defecto |
+| `/fhud reset meter` | Reiniciar el medidor de daño |
 | `/fhud probar` | Mostrar una alerta de prueba |
 | `/fhud buffs` | Tus buffs actuales con su ID (para la lista de procs) |
 | `/fhud casteo` | Casteo de prueba en la barra del objetivo |
 | `/fhud amenaza` | Prueba del medidor de amenaza |
+| `/fhud daño` | Mostrar u ocultar el medidor de daño (`/fhud daño chat`: resumen al grupo) |
 
 ## Plan
 

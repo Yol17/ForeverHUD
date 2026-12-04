@@ -5,7 +5,7 @@
 
 ForeverHUD = ForeverHUD or {}
 local H = ForeverHUD
-H.version = "1.6.1"
+H.version = "1.7.0"
 H.modules = {}
 H.features = {}    -- modulos generales (minimapa, barras de accion...), para todas las clases
 H.featureOrder = {}
@@ -1197,7 +1197,13 @@ SlashCmdList["FOREVERHUD"] = function(msg)
     elseif cmd == "auras" then
         db.auras = OnOff(arg, db.auras); H:Print("barras de auras " .. State(db.auras)); Changed()
     elseif cmd == "reset" then
-        H:ResetAll()
+        if arg == "meter" or arg == "medidor" or arg == "daño" or arg == "dano" then
+            if H.features.meter and H.features.meter.Reset then H.features.meter:Reset() end
+        elseif arg == "" then
+            H:ResetAll()
+        else
+            H:Print("uso: /fhud reset (toda la configuración) o /fhud reset meter (medidor de daño)")
+        end
     elseif H.commands[cmd] then
         H.commands[cmd](arg)
     else

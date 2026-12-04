@@ -49,6 +49,8 @@ function F:Create()
     b:SetScript("OnClick", function(_, button)
         if button == "RightButton" then
             H:SetMoveMode(not H.moveMode)
+        elseif IsShiftKeyDown() and H.features.meter then
+            H.features.meter:Toggle()
         else
             if H.Config then H.Config:Toggle() end
         end
@@ -77,6 +79,7 @@ function F:Create()
         GameTooltip:SetText("|cffe6c34cForever|rHUD  |cff999999v" .. H.version .. "|r")
         GameTooltip:AddLine("Clic izquierdo: configuración", 1, 1, 1)
         GameTooltip:AddLine("Clic derecho: modo mover", 1, 1, 1)
+        GameTooltip:AddLine("Shift+clic: medidor de daño", 1, 1, 1)
         GameTooltip:AddLine("Arrastrar: mover este botón", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
