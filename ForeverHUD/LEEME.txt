@@ -1,4 +1,4 @@
-ForeverHUD v1.13.0 - WotLK 3.3.5a
+ForeverHUD v1.14.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -224,8 +224,10 @@ mapas que trae el propio juego.
   todas. Casilla abajo del panel para ver todo el botin. Mouse encima:
   el objeto; Shift+clic: lo linkea en el chat; Ctrl+clic: probador.
 - Mapa del mundo (tecla M): las mismas marcas cuando muestra una
-  instancia de WotLK, con los tips del jefe en el tooltip, y un boton
-  "ForeverHUD: jefes" para abrir el panel.
+  instancia de WotLK, siempre del mismo tamano aunque el mapa este
+  achicado, con los tips del jefe en el tooltip. Boton "ForeverHUD
+  Jefes" arriba a la derecha: abre o cierra la lista de jefes (clic en
+  uno: va a su piso; otra vez: lo abre en ForeverHUD).
 
 LISTA DE PROCS
 En la pagina Procs: escribir el ID o el nombre exacto del buff y

@@ -19,11 +19,11 @@ local SCALE = 0.7               -- tamaño del mapa dentro de la ventana
 local MW, MH = floor(MAP_W * SCALE), floor(MAP_H * SCALE)
 local MAX_FLOORS = 12
 local PAD = 10
-local TOP = 66                  -- titulo + fila de controles
-local BOTTOM = 24               -- linea de abajo
+local TOP = 72                  -- barra de titulo + fila de controles
+local BOTTOM = 28               -- barra de abajo
 
 local win, header, scroll, child, tiles, arrow, dots
-local floorBtns, allBtn, guideBtn, dropdown, titleText, floorText, statusText, coordText
+local floorBtns, allBtn, guideBtn, dropdown, selector, titleText, subText, floorText, statusText, coordText
 local allView, thumbs
 local guidePopup
 
@@ -297,7 +297,8 @@ local function ShowGuide()
 end
 
 local function InitDropdown()
-    UIDropDownMenu_Initialize(dropdown, function()
+    UIDropDownMenu_Initialize(dropdown, function(_, level)
+        if level and level > 1 then return end
         for _, group in ipairs({ { "dungeon", "Mazmorras" }, { "raid", "Bandas" } }) do
             local info = UIDropDownMenu_CreateInfo()
             info.text = group[2]
@@ -315,7 +316,7 @@ local function InitDropdown()
                 end
             end
         end
-    end)
+    end, "MENU")
 end
 
 local function Build()
@@ -343,25 +344,77 @@ local function Build()
         H:SaveMoverPosition("dungeonMap")
     end)
 
-    titleText = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    titleText:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + 2, -10)
+    -- Barra de título
+    local bar = win:CreateTexture(nil, "BORDER")
+    bar:SetTexture(H.FLAT)
+    bar:SetPoint("TOPLEFT", win, "TOPLEFT", 4, -4)
+    bar:SetPoint("TOPRIGHT", win, "TOPRIGHT", -4, -4)
+    bar:SetHeight(28)
+    bar:SetGradientAlpha("VERTICAL", 0.06, 0.05, 0.03, 0.95, 0.20, 0.15, 0.06, 0.95)
+    local barLine = win:CreateTexture(nil, "ARTWORK")
+    barLine:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.7)
+    barLine:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, 0)
+    barLine:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+    barLine:SetHeight(1)
+
+    titleText = win:CreateFontString(nil, "OVERLAY")
+    titleText:SetFont(H.FONT, 15, "OUTLINE")
+    titleText:SetTextColor(1, 0.85, 0.35)
+    titleText:SetPoint("LEFT", bar, "LEFT", PAD, 0)
+    subText = win:CreateFontString(nil, "OVERLAY")
+    subText:SetFont(H.FONT, 11, "OUTLINE")
+    subText:SetTextColor(0.65, 0.65, 0.65)
+    subText:SetPoint("LEFT", titleText, "RIGHT", 10, -1)
 
     local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -2, -2)
+    close:SetPoint("RIGHT", bar, "RIGHT", 2, 0)
+    close:SetScale(0.9)
 
-    dropdown = CreateFrame("Frame", "ForeverHUDDungeonDropDown", win, "UIDropDownMenuTemplate")
-    dropdown:SetPoint("TOPLEFT", win, "TOPLEFT", PAD - 16, -30)
-    UIDropDownMenu_SetWidth(dropdown, 190)
+    -- Selector de instancia (el menú es el desplegable de Blizzard en modo menú)
+    dropdown = CreateFrame("Frame", "ForeverHUDDungeonDropDown", UIParent, "UIDropDownMenuTemplate")
+    dropdown.displayMode = "MENU"
     InitDropdown()
+    selector = CreateFrame("Button", nil, win)
+    selector:SetWidth(232)
+    selector:SetHeight(24)
+    selector:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -40)
+    selector:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    selector:SetBackdropColor(0.08, 0.07, 0.05, 0.95)
+    selector:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.9)
+    selector.text = selector:CreateFontString(nil, "OVERLAY")
+    selector.text:SetFont(H.FONT, 12, "OUTLINE")
+    selector.text:SetPoint("LEFT", selector, "LEFT", 9, 0)
+    selector.text:SetPoint("RIGHT", selector, "RIGHT", -24, 0)
+    selector.text:SetJustifyH("LEFT")
+    selector.arrow = selector:CreateTexture(nil, "OVERLAY")
+    selector.arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+    selector.arrow:SetWidth(20)
+    selector.arrow:SetHeight(20)
+    selector.arrow:SetPoint("RIGHT", selector, "RIGHT", -2, 0)
+    selector:SetScript("OnClick", function(self)
+        ToggleDropDownMenu(1, nil, dropdown, self, 0, 0)
+    end)
+    selector:SetScript("OnEnter", function(self)
+        self:SetBackdropBorderColor(1, 1, 1, 1)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Elegir instancia", 1, 0.82, 0)
+        GameTooltip:AddLine("Cualquier mazmorra o banda de WotLK, desde cualquier lugar.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    selector:SetScript("OnLeave", function(self)
+        self:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.9)
+        GameTooltip:Hide()
+    end)
 
     local function SmallBtn(text, w)
         local b = CreateFrame("Button", nil, win)
         b:SetWidth(w)
-        b:SetHeight(20)
-        b:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 8,
+        b:SetHeight(24)
+        b:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10,
             insets = { left = 2, right = 2, top = 2, bottom = 2 } })
         local t = b:CreateFontString(nil, "OVERLAY")
-        t:SetFont(H.FONT, 11, "OUTLINE")
+        t:SetFont(H.FONT, 12, "OUTLINE")
         t:SetPoint("CENTER", b, "CENTER", 0, 0)
         t:SetText(text)
         b.text = t
@@ -369,13 +422,21 @@ local function Build()
         b:SetScript("OnLeave", function(self) D:PaintFloorButtons() end)
         return b
     end
+    D.SmallBtn = SmallBtn
 
-    allBtn = SmallBtn("Todos", 46)
-    allBtn:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + 226, -34)
+    local floorLabel = win:CreateFontString(nil, "OVERLAY")
+    floorLabel:SetFont(H.FONT, 11, "OUTLINE")
+    floorLabel:SetTextColor(0.7, 0.7, 0.7)
+    floorLabel:SetPoint("LEFT", selector, "RIGHT", 14, 0)
+    floorLabel:SetText("Piso")
+    win.floorLabel = floorLabel
+
+    allBtn = SmallBtn("Todos", 50)
+    allBtn:SetPoint("LEFT", floorLabel, "RIGHT", 6, 0)
     allBtn:SetScript("OnClick", function() D:ShowFloor(0, true) end)
     floorBtns = {}
     for i = 1, MAX_FLOORS do
-        local b = SmallBtn(tostring(i), 22)
+        local b = SmallBtn(tostring(i), 24)
         b:SetPoint("LEFT", i == 1 and allBtn or floorBtns[i - 1], "RIGHT", 3, 0)
         b:SetScript("OnClick", function() D:ShowFloor(i, true) end)
         b:SetScript("OnEnter", function(self)
@@ -391,8 +452,8 @@ local function Build()
         floorBtns[i] = b
     end
 
-    guideBtn = SmallBtn("Guía", 46)
-    guideBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -34)
+    guideBtn = SmallBtn("Guía", 50)
+    guideBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -40)
     guideBtn:SetBackdropColor(0.30, 0.22, 0.06, 0.9)
     guideBtn:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 1)
     guideBtn:SetScript("OnClick", ShowGuide)
@@ -404,6 +465,23 @@ local function Build()
         GameTooltip:AddLine("Muestra el enlace para copiarlo (el juego no puede abrir el navegador).", 1, 1, 1, true)
         GameTooltip:Show()
     end)
+
+    -- Marco dorado alrededor del mapa
+    local mapBorder = CreateFrame("Frame", nil, win)
+    mapBorder:SetPoint("TOPLEFT", win, "TOPLEFT", PAD - 4, -TOP + 4)
+    mapBorder:SetWidth(MW + 8)
+    mapBorder:SetHeight(MH + 8)
+    mapBorder:SetBackdrop({ edgeFile = H.BORDER, edgeSize = 12,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    mapBorder:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.8)
+
+    -- Barra de abajo
+    local foot = win:CreateTexture(nil, "BORDER")
+    foot:SetTexture(H.FLAT)
+    foot:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 4, 4)
+    foot:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -4, 4)
+    foot:SetHeight(20)
+    foot:SetGradientAlpha("VERTICAL", 0.14, 0.11, 0.05, 0.9, 0.05, 0.04, 0.03, 0.9)
 
     -- Mapa de un piso
     local frameBg = win:CreateTexture(nil, "BACKGROUND")
@@ -441,14 +519,14 @@ local function Build()
     thumbs = {}
 
     floorText = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    floorText:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD + 2, 9)
+    floorText:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", PAD + 2, 8)
     statusText = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    statusText:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD - 2, 9)
+    statusText:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -PAD - 2, 8)
     coordText = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    coordText:SetPoint("BOTTOM", win, "BOTTOM", 0, 9)
+    coordText:SetPoint("BOTTOM", win, "BOTTOM", 0, 8)
 
     D.ui = { win = win, scroll = scroll, child = child, pw = MAP_W * SCALE, ph = MAP_H * SCALE,
-        over = over, status = statusText, title = titleText }
+        over = over, status = statusText, title = subText, guide = guideBtn, border = mapBorder }
     if D.BuildMarks then D:BuildMarks() end
     if D.BuildPanel then D:BuildPanel() end
 
@@ -598,7 +676,7 @@ function D:ShowFloor(lvl, manual)
         end
     end
     -- Botones de piso: solo los que existen; "Todos" solo con varios pisos
-    if n > 1 then allBtn:Show() else allBtn:Hide() end
+    if n > 1 then allBtn:Show(); win.floorLabel:Show() else allBtn:Hide(); win.floorLabel:Hide() end
     for i, b in ipairs(floorBtns) do
         if i <= n and n > 1 then b:Show() else b:Hide() end
     end
@@ -719,9 +797,9 @@ function D:Open(inst, lvl)
     local changed = self.cur ~= inst
     self.cur = inst
     if changed then self.expanded = nil end
-    titleText:SetText(GOLD_HEX .. inst.name .. "|r  |cff999999" ..
-        (inst.kind == "raid" and "Banda" or "Mazmorra") .. ", nivel " .. inst.level .. "|r")
-    UIDropDownMenu_SetText(dropdown, inst.name)
+    titleText:SetText(inst.name)
+    subText:SetText((inst.kind == "raid" and "Banda" or "Mazmorra") .. ", nivel " .. inst.level)
+    selector.text:SetText(inst.name)
     if not lvl then
         if self.here == inst and self.hereFloor then
             lvl = self.hereFloor
