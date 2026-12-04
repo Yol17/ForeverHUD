@@ -1,4 +1,4 @@
-ForeverHUD v1.17.1 - WotLK 3.3.5a
+ForeverHUD v1.17.2 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -208,8 +208,10 @@ BIS
   con el icono de la spec. Con Alt apretado: todas las clases.
 - "Cae de": jefe, instancia y dificultad; emblemas y cuantos cuesta;
   conjunto T7/T8 (que jefe da la ficha), T9 y T10; reputacion y nivel;
-  JcJ; Conquista del Invierno. Lo de profesiones y misiones no tiene
-  datos todavia.
+  JcJ; Conquista del Invierno; profesion (herreria, peleteria,
+  sastreria, ingenieria, joyeria...); mision; vendedor; trash. Todos
+  los objetos de las listas tienen origen. Los nombres de misiones,
+  vendedores y jefes de TBC quedan en ingles.
 - /fhud bis: arriba la clase, la spec (botones con icono) y la fase
   (pestañas: Pre-banda, T7, T8, T9, T10, Sagrario Rubi). A la izquierda
   las 15 ranuras con el BiS y si lo tenes (tilde) o que alternativa
