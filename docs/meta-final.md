@@ -46,3 +46,4 @@ El usuario aprueba usar todas las librerías que hagan falta, si el trabajo qued
 
 - Librerías elegidas en `libs-disponibles/` (ver su `LEEME.md`): versiones, licencias y en qué etapa entra cada una. Faltan LibHealComm-4.0, LibRangeCheck-2.0 y LibButtonGlow-1.0.
 - **DragonUI es MIT:** su código está en `referencias/DragonUI` (sin arte) y se puede reutilizar manteniendo su aviso de copyright. Cambia lo dicho arriba sobre "no copiar código": se puede copiar código de DragonUI con atribución; el arte sigue sin usarse.
+- **04/12, más referencias:** Bistooltip (MIT, listas BiS de WotLK) y AtlasLoot_WrathoftheLichKing (GPL v2, solo como referencia de datos) en `referencias/`. Ver `referencias/LEEME.md`.

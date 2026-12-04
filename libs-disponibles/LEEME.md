@@ -18,14 +18,16 @@ Sacadas el 04/12/2026 de los addons de 3.3.5a del usuario (todos con `Interface:
 | LibSwingTimer-1.0 | 2 | DragonUI | MIT | Swing timer (ForeverHUD ya tiene uno propio) | Referencia |
 | LibItemSearch-1.0 | 2 | Bagnon | Sin licencia declarada (solo referencia) | Búsqueda en las bolsas | 10 |
 | LibBossIDs-1.0 | — | Recount | Dominio público | IDs de jefes para detectar peleas | 7, 13 |
+| LibHealComm-4.0 | 66 (v1.6.6) | Pasada por el usuario | Sin licencia declarada (de uso común dentro de otros addons) | Curaciones entrantes en los marcos | 8, 8b |
+| LibRangeCheck-2.0 | r112 (3.5.5) | Pasada por el usuario | Dominio público | Distancia exacta a cada jugador | 8b (y mejora el aviso de Patada) |
 
 ## Las que faltan
 
-No venían en el paquete y hay que conseguirlas en versión 3.3.5a:
+El usuario pasó las tres que faltaban (04/12):
 
-- **LibHealComm-4.0:** curaciones entrantes en los marcos (etapas 8 y 8b).
-- **LibRangeCheck-2.0:** distancia exacta a cada jugador (8b y el aviso de Patada).
-- **LibButtonGlow-1.0:** brillo de proc en los botones de acción (9).
+- **LibHealComm-4.0 v1.6.6:** es para 3.3.5a (`Interface: 30300`) y no usa funciones nuevas. **Lista para usar** (arriba en la tabla).
+- **LibRangeCheck-2.0:** la primera versión que pasó el usuario era la de retail (queda en `referencias/libs-retail`). Después pasó la **r112 para 3.3.5a**, que compila con Lua 5.1 y no usa funciones nuevas: **lista para usar** (arriba en la tabla).
+- **LibButtonGlow-1.0 v1.3.7:** es para retail y los clientes Classic nuevos. Usa una textura (`SpellActivationOverlay\IconAlert`) que el cliente 3.3.5a no tiene y animaciones de transparencia (`SetFromAlpha`/`SetToAlpha`) que en 3.3.5a se hacen con `SetChange`. Quedó en `referencias/libs-retail`. **Se adapta en la etapa 9 u 11b** con una textura propia de brillo.
 
 ## Licencias
 
