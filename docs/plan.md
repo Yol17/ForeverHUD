@@ -17,7 +17,7 @@ Al terminar, ForeverHUD tiene que cambiar el aspecto de **toda** la interfaz, co
 - **Todo es reskin:** los marcos de Blizzard se mantienen y solo cambia su aspecto, así siguen funcionando igual (atajos, macros, vehículo, combate).
 - **Modular:** cada parte del reskin se puede apagar por separado para volver al aspecto original de Blizzard.
 - **Editor de pantalla** (ya hecho en la etapa 2b) para acomodar todo, como el modo edición de retail.
-- Si el usuario pasa los archivos de DragonUI, se usan solo como referencia técnica (qué marcos toca y cómo), con la misma regla que DBM: revisar la licencia y no copiar código ni arte. ForeverHUD no depende de DragonUI ni se conecta con él (regla "sin dependencias").
+- Si el usuario pasa los archivos de DragonUI, se usan solo como referencia técnica (qué marcos toca y cómo), con la misma regla que DBM: revisar la licencia y no copiar código ni arte.
 
 ## Reglas de diseño
 
@@ -386,7 +386,7 @@ Una ventanita chica con el estilo dorado, plegable hacia un costado de la pantal
 | 11 | Rastreador de auras y HUD de las demás clases | Medio por clase | El motor primero; después cada clase con su lista |
 | 11b | Texturas propias del estilo ForeverHUD (bordes, retratos redondos, barras, botones, menú) | Medio | Base visual para que todo el reskin se vea parejo |
 | 12 | Pulido, perfiles y correcciones de marcas de mapas | Continuo | — |
-| 14 | Pulido final: revisar toda la interfaz junta para que se vea como un solo estilo (meta DragonUI) | Continuo | Cierre del proyecto |
+| 13 | Pulido final: revisar toda la interfaz junta para que se vea como un solo estilo (meta DragonUI) | Continuo | Cierre del proyecto |
 | 13 | Boss mod propio para WotLK (reemplaza a DBM) | Grande | Cuando haya tiempo; mientras tanto, DBM por separado |
 
 ## Decisiones (03/12/2026)
