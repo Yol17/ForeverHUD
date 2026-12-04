@@ -2,7 +2,7 @@
 
 HUD de combate y suite de utilidades para **World of Warcraft WotLK 3.3.5a**, con estilo WoW: Forever (paneles oscuros con borde dorado).
 
-**Versión actual:** 1.15.0, con HUD base (vida, recurso, swing timer), módulo de Pícaro (combos, auras, venenos, cooldowns), ventana de configuración, modo mover para todo lo de la pantalla (también los marcos de Blizzard, con grilla con imán y flechas), perfiles, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida (con aviso antes de sacar aggro y top 5 del grupo con el % de cada uno y las mascotas) y medidor de daño propio por habilidad (pelea actual, anterior y total, con la mascota aparte y resumen al chat), y calidad de vida: reparar y vender basura solos, recordatorios antes de pelear (venenos, comida, frasco, buffs, durabilidad) y contador de oro y farmeo por sesión. Mapas de instancia de WotLK (16 mazmorras y 9 bandas) con pisos, tu posición y la del grupo; nuevo en 1.15.0: jefes, entrada, escaleras y trash peligroso en las 16 mazmorras, que se corrigen solos y con un editor; nuevo en 1.15.0: panel de jefes con tips de cada pelea y tips en pantalla al apuntar a un jefe.
+**Versión actual:** 1.16.0, con HUD base (vida, recurso, swing timer), módulo de Pícaro (combos, auras, venenos, cooldowns), ventana de configuración, modo mover para todo lo de la pantalla (también los marcos de Blizzard, con grilla con imán y flechas), perfiles, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida (con aviso antes de sacar aggro y top 5 del grupo con el % de cada uno y las mascotas) y medidor de daño propio por habilidad (pelea actual, anterior y total, con la mascota aparte y resumen al chat), y calidad de vida: reparar y vender basura solos, recordatorios antes de pelear (venenos, comida, frasco, buffs, durabilidad) y contador de oro y farmeo por sesión. Mapas de instancia de WotLK (16 mazmorras y 9 bandas) con pisos, tu posición y la del grupo; nuevo en 1.15.0: jefes, entrada, escaleras y trash peligroso en las 16 mazmorras, que se corrigen solos y con un editor; nuevo en 1.15.0: panel de jefes con tips de cada pelea y tips en pantalla al apuntar a un jefe. Nuevo en 1.16.0: nivel de objeto y GearScore en tu panel de personaje y al inspeccionar (con aviso de encantamientos, gemas y hebilla que faltan), y tooltips mejorados (nivel de objeto, GearScore de cada jugador, a quién apunta, color de clase y estilo dorado).
 
 ## Instalación
 
@@ -39,6 +39,7 @@ HUD de combate y suite de utilidades para **World of Warcraft WotLK 3.3.5a**, co
 | `/fhud marcar` | Corregir marcas del mapa parado en el lugar (`/fhud marcar ayuda`) |
 | `/fhud editor` | Arrastrar y borrar marcas en el mapa |
 | `/fhud exportar` | Ver las marcas corregidas y aprendidas para copiarlas |
+| `/fhud equipo` | Tu nivel de objeto, GearScore y lo que falta encantar o engarzar (o el de tu objetivo) |
 | `/fhud mapinfo` | Qué mapas de instancia encontró en el cliente y cuántos pisos tiene cada uno |
 
 ## Plan

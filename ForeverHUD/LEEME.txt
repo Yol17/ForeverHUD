@@ -1,4 +1,4 @@
-ForeverHUD v1.15.0 - WotLK 3.3.5a
+ForeverHUD v1.16.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -37,6 +37,8 @@ CONFIGURACION
   grises que no se venden.
 - Recordatorios: que revisar antes de pelear, cuando y como avisar.
 - Oro: contador de oro y farmeo de la sesion.
+- Equipo: nivel de objeto y GearScore en tu panel y al inspeccionar.
+- Tooltips: nivel de objeto, GearScore de jugadores, a quien apunta.
 - Perfiles: copiar la configuracion de otro personaje tuyo.
 
 BOTON DEL MINIMAPA
@@ -173,6 +175,29 @@ hora y objetos looteados (con su valor en el vendedor).
   juego). Clic derecho en la ventana o /fhud oro reset: sesion nueva.
 - Oculta por defecto: /fhud oro, Ctrl+clic en el boton del minimapa o
   la pagina Oro. /fhud oro info: resumen en el chat.
+
+NIVEL DE OBJETO Y GEARSCORE
+En tu panel de personaje (C) y en la ventana de inspeccionar:
+- Sobre cada objeto, su nivel de objeto en el color de su calidad, y el
+  borde del icono del mismo color (verde, azul, epico, legendario).
+- Abajo del modelo: nivel de objeto promedio y GearScore (formula
+  clasica de 3.3.5a, con colores por rango).
+- En rojo lo que falta (en nivel 80): E encantamiento, G gema,
+  H hebilla en el cinturon. En tus anillos solo si sos encantador, y
+  los huecos extra de muñecas y manos solo si sos herrero. Pasando el
+  mouse por el objeto lo dice completo.
+- /fhud equipo: tu resumen en el chat, objeto por objeto (con un
+  jugador de objetivo, el de el).
+
+TOOLTIPS
+- Objetos: "Nivel de objeto 245" (el juego no lo muestra) y, opcional,
+  cuanto suma al GearScore. Borde del color de la calidad.
+- Jugadores: nombre y borde en el color de la clase, y su GearScore y
+  nivel de objeto. Al pasarle el mouse a alguien cerca (28 m),
+  ForeverHUD consulta su equipo solo (de a uno y con pausa) y lo guarda
+  10 minutos. No toca tu ventana de inspeccionar si esta abierta.
+- "Objetivo: ..." a quien esta apuntando (en rojo "VOS" si sos vos).
+- Fondo oscuro con borde dorado. Todo se apaga en la pagina Tooltips.
 
 MAPAS DE INSTANCIA (WOTLK)
 Ventana con el mapa de las 16 mazmorras y 9 bandas de WotLK, con los

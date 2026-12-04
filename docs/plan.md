@@ -2,9 +2,11 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.15.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro), y los mapas de instancia de WotLK (motor en v1.9.0; marcas de las 16 mazmorras en v1.10.x y de las 9 bandas en v1.11.0). La v1.5.0 y la v1.9.0 ya se probaron en el juego y andan bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0, la v1.8.0 y la v1.15.0.
+**Estado actual (v1.16.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro), y los mapas de instancia de WotLK (motor en v1.9.0; marcas de las 16 mazmorras en v1.10.x y de las 9 bandas en v1.11.0). La v1.5.0 y la v1.9.0 ya se probaron en el juego y andan bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0, la v1.8.0, la v1.15.0 y la v1.16.0. Desde la v1.16.0 también hay nivel de objeto y GearScore en el panel de personaje, al inspeccionar y en los tooltips.
 
-**Etapa en curso:** 7, mapas de mazmorra (solo WotLK). **v1.9.0 = paso 7.1 hecho** (motor del mapa: ventana, pisos, tu posición y la del grupo, desplegable, guía, `/fhud mapinfo`); **probado en el juego el 04/12: anda todo** (se abre solo, sigue el piso, flecha bien ubicada y girando bien, `/fhud mapinfo`). **v1.10.1 = paso 7.2 hecho para las 16 mazmorras** (marcas, aprendizaje solo y editor); falta probarlo. **v1.11.0 = marcas de las 9 bandas** (adelanta las ubicaciones del 7.6). **v1.12.0 = paso 7.3 hecho** (panel de jefes con tips y tips al apuntar); falta probarlo. **v1.13.0:** botín para tu clase en el panel y marcas en el mapa del mundo (paso 7.4). **v1.14.x:** rediseño. **v1.15.0:** casteos peligrosos; con esto la etapa 7 queda completa (falta probar la v1.15.0). Sigue la etapa 8.
+**Etapa en curso:** 8, marcos, tooltips, BiS y equipo. **v1.16.0 = paso 8.1 hecho** (nivel de objeto y GearScore en el panel de personaje y al inspeccionar, aviso de lo que falta encantar o engarzar, y tooltips mejorados); falta probarlo. Sigue el 8.2 (BiS en el tooltip, empezando por Pícaro).
+
+**Etapa 7 (completa, v1.9.0 a v1.15.0):** **v1.9.0 = paso 7.1 hecho** (motor del mapa: ventana, pisos, tu posición y la del grupo, desplegable, guía, `/fhud mapinfo`); **probado en el juego el 04/12: anda todo** (se abre solo, sigue el piso, flecha bien ubicada y girando bien, `/fhud mapinfo`). **v1.10.1 = paso 7.2 hecho para las 16 mazmorras** (marcas, aprendizaje solo y editor); falta probarlo. **v1.11.0 = marcas de las 9 bandas** (adelanta las ubicaciones del 7.6). **v1.12.0 = paso 7.3 hecho** (panel de jefes con tips y tips al apuntar); falta probarlo. **v1.13.0:** botín para tu clase en el panel y marcas en el mapa del mundo (paso 7.4). **v1.14.x:** rediseño. **v1.15.0:** casteos peligrosos; con esto la etapa 7 queda completa (falta probar la v1.15.0).
 
 ---
 
@@ -33,11 +35,13 @@ Interface\AddOns\
       Alerts.lua (hecho)      alertas en pantalla
     UI\
       Minimap.lua  ActionBars.lua  Screen.lua  (hechos)
-      UnitFrames.lua  Nameplates.lua  Skins.lua  Tooltips.lua  Bags.lua
+      UnitFrames.lua  Nameplates.lua  Skins.lua  Bags.lua
     QoL\
       Vendor.lua (hecho)      reparar y vender basura
       Reminders.lua (hecho)   recordatorios antes de pelear
       Gold.lua (hecho)        contador de oro y farmeo
+    UI\Gear.lua (hecho)       nivel de objeto, GearScore, panel de personaje e inspeccionar (8.1)
+    UI\Tooltips.lua (hecho)   tooltips mejorados (8.1)
     UI\Dungeons.lua (hecho)   cargador de los mapas, página Mapas, /fhud mapa y mapinfo
     Bindings.xml (hecho)      tecla para el mapa de instancia
   ForeverHUD_Dungeons\        mapas de instancia (LoadOnDemand: se carga al entrar o al abrir el mapa)
@@ -314,6 +318,22 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
   - Conexión con mapas: en el panel de cada mazmorra, el botín de tu lista BiS aparece resaltado.
   - Datos: listas por clase/spec/fase cargadas a mano, empezando por Pícaro. Van en un addon aparte (`ForeverHUD_BiS`) que se carga solo al usarlo.
 
+## 5a. Etapa 8: pasos
+
+| Paso | Qué | Prueba en el juego |
+|---|---|---|
+| 8.1 | Nivel de objeto y GearScore: panel de personaje e inspeccionar (nivel por objeto, borde de calidad, promedio, faltantes) y tooltips mejorados (**hecho, v1.16.0**) | Abrir C, inspeccionar a alguien y pasar el mouse por jugadores y objetos |
+| 8.2 | BiS en el tooltip y ventana de lista BiS, empezando por Pícaro (datos de Bistooltip, MIT); resaltado del BiS en el botín del panel de jefes | Mirar objetos de tu lista |
+| 8.3 | Spec de los demás (LibGroupTalents) en el tooltip y para el BiS por spec; GearScore compartido por el canal del addon (AceComm) | En grupo con otro jugador con ForeverHUD |
+| 8.4 | Marcos de jugador, objetivo y foco con el estilo dorado (reskin: vida en número y %, clase coloreada, objetivo del objetivo, auras propias resaltadas) | Pelear con objetivo y foco |
+
+### Cómo quedó el 8.1 (v1.16.0)
+- **Motor** (`UI\Gear.lua`): GearScore con la fórmula clásica de 3.3.5a (modificador por ranura, tablas para nivel mayor o menor a 120, épicos y legendarios, reliquias, Titan Grip y el ajuste del cazador), con colores por rango. Nivel de objeto promedio propio: las 17 ranuras (sin camisa ni tabardo), una vacía cuenta 0, un arma de dos manos sin mano izquierda cuenta doble y las reliquias no cuentan.
+- **Panel de personaje (C) e inspeccionar:** nivel de objeto abajo de cada ícono en el color de su calidad, borde del ícono del mismo color, y un cuadro abajo del modelo con el promedio y el GearScore. En rojo arriba del ícono lo que falta (en nivel 80): E encantamiento, G gema, H hebilla; pasando el mouse lo dice completo. Encantables: cabeza, hombros, espalda, pecho, muñecas, manos, piernas, pies y armas (mano izquierda si es arma o escudo, a distancia solo cazador); anillos solo si sos encantador y huecos extra de muñecas y manos solo si sos herrero (solo para vos, de los demás no se sabe). Las ranuras de gemas salen de `GetItemStats` del objeto base (o del tooltip si no está).
+- **Tooltips** (`UI\Tooltips.lua`): nivel de objeto en los objetos equipables (y opcional cuánto suman al GearScore), borde del color de la calidad; en jugadores, nombre y borde en el color de la clase y su GearScore y nivel promedio; "Objetivo: ..." ("¡VOS!" en rojo) que se actualiza mientras se mira; fondo oscuro con borde dorado.
+- **Consulta de otros jugadores:** al pasarles el mouse a menos de 28 m (`CheckInteractDistance`), `NotifyInspect` de a uno con 1,5 s de pausa, fuera de combate por defecto; se guarda 10 minutos. No consulta si tu ventana de inspeccionar está abierta, para no cambiarle el jugador. Si un objeto no está en la caché, lo pide y reintenta.
+- Páginas **Equipo** y **Tooltips** en la configuración; `/fhud equipo` (o `/fhud gs`) muestra tu resumen objeto por objeto, o el de tu objetivo.
+
 ## 5b. HUD de banda
 
 Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud raid`) y cambia según el tamaño del grupo (5, 10, 25, 40) y tu rol.
@@ -406,7 +426,7 @@ Una ventanita chica con el estilo dorado, plegable hacia un costado de la pantal
 | 5 | Medidor de daño (solo propio) (**hecho, v1.7.0**) | Medio | Más simple al ser solo tuyo |
 | 6 | Calidad de vida (reparar, vender, recordatorios, oro) (**hecho, v1.8.0**) | Chico | Rápido y se nota todos los días |
 | 7 | **Mapas de mazmorra solo WotLK** (**hecho, v1.9.0 a v1.15.0**; falta probar la v1.15.0): motor, marcas, editor, panel de jefes, mapa del mundo y datos de 16 mazmorras + 9 bandas, en los pasos 7.1 a 7.6 | Grande | Usa los mapas reales del cliente |
-| 8 | Marcos de jugador/objetivo/foco, tooltips, BiS en tooltip, GearScore/item level y panel de personaje con item level por objeto | Medio | Unifica el estilo; BiS empieza por Pícaro |
+| 8 | Marcos de jugador/objetivo/foco, tooltips, BiS en tooltip, GearScore/item level y panel de personaje con item level por objeto (**en curso**: 8.1 hecho en v1.16.0; ver 5a) | Medio | Unifica el estilo; BiS empieza por Pícaro |
 | 8b | HUD de banda: marcos, cooldowns de banda, chequeo de buffs | Grande | Usa los marcos y el rastreador de auras |
 | 8c | Panel de grupo y banda: marcas, ready check, chequeo de roles, convertir a banda, pull timer | Chico | Herramientas de líder para bandas |
 | 9 | Nameplates, skin de barras, minimapa y chat | Grande | Mucho trabajo visual |
