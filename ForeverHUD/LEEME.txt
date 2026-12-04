@@ -1,12 +1,14 @@
-ForeverHUD v1.8.0 - WotLK 3.3.5a
+ForeverHUD v1.9.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
 1. Descomprimir el zip.
-2. BORRAR la carpeta vieja World of Warcraft\Interface\AddOns\ForeverHUD
-   (asi no quedan archivos de versiones anteriores).
-3. Copiar la carpeta "ForeverHUD" nueva a:  World of Warcraft\Interface\AddOns\
-   (tiene que quedar: Interface\AddOns\ForeverHUD\ForeverHUD.toc)
+2. BORRAR las carpetas viejas World of Warcraft\Interface\AddOns\ForeverHUD
+   y ForeverHUD_Dungeons (asi no quedan archivos de versiones anteriores).
+3. Copiar las DOS carpetas nuevas, "ForeverHUD" y "ForeverHUD_Dungeons", a:
+   World of Warcraft\Interface\AddOns\
+   (tiene que quedar: Interface\AddOns\ForeverHUD\ForeverHUD.toc y
+   Interface\AddOns\ForeverHUD_Dungeons\ForeverHUD_Dungeons.toc)
 4. Cerrar el juego por completo y volver a abrirlo.
    Tu configuracion anterior se conserva.
 
@@ -41,6 +43,7 @@ BOTON DEL MINIMAPA
 Clic izquierdo: configuracion. Clic derecho: modo mover.
 Shift+clic: mostrar u ocultar el medidor de daño.
 Ctrl+clic: mostrar u ocultar el contador de oro.
+Alt+clic: mapa de instancia.
 Se arrastra alrededor del minimapa. Se oculta desde Interfaz.
 
 BARRAS DE ACCION APILADAS
@@ -171,6 +174,28 @@ hora y objetos looteados (con su valor en el vendedor).
 - Oculta por defecto: /fhud oro, Ctrl+clic en el boton del minimapa o
   la pagina Oro. /fhud oro info: resumen en el chat.
 
+MAPAS DE INSTANCIA (WOTLK)
+Ventana con el mapa de las 16 mazmorras y 9 bandas de WotLK, con los
+mapas que trae el propio juego.
+- Se abre sola al entrar a una instancia (una vez por entrada), con
+  /fhud mapa, Alt+clic en el boton del minimapa o una tecla (Esc >
+  Asignar teclas > ForeverHUD > Mapa de instancia).
+- Desplegable: ver cualquier instancia desde cualquier lugar.
+  /fhud mapa ciudadela abre esa directamente (sirve parte del nombre).
+- Botones de piso: Todos (miniaturas de todos los pisos) y 1, 2, 3...
+  El piso donde estas tiene el borde rojo, y el mapa te sigue solo
+  cuando cambias de piso.
+- Tu flecha y los puntos del grupo o la banda con su color de clase
+  (pasando el mouse, el nombre).
+- Guia: el enlace de Wowhead de la instancia para copiarlo.
+- Abajo, las coordenadas del cursor sobre el mapa.
+- Va en el addon aparte ForeverHUD_Dungeons, que solo se carga al
+  entrar a una instancia o al abrir el mapa.
+- /fhud mapinfo: que mapas encontro en tu cliente y cuantos pisos
+  tiene cada uno (adentro de una instancia, tambien el de ahi).
+- Proximamente: jefes, escaleras, portales, panel de jefes con tips,
+  botin y trash peligroso.
+
 LISTA DE PROCS
 En la pagina Procs: escribir el ID o el nombre exacto del buff y
 "Agregar". "Al aparecer" avisa cuando te entra; "Si falta al pelear"
@@ -244,6 +269,8 @@ COMANDOS
 /fhud oro          mostrar u ocultar el contador de oro
 /fhud oro info     resumen de la sesion en el chat
 /fhud oro reset    empezar una sesion nueva
+/fhud mapa         mapa de instancia (/fhud mapa <nombre> para otra)
+/fhud mapinfo      revisar los mapas del juego (pisos y archivos)
 
 ERRORES
 Si algo falla, instalar BugGrabber + BugSack y pasar el texto del error.

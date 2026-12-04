@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="FOREVERHUD_MAPA" header="FOREVERHUD">
+        ForeverHUD_ToggleMap()
+    </Binding>
+</Bindings>

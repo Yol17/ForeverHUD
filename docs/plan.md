@@ -2,12 +2,15 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.8.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro). La v1.5.0 ya se probó en el juego y anda bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0 y la v1.8.0.
+**Estado actual (v1.9.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro), y el motor de los mapas de instancia de WotLK (v1.9.0). La v1.5.0 ya se probó en el juego y anda bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0, la v1.8.0 y la v1.9.0.
+
+**Etapa en curso:** 7, mapas de mazmorra (solo WotLK). **v1.9.0 = paso 7.1 hecho** (motor del mapa: ventana, pisos, tu posición y la del grupo, desplegable, guía, `/fhud mapinfo`); falta probarlo en el juego. Sigue el 7.2 (marcas y editor).
 
 ---
 
 ## Reglas de diseño
 
+- **Sin dependencias:** ForeverHUD no necesita ni se conecta con otros addons (tampoco con DBM). Todo lo que hace sale de sus propios archivos y de la API del juego.
 - **No rompe nada del juego.** No oculta frames de Blizzard salvo que el usuario lo pida, y no captura clics.
 - **Solo informa, no juega por vos.** La API de 3.3.5a no permite que un addon lance hechizos solo: puede avisar, pero el botón lo apretás vos.
 - **Modular:** cada función es un archivo propio que se puede apagar. Los datos pesados (mazmorras) van en un addon aparte que se carga solo cuando hace falta (LoadOnDemand), para no consumir memoria fuera de las instancias.
@@ -35,9 +38,16 @@ Interface\AddOns\
       Vendor.lua (hecho)      reparar y vender basura
       Reminders.lua (hecho)   recordatorios antes de pelear
       Gold.lua (hecho)        contador de oro y farmeo
-  ForeverHUD_Dungeons\        datos de mazmorras (se carga al entrar a una instancia)
-    Dungeons.lua              panel junto al mapa
-    Data\Classic.lua  Data\TBC.lua  Data\WotLK.lua
+    UI\Dungeons.lua (hecho)   cargador de los mapas, página Mapas, /fhud mapa y mapinfo
+    Bindings.xml (hecho)      tecla para el mapa de instancia
+  ForeverHUD_Dungeons\        mapas de instancia (LoadOnDemand: se carga al entrar o al abrir el mapa)
+    Map.lua (hecho)           ventana propia: texturas, pisos, posición propia y del grupo
+    Data\Instances.lua (hecho) las 25 instancias: área, archivo de mapa, pisos, Wowhead
+    WorldMap.lua              marcas y panel sobre el mapa del mundo de Blizzard (7.4)
+    Panel.lua                 lista de jefes, tips, botín y trash (7.3)
+    Editor.lua                modo editor (/fhud marcar) y exportación (7.2)
+    Data\Dungeons.lua         jefes y marcas de las 16 mazmorras (7.5)
+    Data\Raids.lua            jefes y marcas de las 9 bandas (7.6)
 ```
 
 ---
@@ -61,6 +71,7 @@ Interface\AddOns\
   - Clic derecho: activa o desactiva el modo mover.
   - Shift+clic: muestra u oculta el medidor de daño (v1.7.0).
   - Ctrl+clic: muestra u oculta el contador de oro (v1.8.0).
+  - Alt+clic: abre o cierra el mapa de instancia (v1.9.0).
   - Se arrastra alrededor del minimapa, muestra un tooltip con los atajos y se puede ocultar desde la configuración.
 
 ## 2. HUD por clase
@@ -149,35 +160,90 @@ Los nombres se leen del cliente por ID de hechizo, así que funcionan en cualqui
 - Se arrastra desde el título (se puede bloquear) o con el modo mover; rueda del mouse si hay más habilidades que filas. Página **Daño** con filas, ancho y escala. `/fhud daño` y Shift+clic en el botón del minimapa la muestran u ocultan.
 - Los datos se guardan por personaje (`ForeverHUDMeterDB`), así no se pierden con /reload.
 
-## 4. Interfaz: mapas de mazmorra
+## 4. Interfaz: mapas de mazmorra (solo WotLK)
 
-- **Panel junto al mapa del mundo**, que se abre solo al entrar a una instancia y también con un botón del minimapa.
-- **Jefes:** lista en orden, con marcas numeradas en el mapa en el lugar aproximado de cada uno. Se tachan al matarlos durante esa visita.
-- **Tips por jefe:** qué hace, qué interrumpir, de qué alejarse y qué rol tiene cada uno.
-- **Otras ideas:**
-  - **Botín para tu clase:** solo los objetos que te sirven de cada jefe.
-  - **Misiones de la mazmorra:** cuáles se toman afuera, para que no se te pasen.
-  - **Mobs peligrosos de trash:** los que hay que interrumpir, sapear o matar primero.
-  - **Llaves, puertas y atajos** (por ejemplo, Llave de Sombraforja en Profundidades de Roca Negra).
-  - **Ruta sugerida** con el orden de jefes más cómodo.
-  - **Nivel recomendado** y si conviene ir con grupo.
-- Conexión con combate: al apuntar a un jefe aparecen sus tips en pantalla y sus casteos peligrosos activan la alerta de Patada.
-- **Volumen de datos:** hay unas 60 mazmorras y bandas entre Clásico, TBC y WotLK, cargadas a mano. Se empieza por las del rango de nivel actual (Profundidades de Roca Negra y alrededores) y se van sumando. Las posiciones en el mapa son aproximadas.
+Referencia: captura de un mapa de instancia con pisos (Blackrock Spire) que el usuario pasó el 03/12. La idea es lograr lo mismo para cada instancia de WotLK.
 
-## 4b. Boss mods (DBM)
+### Alcance
+- **Solo instancias de Wrath of the Lich King** (decisión del 03/12). Clásico y TBC quedan fuera.
+- **16 mazmorras:** Fortaleza de Utgarde, El Nexo, Azjol-Nerub, Ahn'kahet: El Antiguo Reino, Fortaleza de Drak'Tharon, El Bastión Violeta, Gundrak, Cámaras de Piedra, Cámaras de Relámpagos, El Oculus, Pináculo de Utgarde, La Matanza de Stratholme, Prueba del Campeón, La Forja de Almas, Foso de Saron y Cámaras de Reflexión.
+- **9 bandas:** Naxxramas, El Sagrario Obsidiana, El Ojo de la Eternidad, Cámara de Archavon, Ulduar, Prueba del Cruzado, Guarida de Onyxia (versión nivel 80), Ciudadela de la Corona de Hielo y El Sagrario Rubí.
 
-Análisis del DBM del usuario (DBM-Warmane 10.1.13 de Zidras, para 3.3.5a):
+### Por qué solo WotLK
+- El cliente 3.3.5a ya trae los mapas dibujados de todas las instancias de WotLK, con sus pisos (texturas en `Interface\WorldMap\<archivo>\<archivo><piso>_<1..12>`, 4×3 tiles). Clásico y TBC recién los recibieron en Cataclysm, así que habría que dibujarlos a mano.
+- Dentro de estas instancias funciona la posición del jugador y del grupo (`GetPlayerMapPosition`) y el piso actual (`GetCurrentMapDungeonLevel`).
 
-- **Bandas y mazmorras de TBC y WotLK:** módulos completos, con tiempos reales.
-- **Mazmorras de Clásico:** 112 de 174 archivos usan temporizadores "AI" de relleno, sin tiempos reales. En Profundidades de Roca Negra son 17 de 18, y muchos módulos están comentados (no hacen nada).
-- **Licencia:** DBM-Core trae dos archivos que no coinciden: `LICENSE` dice "All Rights Reserved" y `license.txt` es Creative Commons BY-NC-SA 3.0. Por eso ForeverHUD **no copia código de DBM**. Se conecta a él por sus callbacks públicos y usa los IDs de hechizos y tiempos solo como referencia.
-- Callbacks disponibles: `DBM:RegisterCallback(evento, función)` con `DBM_Pull`, `DBM_Kill`, `DBM_Wipe`, `DBM_TimerStart`, `DBM_TimerStop`, `DBM_TimerUpdate`, `DBM_Announce`, `DBM_SetStage` y `DBM_PlaySound`.
+### Ventana propia (como la captura)
+- Estilo dorado de ForeverHUD. Se abre sola al entrar a una instancia de WotLK (se puede apagar), con tecla asignable, con el botón del minimapa y con `/fhud mapa`. Se mueve con el modo mover.
+- **Desplegable de instancia:** se puede ver cualquier mazmorra o banda desde cualquier lugar, no solo estando adentro.
+- **Botones de piso** (Todos, 1, 2, …): el piso donde estás queda resaltado y se cambia solo al pasar de piso.
+- **Piso donde estás con borde rojo** (en su botón y en su miniatura).
+- **"Todos":** miniaturas de todos los pisos en grilla; clic en una para verla. Reemplaza a "otros pisos tenues" y "ver a través" de la captura: en el cliente 3.3.5a cada piso es una imagen aparte con su propia escala, así que no se pueden superponer alineados.
+- **Tu posición** (flecha con orientación) y **el grupo o la banda** (un punto por integrante con su color de clase y nombre en el tooltip).
+- **Botón de guía:** el juego no puede abrir el navegador, así que muestra el enlace de Wowhead de la instancia en un cuadro para copiarlo (Ctrl+C).
+- **No se puede:** la vista 3D (no existe en 3.3.5a).
 
-**Plan (camino mixto):**
-1. **Integración con DBM** (si está instalado): `DBM_Pull` abre los tips del jefe en el módulo de mapas, `DBM_Announce` de tipo interrupción enciende la alerta de Patada, y `DBM_Kill` tacha al jefe en la lista de la mazmorra.
-2. **Skin opcional** de las barras y avisos de DBM con el estilo dorado de ForeverHUD.
-3. **Motor propio** (`ForeverHUD_Bosses`) para las mazmorras de Clásico, donde DBM está vacío, empezando por Profundidades de Roca Negra: detección del jefe, avisos de interrupción, barras de cuenta regresiva y aviso de enrage. Los tiempos se afinan con logs de combate del servidor (`/combatlog` → `WoWCombatLog.txt`).
-4. Si algún día se quiere dejar DBM, se migran las instancias de TBC y WotLK al motor propio de a una.
+### También en el mapa del mundo (tecla M)
+- Las mismas marcas (jefes, escaleras, portales, trash) y el panel de jefes, encima del mapa de Blizzard cuando muestra una instancia de WotLK. Se puede apagar por separado.
+
+### Qué se muestra sobre el mapa
+- **Jefes numerados** (círculo dorado con el número del orden) en su lugar real; tooltip con nombre y resumen. Se ven tachados o atenuados al matarlos.
+- **Escaleras y conexiones entre pisos** (▲5, ▼3): indican a qué piso llevan y con un clic cambian a ese piso.
+- **Entrada, salida y portales** con su nombre (incluidos los teleportadores de Ulduar, Ciudadela de la Corona de Hielo y Naxxramas).
+- **Trash peligroso:** marca de advertencia en los grupos de mobs que hay que interrumpir, controlar o matar primero.
+
+### Panel de jefes al costado
+- Lista de jefes en orden; se tachan al matarlos durante esa visita (ForeverHUD detecta la muerte del jefe en el registro de combate; no usa otros addons).
+- **Tips por jefe:** qué hace, qué interrumpir, de qué alejarse y qué rol tiene cada uno. Dificultad normal y heroica (o 10/25) cuando cambian las mecánicas.
+- **Botín para tu clase:** solo los objetos que te sirven de cada jefe, por dificultad.
+- **Trash peligroso** de la instancia, con qué hacer con cada uno.
+- Clic en un jefe de la lista: centra el mapa en él y cambia al piso donde está.
+
+### Ubicaciones de jefes y marcas
+- **Coordenadas de Wowhead** como base (los mapas de WotLK no cambiaron, así que coinciden con las texturas del cliente).
+- **Modo editor** para corregirlas en el juego: parado en el jefe (o en la escalera, el portal o el trash), `/fhud marcar` guarda tu posición exacta y el piso. También se pueden arrastrar las marcas con el editor activo.
+- Las correcciones se guardan por cuenta (SavedVariables) y se pueden exportar con `/fhud exportar` en un cuadro para copiar, para pasarlas después a los datos fijos del addon.
+
+### Conexión con combate
+- Al apuntar a un jefe aparecen sus tips en pantalla y sus casteos peligrosos se cargan en la alerta de Patada (`F.extraDanger`).
+
+### Datos
+- Van en `ForeverHUD_Dungeons` (LoadOnDemand): se carga al entrar a una instancia o al abrir el mapa, así no ocupa memoria fuera de las instancias.
+- Por instancia: archivo de mapa, pisos con nombre, jefes (ID de NPC, piso, coordenadas, tips, casteos peligrosos, botín), conexiones, portales y trash.
+
+### A verificar en el juego antes de cargar datos
+- El nombre de archivo de cada mapa y la cantidad de pisos. Se confirma con `/fhud mapinfo` dentro de cada instancia (o, sin el addon: `/run SetMapToCurrentZone() print(GetMapInfo(), GetNumDungeonMapLevels(), GetCurrentMapDungeonLevel())`).
+- Que la Guarida de Onyxia y la Cámara de Archavon tengan mapa propio en el cliente. Si no lo tienen, se muestran solo con el panel de jefes.
+
+### Cómo quedó el 7.1 (v1.9.0)
+- **Dos carpetas:** `ForeverHUD` (con el cargador `UI\Dungeons.lua`) y `ForeverHUD_Dungeons` (LoadOnDemand, con sus datos guardados en `ForeverHUDDungeonsDB`).
+- **Se abre:** sola al entrar a una instancia de WotLK (una vez por entrada), `/fhud mapa [nombre]`, Alt+clic en el botón del minimapa y tecla en Asignar teclas > ForeverHUD.
+- **Ventana:** desplegable (Mazmorras y Bandas, con "estás acá"), botones Todos y 1..N, botón Guía (enlace de Wowhead para copiar), piso y su nombre del cliente (`DUNGEON_FLOOR_*`), "Estás acá, piso N" o "Vista previa", coordenadas del cursor abajo. Se arrastra desde el título o con el modo mover; tamaño y transparencia en la página **Mapas**.
+- **Reconoce la instancia** por el nombre del mapa y, si no, por el ID de área. Prueba del Campeón y Prueba del Cruzado comparten mapa: decide si es mazmorra o banda.
+- **Pisos:** se prueban las texturas del cliente desde afuera (si el juego avisa cuando falta una) y al entrar se guarda lo que dice el juego (archivo, área y cantidad de pisos), que tiene prioridad.
+- **Posición:** `SetMapToCurrentZone` cada 1 s solo si el mapa del mundo está cerrado; flecha girada con `GetPlayerFacing` y puntos del grupo o banda con color de clase (gris si está muerto o desconectado). El mapa cambia solo de piso cuando cambiás de piso.
+- **A confirmar en el juego:** nombres de archivo, pisos, IDs de área, sentido de giro de la flecha y si `SetTexture` avisa las texturas que faltan (`/fhud mapinfo`).
+
+### Orden de trabajo de la etapa 7
+| Paso | Qué | Prueba en el juego |
+|---|---|---|
+| 7.1 | Motor: ventana propia, texturas, pisos, posición propia y del grupo, botones de piso, desplegable, `/fhud mapinfo` (**hecho, v1.9.0**, sin probar en el juego) | Con 2 instancias de ejemplo (una de un piso y una de varios: Fortaleza de Utgarde y Ciudadela de la Corona de Hielo) |
+| 7.2 | Marcas sobre el mapa (jefes, escaleras, portales, trash), modo editor y exportación | Corregir las marcas de las 2 de ejemplo |
+| 7.3 | Panel de jefes (lista tachable, tips, botín para tu clase, trash) y conexión con combate | — |
+| 7.4 | Mismo contenido sobre el mapa del mundo de Blizzard | — |
+| 7.5 | Datos de las 16 mazmorras | Recorrerlas y corregir con el editor |
+| 7.6 | Datos de las 9 bandas | Ídem |
+
+## 4b. Boss mods
+
+**Decisión del 03/12:** ForeverHUD no se integra con DBM ni con ningún otro addon. El usuario sigue usando DBM por separado para los temporizadores de las peleas, hasta que haya tiempo para un boss mod propio.
+
+- **Hoy:** DBM y ForeverHUD conviven sin conectarse. Lo que hace ForeverHUD en las peleas (tachar jefes, tips, alerta de Patada con casteos peligrosos) sale de sus propios datos y del registro de combate.
+- **Más adelante (etapa 13, grande): boss mod propio** (`ForeverHUD_Bosses`) para los jefes de WotLK (unos 130), para dejar de necesitar DBM:
+  - Detección del jefe y del pull, temporizadores de habilidades, fases, enfurecer, avisos en pantalla con las alertas de ForeverHUD y barras con el estilo dorado.
+  - Los tiempos se cargan a mano y se afinan con registros de combate del servidor (`/combatlog` → `WoWCombatLog.txt`).
+  - Se puede usar DBM solo como referencia de IDs de hechizos y tiempos. **No se copia su código:** su licencia es confusa (`LICENSE` dice "All Rights Reserved" y `license.txt` es Creative Commons BY-NC-SA 3.0).
+  - Se migra de a una instancia, empezando por las bandas que más se jueguen.
 
 ## 5. Interfaz: resto de la UI
 
@@ -232,11 +298,11 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 - Resumen del ready check: quién está listo, quién no respondió y quién está lejos.
 
 **Info de la pelea:**
-- Vida del jefe y fase actual (desde DBM, si está instalado).
+- Vida del jefe (leída del juego); la fase actual llega con el boss mod propio (etapa 13).
 - Para sanadores: maná de los demás sanadores.
 - Para tanques: lista de amenaza del jefe.
 
-**Herramientas de líder:** botones de marcas de banda, pull timer (usa el de DBM si está) y cuenta regresiva en el chat de banda.
+**Herramientas de líder:** botones de marcas de banda, pull timer propio y cuenta regresiva en el chat de banda.
 
 ## 5c. Panel de grupo y banda (estilo panel de líder)
 
@@ -252,7 +318,7 @@ Una ventanita chica con el estilo dorado, plegable hacia un costado de la pantal
   - **Bloquear o desbloquear** los marcos de banda para moverlos.
   - **Ocultar** los marcos de banda.
 - **Extras del 3.3.5a:**
-  - Pull timer y cuenta regresiva en el chat (usa los de DBM si está instalado).
+  - Pull timer propio y cuenta regresiva en el chat.
   - Dificultad de la banda (10/25, normal o heroico) y método de botín.
   - Asignar tanque principal y asistente principal, y dar asistente a un jugador.
 - **Permisos:** en banda, marcar, hacer ready check o cambiar la dificultad requiere ser líder o asistente. Los botones que no podés usar quedan grises.
@@ -300,19 +366,23 @@ Una ventanita chica con el estilo dorado, plegable hacia un costado de la pantal
 | 4 | Medidor de amenaza arriba de la vida (**hecho, v1.6.0–1.6.1**) | Chico | La API ya da el dato exacto |
 | 5 | Medidor de daño (solo propio) (**hecho, v1.7.0**) | Medio | Más simple al ser solo tuyo |
 | 6 | Calidad de vida (reparar, vender, recordatorios, oro) (**hecho, v1.8.0**) | Chico | Rápido y se nota todos los días |
-| 7 | Mapas de mazmorra: motor y primeras instancias | Grande | Se dejó para más adelante (decisión del 03/12) |
-| 7b | Boss mods: integración con DBM y motor propio para mazmorras de Clásico | Medio | Va junto con los mapas: comparte jefes y tips |
+| 7 | **Mapas de mazmorra solo WotLK** (en curso; 7.1 hecho en v1.9.0): motor, marcas, editor, panel de jefes, mapa del mundo y datos de 16 mazmorras + 9 bandas, en los pasos 7.1 a 7.6 | Grande | Usa los mapas reales del cliente |
 | 8 | Marcos de jugador/objetivo/foco, tooltips, BiS en tooltip, GearScore/item level y panel de personaje con item level por objeto | Medio | Unifica el estilo; BiS empieza por Pícaro |
 | 8b | HUD de banda: marcos, cooldowns de banda, chequeo de buffs | Grande | Usa los marcos y el rastreador de auras |
 | 8c | Panel de grupo y banda: marcas, ready check, chequeo de roles, convertir a banda, pull timer | Chico | Herramientas de líder para bandas |
 | 9 | Nameplates, skin de barras, minimapa y chat | Grande | Mucho trabajo visual |
 | 10 | Bolsas unificadas | Grande | Reemplaza una parte importante de la UI |
 | 11 | Rastreador de auras y HUD de las demás clases | Medio por clase | El motor primero; después cada clase con su lista |
-| 12 | Más mazmorras, pulido y perfiles | Continuo | — |
+| 12 | Pulido, perfiles y correcciones de marcas de mapas | Continuo | — |
+| 13 | Boss mod propio para WotLK (reemplaza a DBM) | Grande | Cuando haya tiempo; mientras tanto, DBM por separado |
 
 ## Decisiones (03/12/2026)
 
-- **Mazmorras:** se dejan para más adelante (etapa 7, junto con los boss mods en la 7b). Al final se cubren todas (Clásico, TBC y WotLK), cargadas por tandas: primero las del nivel actual (Profundidades de Roca Negra y alrededores).
+- **Sin dependencias:** ForeverHUD no depende ni se integra con otros addons, DBM incluido. El usuario usa DBM aparte hasta que se haga el boss mod propio (etapa 13).
+- **Mazmorras (actualizado):** los mapas son **solo de WotLK** (16 mazmorras + 9 bandas, incluida Onyxia 80), usando los mapas reales del cliente. Clásico y TBC quedan fuera. Reemplaza la decisión anterior de cubrir las tres expansiones empezando por Profundidades de Roca Negra.
+- **Mapas, dónde se ven:** ventana propia (como la captura) y también marcas y panel sobre el mapa del mundo de Blizzard.
+- **Mapas, primera versión:** jefes y pisos, posición del grupo, panel de jefes con tips, y botín para tu clase y trash peligroso.
+- **Mapas, ubicaciones:** coordenadas de Wowhead más un modo editor en el juego para corregirlas.
 - **Clases:** el orden no importa; lo importante es que cada una de las 10 tenga su propio HUD.
 - **Sonidos en alertas:** los del juego, con opción de apagarlos por alerta.
 - **Medidor de daño:** solo el tuyo, por habilidad. Sin vista de grupo.

@@ -2,14 +2,14 @@
 
 HUD de combate y suite de utilidades para **World of Warcraft WotLK 3.3.5a**, con estilo WoW: Forever (paneles oscuros con borde dorado).
 
-**Versión actual:** 1.8.0, con HUD base (vida, recurso, swing timer), módulo de Pícaro (combos, auras, venenos, cooldowns), ventana de configuración, modo mover para todo lo de la pantalla (también los marcos de Blizzard, con grilla con imán y flechas), perfiles, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida (con aviso antes de sacar aggro y top 5 del grupo con el % de cada uno y las mascotas) y medidor de daño propio por habilidad (pelea actual, anterior y total, con la mascota aparte y resumen al chat), y calidad de vida: reparar y vender basura solos, recordatorios antes de pelear (venenos, comida, frasco, buffs, durabilidad) y contador de oro y farmeo por sesión.
+**Versión actual:** 1.9.0, con HUD base (vida, recurso, swing timer), módulo de Pícaro (combos, auras, venenos, cooldowns), ventana de configuración, modo mover para todo lo de la pantalla (también los marcos de Blizzard, con grilla con imán y flechas), perfiles, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida (con aviso antes de sacar aggro y top 5 del grupo con el % de cada uno y las mascotas) y medidor de daño propio por habilidad (pelea actual, anterior y total, con la mascota aparte y resumen al chat), y calidad de vida: reparar y vender basura solos, recordatorios antes de pelear (venenos, comida, frasco, buffs, durabilidad) y contador de oro y farmeo por sesión. Nuevo en 1.9.0: mapas de instancia de WotLK (16 mazmorras y 9 bandas) con pisos, tu posición y la del grupo.
 
 ## Instalación
 
 1. En esta página: **Code > Download ZIP**.
-2. Borrar la carpeta `ForeverHUD` vieja de `Interface\AddOns` (así no quedan archivos de versiones anteriores).
-3. Descomprimir y copiar la carpeta `ForeverHUD` (la de adentro) a `World of Warcraft\Interface\AddOns\`.
-4. Tiene que quedar `Interface\AddOns\ForeverHUD\ForeverHUD.toc`.
+2. Borrar las carpetas `ForeverHUD` y `ForeverHUD_Dungeons` viejas de `Interface\AddOns` (así no quedan archivos de versiones anteriores).
+3. Descomprimir y copiar **las dos carpetas**, `ForeverHUD` y `ForeverHUD_Dungeons`, a `World of Warcraft\Interface\AddOns\`.
+4. Tienen que quedar `Interface\AddOns\ForeverHUD\ForeverHUD.toc` y `Interface\AddOns\ForeverHUD_Dungeons\ForeverHUD_Dungeons.toc`.
 5. **Cerrar el juego por completo** y volver a abrirlo (con `/reload` no alcanza para addons nuevos).
 
 ## Comandos
@@ -35,6 +35,8 @@ HUD de combate y suite de utilidades para **World of Warcraft WotLK 3.3.5a**, co
 | `/fhud guardar` | Un gris que no se vende solo (Shift+clic en el objeto; otra vez lo quita) |
 | `/fhud recordar` | Revisar qué te falta antes de pelear |
 | `/fhud oro` | Mostrar u ocultar el contador de oro (`oro info`: resumen, `oro reset`: sesión nueva) |
+| `/fhud mapa` | Mapa de instancia (`/fhud mapa ciudadela`: abrir otra por nombre). También Alt+clic en el botón del minimapa |
+| `/fhud mapinfo` | Qué mapas de instancia encontró en el cliente y cuántos pisos tiene cada uno |
 
 ## Plan
 
