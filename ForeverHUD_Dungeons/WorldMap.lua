@@ -464,10 +464,11 @@ function D:BuildWorldMap()
 
     listOpen = DB().worldMapList ~= false
 
-    -- Barra de pisos, arriba a la izquierda adentro del mapa
+    -- Barra de pisos, abajo a la izquierda adentro del mapa (arriba tapaba el
+    -- cartel con el nombre de la instancia)
     floorBar = H:Panel(overlay, 200, 30, 10, true)
     floorBar:SetBackdropColor(0.03, 0.03, 0.05, 0.88)
-    floorBar:SetPoint("TOPLEFT", overlay, "TOPLEFT", 8, -8)
+    floorBar:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", 8, 8)
     floorBar:SetFrameLevel(overlay:GetFrameLevel() + 10)
     floorBar:EnableMouse(true)
     floorBar.label = floorBar:CreateFontString(nil, "OVERLAY")
