@@ -20,6 +20,7 @@ H.defaults.tooltip = {
     ilvl = true,           -- "Nivel de objeto 245" en los objetos equipables
     itemGS = false,        -- GearScore de cada objeto
     gs = true,             -- GearScore y nivel promedio de los jugadores
+    spec = true,           -- spec (arbol de talentos) de los jugadores
     autoInspect = true,    -- consultar solo el equipo de los que estan cerca
     inspectCombat = false, -- tambien en combate
     target = true,         -- a quien apunta
@@ -74,7 +75,8 @@ end
 
 local function GSLine(r)
     local ir, ig, ib = G.ILvlColor(r.ilvl)
-    return format("GearScore %s   |cffbbbbbbnivel de objeto|r %s%.1f|r", G.GSText(r.gs), Hex(ir, ig, ib), r.ilvl)
+    return format("GearScore %s   |cffbbbbbbnivel de objeto|r %s%.1f|r", G.GSText(r.gs), Hex(ir, ig, ib), r.ilvl) ..
+        ((r.shared and not r.items) and "  |cff777777(compartido)|r" or "")
 end
 
 local function LastLine(tt)
@@ -112,11 +114,18 @@ local function OnUnit(tt)
         local r = G:Get(unit)
         if r then
             tt:AddLine(GSLine(r), 1, 0.82, 0)
+            if db.spec and r.spec then tt:AddLine("Spec: " .. G.SpecText(r.spec), 1, 0.82, 0) end
         elseif db.autoInspect and CanInspect(unit) and CheckInteractDistance(unit, 1)
             and (db.inspectCombat or not InCombatLockdown()) then
             G:Request(unit, db.inspectCombat)
             tt:AddLine("GearScore |cff999999consultando...|r", 1, 0.82, 0)
             st.gsLine = LastLine(tt)
+        elseif UnitInParty(unit) or UnitInRaid(unit) then
+            -- Lejos pero en el grupo: se le pregunta a su ForeverHUD (si lo usa)
+            if G:Ask(unit) then
+                tt:AddLine("GearScore |cff999999lejos (se le pregunta a su ForeverHUD)|r", 1, 0.82, 0)
+                st.gsLine = LastLine(tt)
+            end
         end
     end
     ApplyStyle(tt)
@@ -192,6 +201,7 @@ function F:Create()
         if st.gsLine and st.guid == guid and GameTooltip:IsShown() then
             st.gsLine:SetText(GSLine(r))
             st.gsLine = nil
+            if DB().spec and r.spec then GameTooltip:AddLine("Spec: " .. G.SpecText(r.spec), 1, 0.82, 0) end
             GameTooltip:Show()
         end
     end)
@@ -248,6 +258,10 @@ function F:ConfigPages()
         y = y - 26
         C:Check(p, 0, y, "GearScore y nivel de objeto de los jugadores",
             function() return db().gs end, Set("gs"))
+        y = y - 26
+        C:Check(p, 20, y, "Y su spec (árbol de talentos y puntos)",
+            function() return db().spec end, Set("spec"),
+            "Se lee al inspeccionarlo, o la manda su ForeverHUD si está en tu grupo.")
         y = y - 26
         C:Check(p, 20, y, "Consultarlo solo cuando están cerca",
             function() return db().autoInspect end, Set("autoInspect"),

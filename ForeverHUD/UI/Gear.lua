@@ -14,6 +14,7 @@ H.Gear = F
 local floor, format, max, min = math.floor, string.format, math.max, math.min
 
 H.defaults.gear = {
+    share = true,          -- compartir tu GearScore y spec con el grupo (y recibir el de los demas)
     panel = true,          -- nivel de objeto en tu panel de personaje
     inspect = true,        -- tambien al inspeccionar
     border = true,         -- borde del color de la calidad
@@ -25,6 +26,7 @@ H.defaults.gear = {
 local function DB() return H.db.gear end
 
 local CACHE_TIME = 600     -- segundos que se guarda el equipo de otro jugador
+local COMM = "FHUD1"       -- prefijo de los mensajes entre jugadores con ForeverHUD
 local INSPECT_GAP = 1.5    -- pausa minima entre consultas al servidor
 
 ---------------------------------------------------------------------------
@@ -311,6 +313,38 @@ function F.MissSummary(r)
 end
 
 ---------------------------------------------------------------------------
+-- Spec: el arbol de talentos con mas puntos
+---------------------------------------------------------------------------
+local SPEC_NAMES = {
+    DEATHKNIGHT = { "Sangre", "Escarcha", "Profano" }, DRUID = { "Equilibrio", "Combate feral", "Restauración" },
+    HUNTER = { "Bestias", "Puntería", "Supervivencia" }, MAGE = { "Arcano", "Fuego", "Escarcha" },
+    PALADIN = { "Sagrado", "Protección", "Reprensión" }, PRIEST = { "Disciplina", "Sagrado", "Sombra" },
+    ROGUE = { "Asesinato", "Combate", "Sutileza" }, SHAMAN = { "Elemental", "Mejora", "Restauración" },
+    WARLOCK = { "Aflicción", "Demonología", "Destrucción" }, WARRIOR = { "Armas", "Furia", "Protección" },
+}
+F.SPEC_NAMES = SPEC_NAMES
+
+-- Lee los talentos propios (inspect = false) o del jugador inspeccionado (true)
+local function ReadSpec(inspect, class)
+    local grp = GetActiveTalentGroup and GetActiveTalentGroup(inspect) or 1
+    local pts, best, bestPts, icon = {}, 1, -1, nil
+    for t = 1, 3 do
+        local _, tex, p = GetTalentTabInfo(t, inspect, false, grp)
+        pts[t] = p or 0
+        if (p or 0) > bestPts then best, bestPts, icon = t, p or 0, tex end
+    end
+    if bestPts <= 0 then return nil end
+    local names = SPEC_NAMES[class or ""]
+    return { tab = best, name = names and names[best] or ("Árbol " .. best), icon = icon, pts = pts }
+end
+
+function F.SpecText(sp)
+    if not sp then return nil end
+    return (sp.icon and ("|T" .. sp.icon .. ":14|t ") or "") .. sp.name .. " |cff999999" ..
+        table.concat(sp.pts, "/") .. "|r"
+end
+
+---------------------------------------------------------------------------
 -- Cache de otros jugadores y consultas al servidor
 ---------------------------------------------------------------------------
 local cache = {}      -- [guid] = resultado de Scan + time
@@ -323,7 +357,10 @@ function F:OnResult(fn) listeners[#listeners + 1] = fn end
 local function Notify(guid, r) for _, fn in ipairs(listeners) do pcall(fn, guid, r) end end
 
 function F:Mine()
-    if not me then me = self:Scan("player") end
+    if not me then
+        me = self:Scan("player")
+        me.spec = ReadSpec(false, me.class)
+    end
     return me
 end
 
@@ -392,6 +429,7 @@ local function ReadPending()
     end
     pending = nil
     r.time = GetTime()
+    r.spec = ReadSpec(true, r.class) or (cache[guid] and cache[guid].spec)
     cache[guid] = r
     Notify(guid, r)
     -- Si mientras tanto se pidio otro, sigue con ese
@@ -404,6 +442,83 @@ local function ReadPending()
             if u2 then F:Request(u2) end
         end) end
     end
+end
+
+---------------------------------------------------------------------------
+-- Compartir con el grupo: los que usan ForeverHUD se mandan su GearScore,
+-- nivel de objeto y spec por el canal de addons (sirve aunque esten lejos)
+---------------------------------------------------------------------------
+local lastSend, lastAnswer = 0, {}
+
+local function GroupChannel()
+    if GetNumRaidMembers() > 0 then return "RAID" end
+    if GetNumPartyMembers() > 0 then return "PARTY" end
+end
+
+local function MyMessage()
+    local r = F:Mine()
+    local sp = r.spec
+    return format("D:%d:%.1f:%d:%s", r.gs or 0, r.ilvl or 0, sp and sp.tab or 0,
+        sp and table.concat(sp.pts, "/") or "0/0/0")
+end
+
+function F:Broadcast(force)
+    if not DB().share then return end
+    local ch = GroupChannel()
+    if not ch then return end
+    if not force and GetTime() - lastSend < 8 then
+        if not F.sendQueued then
+            F.sendQueued = true
+            H:After(8, function() F.sendQueued = false; F:Broadcast(true) end)
+        end
+        return
+    end
+    lastSend = GetTime()
+    SendAddonMessage(COMM, MyMessage(), ch)
+end
+
+-- Pide los datos a un jugador del grupo (por susurro de addon)
+function F:Ask(unit)
+    if not DB().share or not unit or not UnitIsPlayer(unit) or UnitIsUnit(unit, "player") then return end
+    if not (UnitInParty(unit) or UnitInRaid(unit)) then return end
+    local name, realm = UnitName(unit)
+    if not name or (realm and realm ~= "") then return end
+    local key = "ask:" .. name
+    if lastAnswer[key] and GetTime() - lastAnswer[key] < 30 then
+        return GetTime() - lastAnswer[key] < 3 -- recien preguntado: la respuesta puede estar llegando
+    end
+    lastAnswer[key] = GetTime()
+    SendAddonMessage(COMM, "Q", "WHISPER", name)
+    return true
+end
+
+local function OnAddonMessage(msg, channel, sender)
+    if not DB().share or sender == UnitName("player") then return end
+    if msg == "Q" then
+        if lastAnswer[sender] and GetTime() - lastAnswer[sender] < 10 then return end
+        lastAnswer[sender] = GetTime()
+        SendAddonMessage(COMM, MyMessage(), "WHISPER", sender)
+        return
+    end
+    local gs, il, tab, pts = msg:match("^D:(%d+):([%d%.]+):(%d):(%d+/%d+/%d+)")
+    if not gs then return end
+    local guid = UnitGUID(sender)
+    if not guid then return end
+    local _, class = UnitClass(sender)
+    local old = cache[guid]
+    -- Si ya lo inspeccionamos hace poco, eso vale mas (tiene el detalle de cada objeto)
+    if old and old.items and GetTime() - old.time < 60 then
+        old.shared = true
+        return
+    end
+    local p = {}
+    for n in pts:gmatch("%d+") do p[#p + 1] = tonumber(n) end
+    tab = tonumber(tab)
+    local names = SPEC_NAMES[class or ""]
+    local r = { gs = tonumber(gs), ilvl = tonumber(il), name = sender, class = class, time = GetTime(), shared = true,
+        spec = tab > 0 and { tab = tab, name = names and names[tab] or ("Árbol " .. tab), pts = p } or nil }
+    cache[guid] = r
+    Notify(guid, r)
 end
 
 ---------------------------------------------------------------------------
@@ -551,6 +666,7 @@ function F:UpdateInspect()
     local guid = UnitGUID(unit)
     if not r.incomplete and guid then
         r.time = GetTime()
+        r.spec = ReadSpec(true, r.class) or (cache[guid] and cache[guid].spec)
         cache[guid] = r
         Notify(guid, r)
     end
@@ -576,13 +692,26 @@ function F:Create()
     UpdateProfessions()
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "UNIT_INVENTORY_CHANGED", "INSPECT_TALENT_READY",
-        "ADDON_LOADED", "SKILL_LINES_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+        "ADDON_LOADED", "SKILL_LINES_CHANGED", "PLAYER_ENTERING_WORLD", "CHAT_MSG_ADDON",
+        "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED" }) do
         ev:RegisterEvent(e)
     end
-    ev:SetScript("OnEvent", function(_, event, arg1)
-        if event == "PLAYER_EQUIPMENT_CHANGED" or (event == "UNIT_INVENTORY_CHANGED" and arg1 == "player") then
+    local groupSize = 0
+    ev:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4)
+        if event == "CHAT_MSG_ADDON" then
+            if arg1 == COMM then OnAddonMessage(arg2, arg3, arg4) end
+        elseif event == "PARTY_MEMBERS_CHANGED" or event == "RAID_ROSTER_UPDATE" then
+            -- Alguien entro al grupo: se mandan los datos (una vez, con pausa)
+            local n = GetNumRaidMembers() > 0 and GetNumRaidMembers() or GetNumPartyMembers()
+            if n > groupSize then F:Broadcast() end
+            groupSize = n
+        elseif event == "PLAYER_TALENT_UPDATE" or event == "ACTIVE_TALENT_GROUP_CHANGED" then
+            me = nil
+            F:Broadcast()
+        elseif event == "PLAYER_EQUIPMENT_CHANGED" or (event == "UNIT_INVENTORY_CHANGED" and arg1 == "player") then
             me = nil
             if PaperDollFrame:IsShown() then F:UpdatePlayer() end
+            if event == "PLAYER_EQUIPMENT_CHANGED" then F:Broadcast() end
         elseif event == "UNIT_INVENTORY_CHANGED" then
             if InspectFrame and InspectFrame:IsShown() and arg1 and InspectFrame.unit
                 and UnitIsUnit(arg1, InspectFrame.unit) then
@@ -600,6 +729,7 @@ function F:Create()
             me = nil
         elseif event == "PLAYER_ENTERING_WORLD" then
             me = nil
+            H:After(5, function() F:Broadcast(true) end)
         end
     end)
     if IsAddOnLoaded("Blizzard_InspectUI") then HookInspect() end
@@ -639,6 +769,11 @@ function F:Report()
     if unit == "player" then me = nil; r = self:Mine() end
     H:Print(format("%s: nivel de objeto %.1f, GearScore %s%s", unit == "player" and "Vos" or (r.name or "?"),
         r.ilvl, F.GSText(r.gs), r.incomplete and " |cff999999(faltan cargar objetos)|r" or ""))
+    if r.spec then DEFAULT_CHAT_FRAME:AddMessage("   Spec: " .. F.SpecText(r.spec)) end
+    if r.shared and not r.items then
+        DEFAULT_CHAT_FRAME:AddMessage("   |cff999999(lo mandó su ForeverHUD; para ver objeto por objeto, inspeccionalo de cerca)|r")
+        return
+    end
     if not r.check then return end
     local any = false
     for _, s in ipairs(SLOTS) do
@@ -682,6 +817,12 @@ function F:ConfigPages()
         C:Check(p, 20, y, "Solo en nivel 80",
             function() return db().missingMaxOnly end, Set("missingMaxOnly"),
             "Mientras subís de nivel no tiene sentido encantar todo.")
+        y = y - 26
+        C:Check(p, 0, y, "Compartir GearScore y spec con el grupo",
+            function() return db().share end, function(v) db().share = v; if v then F:Broadcast(true) end end,
+            "Los que usan ForeverHUD se mandan su GearScore, nivel de objeto y spec por el canal de addons " ..
+            "del grupo o la banda. Así ves el de cada uno aunque esté lejos (para el detalle objeto por objeto " ..
+            "igual hay que inspeccionarlo de cerca).")
         y = y - 36
         local mine = C:Text(p, 0, y, "", nil, "GameFontHighlight")
         local miss = C:Text(p, 0, y - 18, "")

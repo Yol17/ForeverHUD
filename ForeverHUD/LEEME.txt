@@ -1,4 +1,4 @@
-ForeverHUD v1.18.0 - WotLK 3.3.5a
+ForeverHUD v1.19.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -41,6 +41,7 @@ CONFIGURACION
 - Equipo: nivel de objeto y GearScore en tu panel y al inspeccionar.
 - Tooltips: nivel de objeto, GearScore de jugadores, a quien apunta.
 - BiS: BiS en el tooltip, tu spec, fase y marcas en el panel de jefes.
+- Marcos: estilo dorado de los marcos de jugador, objetivo y foco.
 - Perfiles: copiar la configuracion de otro personaje tuyo.
 
 BOTON DEL MINIMAPA
@@ -190,6 +191,32 @@ En tu panel de personaje (C) y en la ventana de inspeccionar:
   mouse por el objeto lo dice completo.
 - /fhud equipo: tu resumen en el chat, objeto por objeto (con un
   jugador de objetivo, el de el).
+
+SPEC Y GEARSCORE DE LOS DEMAS
+- Al inspeccionar a alguien (solo o con tu ventana) se lee tambien su
+  spec: "Spec: Combate 7/51/13" en el tooltip.
+- Los que usan ForeverHUD se mandan su GearScore, nivel de objeto y spec
+  por el canal de addons del grupo o la banda (al entrar al grupo, al
+  cambiar de equipo o de talentos). Asi ves el de cada uno aunque este
+  lejos ("compartido"). Si alguien del grupo esta lejos y no lo tenes,
+  al pasarle el mouse se le pregunta a su ForeverHUD.
+- Se apaga en la pagina Equipo ("Compartir GearScore y spec").
+
+MARCOS DE JUGADOR, OBJETIVO Y FOCO (pagina Marcos)
+Siguen siendo los marcos de Blizzard (clics, menus, vehiculo y modo
+mover andan igual); solo cambia como se ven. Todo se apaga por separado.
+- Estilo dorado: se oculta el arte de Blizzard y quedan un panel oscuro
+  con borde dorado detras del nombre y las barras, y un marco dorado en
+  el retrato. Como el dragon de elite era parte del arte, arriba del
+  retrato dice "Elite", "Raro" o "Jefe". En un vehiculo se ve el de
+  Blizzard.
+- Vida y recurso en numeros sobre las barras: valor y % (12,3k / 15k
+  82%), solo valor, solo % o nada.
+- Barra de vida y nombre del color de la clase (jugadores), tambien el
+  nombre del objetivo del objetivo.
+- Tus auras en el objetivo y el foco con borde dorado (tus debuffs y
+  tus buffs, como Renovar o Rejuvenecimiento).
+- Objetivo del objetivo siempre visible.
 
 TOOLTIPS
 - Objetos: "Nivel de objeto 245" (el juego no lo muestra) y, opcional,
