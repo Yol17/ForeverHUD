@@ -2,7 +2,7 @@
 ## Title: |cffe6c34cForever|rHUD |cff999999- Mapas|r
 ## Notes: Mapas de instancia de WotLK para ForeverHUD. Se carga solo al entrar a una instancia o al abrir el mapa (/fhud mapa).
 ## Author: Yoel
-## Version: 1.12.0
+## Version: 1.13.0
 ## Dependencies: ForeverHUD
 ## LoadOnDemand: 1
 ## SavedVariables: ForeverHUDDungeonsDB
@@ -10,7 +10,9 @@
 Map.lua
 Marks.lua
 Panel.lua
+WorldMap.lua
 Data\Instances.lua
 Data\Dungeons.lua
 Data\Raids.lua
 Data\Tips.lua
+Data\Loot.lua

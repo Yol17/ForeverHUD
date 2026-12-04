@@ -2,9 +2,9 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.12.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro), y los mapas de instancia de WotLK (motor en v1.9.0; marcas de las 16 mazmorras en v1.10.x y de las 9 bandas en v1.11.0). La v1.5.0 y la v1.9.0 ya se probaron en el juego y andan bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0, la v1.8.0 y la v1.12.0.
+**Estado actual (v1.13.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro), y los mapas de instancia de WotLK (motor en v1.9.0; marcas de las 16 mazmorras en v1.10.x y de las 9 bandas en v1.11.0). La v1.5.0 y la v1.9.0 ya se probaron en el juego y andan bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0, la v1.8.0 y la v1.13.0.
 
-**Etapa en curso:** 7, mapas de mazmorra (solo WotLK). **v1.9.0 = paso 7.1 hecho** (motor del mapa: ventana, pisos, tu posición y la del grupo, desplegable, guía, `/fhud mapinfo`); **probado en el juego el 04/12: anda todo** (se abre solo, sigue el piso, flecha bien ubicada y girando bien, `/fhud mapinfo`). **v1.10.1 = paso 7.2 hecho para las 16 mazmorras** (marcas, aprendizaje solo y editor); falta probarlo. **v1.11.0 = marcas de las 9 bandas** (adelanta las ubicaciones del 7.6). **v1.12.0 = paso 7.3 hecho** (panel de jefes con tips y tips al apuntar); falta probarlo. Falta el botín para tu clase.
+**Etapa en curso:** 7, mapas de mazmorra (solo WotLK). **v1.9.0 = paso 7.1 hecho** (motor del mapa: ventana, pisos, tu posición y la del grupo, desplegable, guía, `/fhud mapinfo`); **probado en el juego el 04/12: anda todo** (se abre solo, sigue el piso, flecha bien ubicada y girando bien, `/fhud mapinfo`). **v1.10.1 = paso 7.2 hecho para las 16 mazmorras** (marcas, aprendizaje solo y editor); falta probarlo. **v1.11.0 = marcas de las 9 bandas** (adelanta las ubicaciones del 7.6). **v1.12.0 = paso 7.3 hecho** (panel de jefes con tips y tips al apuntar); falta probarlo. **v1.13.0:** botín para tu clase en el panel y marcas en el mapa del mundo (paso 7.4); falta probarlo.
 
 ---
 
@@ -47,7 +47,8 @@ Interface\AddOns\
     Data\Instances.lua (hecho) las 25 instancias: área, archivo de mapa, pisos, Wowhead
     Data\Dungeons.lua (hecho)  jefes, entrada y trash de las 16 mazmorras (7.2)
     Data\Raids.lua (hecho)     jefes, entrada, portales y trash de las 9 bandas (v1.11.0)
-    WorldMap.lua              marcas y panel sobre el mapa del mundo de Blizzard (7.4)
+    WorldMap.lua (hecho)      marcas y botón al panel sobre el mapa del mundo (7.4)
+    Data\Loot.lua (hecho)      botín de cada jefe (7.3)
     Data\Tips.lua (hecho)      tips de los 124 jefes (7.3)
 ```
 
@@ -248,15 +249,21 @@ Referencia: captura de un mapa de instancia con pisos (Blackrock Spire) que el u
 - **Panel** (`Panel.lua`) pegado a la derecha de la ventana del mapa, con botón **Jefes** para mostrarlo u ocultarlo. Lista de jefes con su número (violeta si es solo heroico), tachados en gris al morir en esta visita y el conteo "3/5 muertos". Clic en un jefe: despliega sus tips, cambia al piso donde está y hace titilar su marca. Abajo, el trash peligroso de la instancia (un renglón por tipo con qué hacer).
 - **Tips** (`Data\Tips.lua`) de los 124 jefes de las 16 mazmorras y 9 bandas: qué hace, qué interrumpir, de qué alejarse y qué hace cada rol. Escritos a mano; los nombres de habilidades son descriptivos y pueden no coincidir con los del cliente.
 - **Tips al apuntar:** al poner de objetivo a un jefe vivo de la instancia aparece un cuadro con sus tips (20 s, 8 si se repite). Mover "Tips del jefe"; casillas en la página Mapas.
-- **Pendiente del 7.3:** botín para tu clase (se puede sacar de `creature_loot_template` e `item_template` de AzerothCore y filtrar por armadura y arma de tu clase) y casteos peligrosos por jefe en la alerta de Patada (`F.extraDanger` espera nombres de hechizo: hacen falta los IDs, que se pueden sacar de los scripts de AzerothCore).
+- **Pendiente del 7.3:** casteos peligrosos por jefe en la alerta de Patada (`F.extraDanger` espera nombres de hechizo: hacen falta los IDs, que se pueden sacar de los scripts de AzerothCore).
+
+### Botín y mapa del mundo (v1.13.0)
+- **Botín** (`Data\Loot.lua`, 3.569 objetos): sacado de `referencias/AtlasLoot_WrathoftheLichKing` (GPL v2) **solo como referencia**: se tomaron los hechos (qué objeto cae de qué jefe y en qué dificultad, ranura, armadura, mano y tipo de arma) y se armó una tabla con formato propio. Mazmorras: Normal y Heroico; bandas: 10, 25, 10 heroico y 25 heroico, con las variantes de Alianza y Horda de Prueba del Cruzado y Koralon. Fuera: emblemas, patrones y monturas.
+- **Filtro por clase:** armadura de la clase (placas, malla, cuero o tela), armas que la clase puede usar (con las de una mano para pícaro, sacerdote, mago y brujo), sostener en mano izquierda para lanzadores, reliquias de cada clase, fichas de conjunto (Conquistador, Protector, Vencedor) y accesorios para todos. Casilla "Botín: solo lo de mi clase" abajo del panel.
+- **En el panel:** debajo de los tips, con ícono y color de calidad; nombre del cliente si el objeto ya está en caché (si no, en inglés). Mouse: tooltip del objeto; Shift+clic: link al chat; Ctrl+clic: probador. Adentro de la instancia muestra solo la dificultad actual.
+- **Mapa del mundo** (`WorldMap.lua`): mismas marcas sobre el mapa de Blizzard en el piso que muestra, con los tips del jefe en el tooltip; clic en un jefe o en el botón "ForeverHUD: jefes" cierra el mapa del mundo y abre la ventana con el panel. Las escaleras y portales cambian de piso en el mapa del mundo. Casilla en la página Mapas.
 
 ### Orden de trabajo de la etapa 7
 | Paso | Qué | Prueba en el juego |
 |---|---|---|
 | 7.1 | Motor: ventana propia, texturas, pisos, posición propia y del grupo, botones de piso, desplegable, `/fhud mapinfo` (**hecho, v1.9.0**, probado en el juego) | Con 2 instancias de ejemplo (una de un piso y una de varios: Fortaleza de Utgarde y Ciudadela de la Corona de Hielo) |
 | 7.2 | Marcas sobre el mapa (jefes, escaleras, portales, trash), modo editor y exportación (**hecho, v1.10.0, con los datos de las 16 mazmorras**; adelanta parte del 7.5) | Recorrer mazmorras y ver si las marcas caen bien |
-| 7.3 | Panel de jefes (lista tachable, tips, botín para tu clase, trash) y conexión con combate (**hecho, v1.12.0**, menos el botín y los casteos peligrosos) | Abrir el panel y apuntar a un jefe |
-| 7.4 | Mismo contenido sobre el mapa del mundo de Blizzard | — |
+| 7.3 | Panel de jefes (lista tachable, tips, botín para tu clase, trash) y conexión con combate (**hecho, v1.12.0 y v1.13.0**, menos los casteos peligrosos) | Abrir el panel y apuntar a un jefe |
+| 7.4 | Mismo contenido sobre el mapa del mundo de Blizzard (**hecho, v1.13.0**) | Abrir el mapa (M) dentro de una instancia |
 | 7.5 | Datos de las 16 mazmorras: ya están las ubicaciones (v1.10.0); faltan tips, botín y trash completo para el panel | Recorrerlas y corregir con el editor |
 | 7.6 | Datos de las 9 bandas: ya están las ubicaciones (v1.11.0); faltan tips, botín y trash completo para el panel | Ídem |
 

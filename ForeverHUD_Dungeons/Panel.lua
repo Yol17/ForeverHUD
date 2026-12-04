@@ -38,6 +38,131 @@ end
 D.TipText = TipText
 
 ---------------------------------------------------------------------------
+-- Botín para tu clase
+---------------------------------------------------------------------------
+local ARMOR = { WARRIOR = 4, PALADIN = 4, DEATHKNIGHT = 4, HUNTER = 3, SHAMAN = 3,
+    ROGUE = 2, DRUID = 2, MAGE = 1, PRIEST = 1, WARLOCK = 1 }
+-- Armas que puede usar cada clase: [w] = true (cualquier mano) o "1" (solo de una mano)
+local WEAPONS = {
+    WARRIOR = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [8] = true, [9] = true, [10] = true, [11] = true, [13] = true },
+    PALADIN = { [1] = true, [6] = true, [7] = true, [8] = true, [10] = true, [16] = true },
+    DEATHKNIGHT = { [1] = true, [6] = true, [7] = true, [10] = true, [21] = true },
+    HUNTER = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [7] = true, [9] = true, [10] = true, [11] = true, [13] = true },
+    ROGUE = { [1] = "1", [2] = true, [3] = true, [4] = true, [5] = true, [6] = "1", [10] = "1", [11] = true, [13] = true },
+    SHAMAN = { [1] = true, [4] = true, [6] = true, [8] = true, [9] = true, [13] = true, [15] = true },
+    DRUID = { [4] = true, [6] = true, [7] = true, [9] = true, [13] = true, [14] = true },
+    PRIEST = { [4] = true, [6] = "1", [9] = true, [12] = true },
+    MAGE = { [4] = true, [9] = true, [10] = "1", [12] = true },
+    WARLOCK = { [4] = true, [9] = true, [10] = "1", [12] = true },
+}
+local OFFHAND = { PRIEST = true, MAGE = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true }
+local TOKENS = { C = { PALADIN = true, PRIEST = true, WARLOCK = true },
+    P = { WARRIOR = true, HUNTER = true, SHAMAN = true },
+    V = { ROGUE = true, DEATHKNIGHT = true, MAGE = true, DRUID = true } }
+
+local function ParseItem(id)
+    local raw = D.items and D.items[id]
+    if not raw then return nil end
+    local q, code, name = raw:match("^(%d)|([^|]*)|(.*)$")
+    return tonumber(q), code, name
+end
+
+local function Usable(code, class)
+    if not code or not class then return true end
+    local tk = code:match("^tk(%a)$")
+    if tk then return TOKENS[tk] and TOKENS[tk][class] or false end
+    local sl = tonumber(code:match("s(%d+)"))
+    local ar = tonumber(code:match("a(%d+)"))
+    local hand = tonumber(code:match("h(%d+)"))
+    local wp = tonumber(code:match("w(%d+)"))
+    if ar then return ARMOR[class] == ar end
+    if sl == 15 then return OFFHAND[class] or false end
+    if wp then
+        local ok = WEAPONS[class] and WEAPONS[class][wp]
+        if not ok then return false end
+        if ok == "1" and hand == 2 then return false end
+        if ok == "1" and not hand and (wp == 1 or wp == 6 or wp == 10) then return true end
+        return true
+    end
+    return true -- cuello, capa, anillos, abalorios
+end
+
+local DIFF_NAMES = { N = "Normal", H = "Heroico", ["10"] = "10 jugadores", ["25"] = "25 jugadores",
+    ["10H"] = "10 heroico", ["25H"] = "25 heroico" }
+local DIFF_ORDER = { "N", "H", "10", "25", "10H", "25H" }
+
+-- Dificultades a mostrar: la de la instancia si estás adentro; si no, todas
+local function Difficulties(inst)
+    if D.here == inst and GetInstanceDifficulty then
+        local d = GetInstanceDifficulty()
+        if inst.kind == "raid" then
+            return { ({ "10", "25", "10H", "25H" })[d] or "10" }
+        end
+        return { d == 2 and "H" or "N" }
+    end
+    return DIFF_ORDER
+end
+
+-- Lista de botín de un jefe para las dificultades pedidas: { {diff, {ids}} }
+function D:LootFor(inst, i, classOnly)
+    local b = self.loot and self.loot[inst.key] and self.loot[inst.key][i]
+    if not b then return {} end
+    local _, class = UnitClass("player")
+    local fac = (UnitFactionGroup("player") == "Horde") and "H" or "A"
+    local out = {}
+    for _, diff in ipairs(Difficulties(inst)) do
+        local list = b[diff] or b[diff .. "-" .. fac]
+        if list then
+            local ids = {}
+            for _, id in ipairs(list) do
+                local _, code = ParseItem(id)
+                if not classOnly or Usable(code, class) then ids[#ids + 1] = id end
+            end
+            out[#out + 1] = { diff, ids, #list }
+        end
+    end
+    return out
+end
+
+local items = {}
+local function GetItemRow(n)
+    if items[n] then return items[n] end
+    local b = CreateFrame("Button", nil, content)
+    b:SetWidth(INNER_W - 8)
+    b:SetHeight(18)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(b)
+    hl:SetTexture(1, 1, 1, 0.08)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetWidth(16)
+    b.icon:SetHeight(16)
+    b.icon:SetPoint("LEFT", b, "LEFT", 0, 0)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.text:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
+    b.text:SetPoint("RIGHT", b, "RIGHT", 0, 0)
+    b.text:SetJustifyH("LEFT")
+    b:SetScript("OnEnter", function(self)
+        if not self.id then return end
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetHyperlink("item:" .. self.id .. ":0:0:0:0:0:0:0")
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self)
+        if not self.id then return end
+        local _, link = GetItemInfo(self.id)
+        if link and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+            ChatEdit_InsertLink(link)
+        elseif link and IsModifiedClick("DRESSUP") and DressUpItemLink then
+            DressUpItemLink(link)
+        end
+    end)
+    items[n] = b
+    return b
+end
+
+---------------------------------------------------------------------------
 -- Filas
 ---------------------------------------------------------------------------
 local function Circle(parent, size, r, g, b, a, layer)
@@ -133,7 +258,7 @@ function D:RefreshPanel()
 
     local bosses = self:Bosses(inst)
     local data = Data(inst).bosses
-    local y, nr, nt, dead, total = -4, 0, 0, 0, 0
+    local y, nr, nt, ni, dead, total = -4, 0, 0, 0, 0, 0
     for i, b in ipairs(bosses) do
         if not b.extra then
             total = total + 1
@@ -167,7 +292,40 @@ function D:RefreshPanel()
                 f:SetPoint("TOPLEFT", content, "TOPLEFT", 6, y)
                 f:SetText(TipText(inst, i))
                 f:Show()
-                y = y - f:GetHeight() - 10
+                y = y - f:GetHeight() - 8
+                -- Botín
+                local classOnly = db.lootClassOnly ~= false
+                for _, grp in ipairs(self:LootFor(inst, i, classOnly)) do
+                    nt = nt + 1
+                    local hdr = GetText(nt)
+                    hdr:ClearAllPoints()
+                    hdr:SetPoint("TOPLEFT", content, "TOPLEFT", 6, y)
+                    local label = (classOnly and "Botín para tu clase" or "Botín") .. ", " .. (DIFF_NAMES[grp[1]] or grp[1])
+                    if #grp[2] == 0 then
+                        hdr:SetText(GOLD_HEX .. label .. ":|r |cff999999nada para tu clase (" .. grp[3] .. " objetos en total)|r")
+                    else
+                        hdr:SetText(GOLD_HEX .. label .. ":|r")
+                    end
+                    hdr:Show()
+                    y = y - hdr:GetHeight() - 3
+                    for _, id in ipairs(grp[2]) do
+                        ni = ni + 1
+                        local row = GetItemRow(ni)
+                        local q, _, ename = ParseItem(id)
+                        local name, _, gq = GetItemInfo(id)
+                        q = gq or q or 1
+                        local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+                        row.id = id
+                        row.icon:SetTexture(GetItemIcon and GetItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
+                        row.text:SetText((c and c.hex or "|cffffffff") .. (name or ename or ("Objeto " .. id)) .. "|r")
+                        row:ClearAllPoints()
+                        row:SetPoint("TOPLEFT", content, "TOPLEFT", 8, y)
+                        row:Show()
+                        y = y - 18
+                    end
+                    y = y - 6
+                end
+                y = y - 4
             end
         end
     end
@@ -200,6 +358,7 @@ function D:RefreshPanel()
         end
     end
     for i = nt + 1, #texts do texts[i]:Hide() end
+    for i = ni + 1, #items do items[i]:Hide(); items[i].id = nil end
 
     content:SetHeight(math.max(-y + 4, 10))
     if self.here == inst then
@@ -225,9 +384,23 @@ function D:BuildPanel()
     progress = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     progress:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -14, -12)
 
+    local cls = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+    cls:SetWidth(20)
+    cls:SetHeight(20)
+    cls:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 10, 8)
+    local clsText = cls:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    clsText:SetPoint("LEFT", cls, "RIGHT", 2, 0)
+    clsText:SetText("Botín: solo lo de mi clase")
+    cls:SetScript("OnShow", function(self) self:SetChecked(DB().lootClassOnly ~= false) end)
+    cls:SetScript("OnClick", function(self)
+        DB().lootClassOnly = self:GetChecked() and true or false
+        D:RefreshPanel()
+    end)
+    cls:SetChecked(DB().lootClassOnly ~= false)
+
     scroll = CreateFrame("ScrollFrame", "ForeverHUDDungeonPanelScroll", panel, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -32)
-    scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -30, 12)
+    scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -30, 32)
     content = CreateFrame("Frame", nil, scroll)
     content:SetWidth(INNER_W)
     content:SetHeight(10)

@@ -1,4 +1,4 @@
-ForeverHUD v1.12.0 - WotLK 3.3.5a
+ForeverHUD v1.13.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -218,7 +218,14 @@ mapas que trae el propio juego.
   en el mapa. Abajo, el trash peligroso de la instancia.
 - Al poner de objetivo a un jefe vivo aparecen sus tips en pantalla
   unos segundos (se ubica con el modo mover; se apaga en la pagina Mapas).
-- Proximamente: botin para tu clase en el panel.
+- Botin para tu clase: debajo de los tips de cada jefe, lo que cae y te
+  sirve (armadura de tu clase, armas que podes usar, accesorios y fichas
+  de conjunto). Adentro, solo la dificultad en la que estas; afuera,
+  todas. Casilla abajo del panel para ver todo el botin. Mouse encima:
+  el objeto; Shift+clic: lo linkea en el chat; Ctrl+clic: probador.
+- Mapa del mundo (tecla M): las mismas marcas cuando muestra una
+  instancia de WotLK, con los tips del jefe en el tooltip, y un boton
+  "ForeverHUD: jefes" para abrir el panel.
 
 LISTA DE PROCS
 En la pagina Procs: escribir el ID o el nombre exacto del buff y

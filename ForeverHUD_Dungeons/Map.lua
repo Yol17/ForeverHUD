@@ -815,6 +815,7 @@ function D:Init(hud)
         if inst.area then self.byArea[inst.area] = inst end
         if not self.byFile[inst.file] then self.byFile[inst.file] = inst end
     end
+    if self.BuildWorldMap then self:BuildWorldMap() end
     -- Lo que se aprendio adentro tambien sirve para reconocerla
     for key, l in pairs(self.db.learned) do
         local inst = self.byKey[key]

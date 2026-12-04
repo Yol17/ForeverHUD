@@ -440,6 +440,7 @@ function D:DrawMarks()
         if self.editMode then editLabel:Show() else editLabel:Hide() end
     end
     if self.RefreshPanel then self:RefreshPanel() end
+    if self.DrawWorldMap and WorldMapFrame and WorldMapFrame:IsShown() then self:DrawWorldMap() end
 end
 
 -- Hace titilar la marca de un jefe (desde el panel)
