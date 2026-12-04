@@ -41,3 +41,8 @@ El usuario aprueba usar todas las librerías que hagan falta, si el trabajo qued
 | LibButtonGlow-1.0 | Brillo de proc en los botones de acción, igual al de Blizzard | 9 |
 
 **Pendiente:** que el usuario pase las carpetas `Libs` de addons de 3.3.5a que ya tenga (Skada, Recount, Omen, Grid, VuhDo, Bartender4, GearScoreLite) para revisar versiones y licencias.
+
+## Inventario del 04/12 (paquete de addons del usuario)
+
+- Librerías elegidas en `libs-disponibles/` (ver su `LEEME.md`): versiones, licencias y en qué etapa entra cada una. Faltan LibHealComm-4.0, LibRangeCheck-2.0 y LibButtonGlow-1.0.
+- **DragonUI es MIT:** su código está en `referencias/DragonUI` (sin arte) y se puede reutilizar manteniendo su aviso de copyright. Cambia lo dicho arriba sobre "no copiar código": se puede copiar código de DragonUI con atribución; el arte sigue sin usarse.
