@@ -188,6 +188,8 @@ function B:Tooltip(tt, link)
     if src and (#order > 0 or db.sourceAll) then
         tt:AddLine("Cae de: " .. src, 0.55, 0.8, 1, true)
     end
+    local rs = (#order > 0 or db.sourceAll) and self:RepStatus(id)
+    if rs then tt:AddLine("Reputación: " .. rs, 1, 1, 1, true) end
     tt:Show()
 end
 
@@ -207,6 +209,80 @@ function B:Tag(id)
     end
     if not best then return nil end
     return RankText(best.rank) .. " " .. best.phase
+end
+
+---------------------------------------------------------------------------
+-- Reputacion: que pide cada objeto y en que nivel estas
+---------------------------------------------------------------------------
+local ACCENTS = { ["á"] = "a", ["é"] = "e", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["ñ"] = "n",
+    ["Á"] = "a", ["É"] = "e", ["Í"] = "i", ["Ó"] = "o", ["Ú"] = "u" }
+local function Norm(n)
+    n = (n or ""):gsub("[\195][\128-\191]", function(c) return ACCENTS[c] or c end):lower()
+    n = n:gsub("^the ", ""):gsub("^el ", ""):gsub("^los ", ""):gsub("^la ", ""):gsub("^las ", "")
+    return n
+end
+
+local STAND_ES = { [1] = "Odiado", [2] = "Hostil", [3] = "Adverso", [4] = "Neutral", [5] = "Amistoso",
+    [6] = "Honorable", [7] = "Reverenciado", [8] = "Exaltado" }
+function B:StandName(n)
+    return _G["FACTION_STANDING_LABEL" .. n] or STAND_ES[n] or tostring(n)
+end
+
+-- Tus reputaciones: [nombre normalizado] = { standing, cur, max }. Abre un momento los
+-- encabezados cerrados para leerlas y los vuelve a cerrar.
+local standCache, standTime
+function B:Standings()
+    if standCache and GetTime() - standTime < 3 then return standCache end
+    local out, closed = {}, {}
+    local i = 1
+    while i <= GetNumFactions() do
+        local name, _, _, _, _, _, _, _, isHeader, isCollapsed = GetFactionInfo(i)
+        if isHeader and isCollapsed then
+            closed[name or ""] = true
+            ExpandFactionHeader(i)
+        end
+        i = i + 1
+    end
+    for j = 1, GetNumFactions() do
+        local name, _, standing, bmin, bmax, val, _, _, isHeader, _, hasRep = GetFactionInfo(j)
+        if name and (not isHeader or hasRep) then
+            out[Norm(name)] = { standing = standing, cur = (val or 0) - (bmin or 0), max = (bmax or 0) - (bmin or 0) }
+        end
+    end
+    for j = GetNumFactions(), 1, -1 do
+        local name, _, _, _, _, _, _, _, isHeader = GetFactionInfo(j)
+        if isHeader and closed[name or ""] then CollapseFactionHeader(j) end
+    end
+    standCache, standTime = out, GetTime()
+    return out
+end
+
+-- Clave de faccion, nivel que pide y tu estado (nil si no la descubriste)
+function B:RepInfo(id)
+    local r = B.rep[id] or (B.faction[id] and B.rep[B.faction[id]])
+    if not r then return nil end
+    local key, lv = r:match("^(%w+):(%d)$")
+    local f = B.factions[key]
+    if not f then return nil end
+    local st = self:Standings()
+    return key, tonumber(lv), st[Norm(f[1])] or st[Norm(f[2])]
+end
+
+function B:FactionName(key)
+    local f = B.factions[key]
+    return f and f[1] or key
+end
+
+-- "Kirin Tor, Reverenciado: te falta (estás en Honorable)" con color
+function B:RepStatus(id)
+    local key, lv, st = self:RepInfo(id)
+    if not key then return nil end
+    local need = self:StandName(lv)
+    if st and st.standing >= lv then
+        return format("|cff40ff40%s, %s: ya la tenés|r", self:FactionName(key), need), true
+    end
+    local now = st and ("estás en " .. self:StandName(st.standing)) or "todavía no la descubriste"
+    return format("|cffff5050%s, %s: te falta (%s)|r", self:FactionName(key), need, now), false
 end
 
 ---------------------------------------------------------------------------
@@ -239,7 +315,8 @@ local LIST_W = 330
 local SLOTS = 15
 local win
 local view = { slot = 1 } -- class, spec, phase, slot
-local slotRows, optRows, specBtns, phaseBtns, enhRows = {}, {}, {}, {}, {}
+local slotRows, optRows, specBtns, phaseBtns, enhRows, repRows = {}, {}, {}, {}, {}, {}
+local REP_ROWS = 19
 
 local function ItemData(id)
     local name, link, q, ilvl, _, _, _, _, _, tex = GetItemInfo(id)
@@ -406,7 +483,7 @@ local function BuildOptRow(i, parent, w)
     r.src = Font(r, "GameFontHighlightSmall")
     r.src:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
     r.src:SetWidth(w - 240)
-    r.src:SetHeight(26)
+    r.src:SetHeight(32)
     r.src:SetJustifyV("TOP")
     r.src:SetTextColor(0.55, 0.8, 1)
     r:SetScript("OnEnter", function(self)
@@ -515,8 +592,8 @@ local function BuildWindow()
     st:SetPoint("TOPLEFT", win, "TOPLEFT", 168, -46)
     st:SetText("Spec")
     for i = 1, 4 do
-        local b = Tab(win, 150, 26)
-        b:SetPoint("TOPLEFT", win, "TOPLEFT", 166 + (i - 1) * 154, -60)
+        local b = Tab(win, 122, 26)
+        b:SetPoint("TOPLEFT", win, "TOPLEFT", 166 + (i - 1) * 125, -60)
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetWidth(18)
         b.icon:SetHeight(18)
@@ -536,6 +613,23 @@ local function BuildWindow()
         view.class, view.spec, view.slot = B:MyClass(), B:MySpec(), nil
         B:Refresh()
     end)
+    local repBtn = Tab(win, 130, 26)
+    repBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -122, -60)
+    repBtn.text:SetText("Reputaciones")
+    repBtn:SetScript("OnClick", function()
+        view.rep = not view.rep
+        view.repOffset = 0
+        B:Refresh()
+    end)
+    repBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Reputaciones", 1, 0.82, 0)
+        GameTooltip:AddLine("Qué reputaciones tenés que subir para los objetos BiS de esta spec (todas las fases) " ..
+            "y para los arcanos de cabeza e inscripciones de hombros recomendados, con tu nivel actual.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    repBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    win.repBtn = repBtn
 
     -- Fases (pestañas)
     local ft = win:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -575,6 +669,41 @@ local function BuildWindow()
         r:SetPoint("TOPLEFT", right, "TOPLEFT", 110 + col * 222, -36 - 6 * 54 - row * 22)
         enhRows[i] = r
     end
+
+    for i = 1, REP_ROWS do
+        local r = CreateFrame("Button", nil, right)
+        r:SetWidth(rw - 16)
+        r:SetHeight(21)
+        r:SetPoint("TOPLEFT", right, "TOPLEFT", 8, -34 - (i - 1) * 21)
+        local hl = r:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(r)
+        hl:SetTexture(1, 0.85, 0.3, 0.07)
+        r.bg = r:CreateTexture(nil, "BACKGROUND")
+        r.bg:SetAllPoints(r)
+        r.bg:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.12)
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetWidth(18)
+        r.icon:SetHeight(18)
+        r.icon:SetPoint("LEFT", r, "LEFT", 18, 0)
+        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        r.text = Font(r, "GameFontHighlightSmall")
+        r.text:SetWidth(rw - 200)
+        r.right = Font(r, "GameFontHighlightSmall")
+        r.right:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+        r.right:SetJustifyH("RIGHT")
+        r:SetScript("OnEnter", function(self) if self.id then ItemTooltip(self, self.id) end end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        r:SetScript("OnClick", function(self) if self.id then ItemClick(self.id) end end)
+        r:Hide()
+        repRows[i] = r
+    end
+    right:EnableMouseWheel(true)
+    right:SetScript("OnMouseWheel", function(_, d)
+        if not view.rep then return end
+        view.repOffset = math.max(0, (view.repOffset or 0) - d * 3)
+        B:Refresh()
+    end)
+    win.right = right
 
     local foot = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     foot:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 16, 12)
@@ -666,6 +795,22 @@ function B:Refresh()
         self:ClassName(view.class), B.PHASE_NAMES[view.phase] or view.phase,
         have == total and "|cff40ff40" or GOLD_HEX, have, total))
 
+    win.repBtn:SetOn(view.rep)
+    if view.rep then
+        for i = 1, 6 do optRows[i]:Hide() end
+        for i = 1, 4 do enhRows[i]:Hide() end
+        win.recLabel:Hide()
+        if self:DrawReps() then missing = true end
+        win.detailHint:SetText("Rueda del mouse: bajar.  Clic en Reputaciones: volver")
+        if missing and retries < 5 then
+            retries = retries + 1
+            H:After(1, function() B:Refresh() end)
+        end
+        return
+    end
+    for i = 1, REP_ROWS do repRows[i]:Hide() end
+    win.detailHint:SetText("BiS y alternativas #2 a #6, en orden")
+
     -- Detalle de la ranura elegida
     local row = list[view.slot]
     win.detailTitle:SetText(row and (row[1] .. "  |cff999999" .. (B.PHASE_NAMES[view.phase] or "") .. "|r") or "")
@@ -684,7 +829,8 @@ function B:Refresh()
             r.name:SetText(QColor(q) .. (name or ("Objeto " .. id)) .. "|r")
             r.ilvl:SetText(ilvl and ("|cff999999nivel|r " .. ilvl) or "")
             r.have:SetText(HaveText(Have(id)))
-            r.src:SetText(self:Source(id) or NO_SRC)
+            local rs = self:RepStatus(id)
+            r.src:SetText((self:Source(id) or NO_SRC) .. (rs and ("\n" .. rs) or ""))
         end
     end
     -- Encantamiento y gemas
@@ -720,6 +866,116 @@ function B:Refresh()
     elseif not missing then
         retries = 0
     end
+end
+
+-- Reputaciones de la spec elegida (todas las fases): una linea por faccion y debajo sus objetos
+function B:DrawReps()
+    local missing = false
+    local byFac, order = {}, {}
+    local function Add(id, label, rank, phase)
+        local key, lv, st = self:RepInfo(id)
+        if not key then return end
+        local f = byFac[key]
+        if not f then
+            f = { key = key, need = 0, st = st, items = {}, seen = {} }
+            byFac[key] = f
+            order[#order + 1] = f
+        end
+        f.need = max(f.need, lv)
+        local it = f.seen[id]
+        if not it then
+            it = { id = id, lv = lv, label = label, ranks = {} }
+            f.seen[id] = it
+            f.items[#f.items + 1] = it
+        end
+        if rank then it.ranks[#it.ranks + 1] = { rank = rank, phase = phase } end
+    end
+    for _, phase in ipairs(B.phases) do
+        local rows = B.lists[view.class][view.spec][phase]
+        for _, row in ipairs(rows or {}) do
+            for rank, id in ipairs(row[2]) do Add(id, row[1], rank, phase) end
+            for i, e in ipairs(row[3] or {}) do
+                if e ~= 0 and e:sub(1, 1) == "i" then
+                    Add(tonumber(e:sub(2)), (i == 1 and "Encantamiento de " or "Gema de ") .. row[1]:lower())
+                end
+            end
+        end
+    end
+    -- Primero las que te faltan, despues por nivel pedido
+    for _, f in ipairs(order) do
+        f.ok = f.st and f.st.standing >= f.need
+        table.sort(f.items, function(a, b)
+            if a.lv ~= b.lv then return a.lv < b.lv end
+            return a.id < b.id
+        end)
+    end
+    table.sort(order, function(a, b)
+        if (a.ok or false) ~= (b.ok or false) then return not a.ok end
+        if a.need ~= b.need then return a.need > b.need end
+        return self:FactionName(a.key) < self:FactionName(b.key)
+    end)
+
+    -- Lineas a dibujar
+    local lines = {}
+    for _, f in ipairs(order) do
+        lines[#lines + 1] = { fac = f }
+        for _, it in ipairs(f.items) do lines[#lines + 1] = { item = it, fac = f } end
+    end
+    local nf, nok = #order, 0
+    for _, f in ipairs(order) do if f.ok then nok = nok + 1 end end
+    win.detailTitle:SetText(#order == 0 and "Reputaciones: esta spec no necesita ninguna"
+        or format("Reputaciones  |cff999999%d de %d listas|r", nok, nf))
+
+    local off = min(view.repOffset or 0, max(0, #lines - REP_ROWS))
+    view.repOffset = off
+    for i = 1, REP_ROWS do
+        local r, ln = repRows[i], lines[off + i]
+        if not ln then
+            r:Hide()
+        else
+            r:Show()
+            r.text:ClearAllPoints()
+            if ln.item then
+                local it = ln.item
+                r.id = it.id
+                r.bg:Hide()
+                local name, _, q, _, tex = ItemData(it.id)
+                if not name then missing = true end
+                r.icon:SetTexture(tex)
+                r.icon:Show()
+                r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+                local ranks = ""
+                if #it.ranks > 0 then
+                    table.sort(it.ranks, SortPhases)
+                    local best = it.ranks[1]
+                    ranks = "  " .. RankText(best.rank) .. " " .. best.phase
+                end
+                local have = Have(it.id) and (" " .. CHECK) or ""
+                r.text:SetText(QColor(q) .. (name or ("Objeto " .. it.id)) .. "|r |cff999999" ..
+                    (it.label or "") .. "|r" .. ranks .. have)
+                local ok = ln.fac.st and ln.fac.st.standing >= it.lv
+                r.right:SetText((ok and "|cff40ff40" or "|cffff5050") .. self:StandName(it.lv) .. "|r")
+            else
+                local f = ln.fac
+                r.id = nil
+                r.bg:Show()
+                r.icon:Hide()
+                r.text:SetPoint("LEFT", r, "LEFT", 6, 0)
+                r.text:SetText(GOLD_HEX .. self:FactionName(f.key) .. "|r")
+                local st = f.st
+                local now
+                if not st then
+                    now = "|cff999999sin descubrir|r"
+                else
+                    now = self:StandName(st.standing)
+                    if st.standing < 8 and st.max > 0 then now = now .. format(" %d/%d", st.cur, st.max) end
+                end
+                r.right:SetText("estás en " .. now .. "  ·  hasta " ..
+                    (f.ok and "|cff40ff40" or "|cffff5050") .. self:StandName(f.need) .. "|r")
+            end
+        end
+    end
+    return missing
 end
 
 function B:Toggle()

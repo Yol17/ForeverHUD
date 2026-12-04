@@ -132,6 +132,7 @@ TRASH = {'Naxx80Trash': 'trash de Naxxramas (10)', 'Naxx80Trash25Man': 'trash de
          'ICCTrash25Man': 'trash de la Ciudadela (25)'}
 
 alsrc = {}
+repinfo = {}  # id -> (faccion, 'r2'..'r5')
 def put(i, t):
     if i not in alsrc and t: alsrc[i] = t
 
@@ -171,6 +172,7 @@ for name, body in tables:
                 put(iid, 'Conjunto T10 heroico: pieza mejorada + Marca de santificación heroica (Ciudadela 25 heroico)')
         elif base in FACTIONS:
             lv = re.search(r'#(r\d)#', desc) or re.search(r'#(r\d)#', header)
+            if lv and iid not in repinfo: repinfo[iid] = (base, lv.group(1))
             put(iid, 'Reputación: %s%s' % (FACTIONS[base], (', ' + REP_LEVEL.get(lv.group(1), '')) if lv else ''))
         elif name.startswith('PvP80') or name.startswith('WrathfulGladiator'):
             put(iid, 'JcJ: ' + ct if ct else 'JcJ (vendedor de honor o arena)')
@@ -348,4 +350,42 @@ fl = ['-- ForeverHUD_BiS - Data\\Faction.lua',
 for h, a in pairs_: fl.append('    [%s] = %s, [%s] = %s,' % (h, a, a, h))
 fl.append('}')
 open(OUT + 'Faction.lua', 'w', encoding='utf-8', newline='\r\n').write('\n'.join(fl) + '\n')
+# ---------------------------------------------------------------- salida: Reps.lua
+# Arcanos de cabeza e inscripciones de hombros que recomiendan las listas: AtlasLoot trae otros
+# IDs para estos encantamientos, asi que van a mano (datos fijos de WotLK).
+ENH_REP = {44871: ('TheSonsofHodir', 'r5'), 44872: ('TheSonsofHodir', 'r5'), 44874: ('TheSonsofHodir', 'r5'),
+           44877: ('KirinTor', 'r4'), 44876: ('TheWyrmrestAccord', 'r4'),
+           44878: ('ArgentCrusade', 'r4'), 44879: ('KnightsoftheEbonBlade', 'r4')}
+FAC_EN = {'ArgentCrusade': 'Argent Crusade', 'AshenVerdict': 'The Ashen Verdict', 'KirinTor': 'Kirin Tor',
+          'KnightsoftheEbonBlade': 'Knights of the Ebon Blade', 'TheSonsofHodir': 'The Sons of Hodir',
+          'TheWyrmrestAccord': 'The Wyrmrest Accord', 'AllianceVanguard': 'Alliance Vanguard',
+          'HordeExpedition': 'Horde Expedition', 'FrenzyheartTribe': 'Frenzyheart Tribe',
+          'TheOracles': 'The Oracles', 'TheKaluak': "The Kalu'ak", 'WinterfinRetreat': 'Winterfin Retreat'}
+STAND = {'r1': 4, 'r2': 5, 'r3': 6, 'r4': 7, 'r5': 8}
+enhids = set()
+for c in lists.values():
+    for sp in c.values():
+        for p in sp.values():
+            for row in p:
+                for ty, i in row[2]:
+                    if ty == 'item': enhids.add(i)
+reps = {}
+for i in sorted(allids | enhids):
+    r = ENH_REP.get(i) or repinfo.get(i)
+    if r: reps[i] = r
+used = sorted({f for f, _ in reps.values()})
+rl = ['-- ForeverHUD_BiS - Data\\Reps.lua',
+      '-- Reputacion que pide cada objeto de las listas BiS (y los arcanos e inscripciones',
+      '-- recomendados). Hechos de AtlasLoot_WrathoftheLichKing (solo referencia) y datos fijos de WotLK.',
+      '--   B.factions[clave] = { nombre en español, nombre en inglés } (se buscan en tu panel de reputación)',
+      '--   B.rep[id] = "clave:nivel" (5 amistoso, 6 honorable, 7 reverenciado, 8 exaltado)',
+      '-- Archivo generado con herramientas/bisgen.py: no editar a mano.', '',
+      'local B = ForeverHUDBiS', 'B.factions = {']
+for f in used: rl.append('    %s = { %s, %s },' % (f, lstr(FACTIONS[f]), lstr(FAC_EN[f])))
+rl.append('}')
+rl.append('B.rep = {')
+for i, (f, lv) in reps.items(): rl.append('    [%d] = "%s:%d",' % (i, f, STAND[lv]))
+rl.append('}')
+open(OUT + 'Reps.lua', 'w', encoding='utf-8', newline='\r\n').write('\n'.join(rl) + '\n')
+log('reputacion:', len(reps), 'objetos,', len(used), 'facciones')
 log('listo')

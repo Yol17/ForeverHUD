@@ -1,0 +1,67 @@
+-- ForeverHUD_BiS - Data\Reps.lua
+-- Reputacion que pide cada objeto de las listas BiS (y los arcanos e inscripciones
+-- recomendados). Hechos de AtlasLoot_WrathoftheLichKing (solo referencia) y datos fijos de WotLK.
+--   B.factions[clave] = { nombre en español, nombre en inglés } (se buscan en tu panel de reputación)
+--   B.rep[id] = "clave:nivel" (5 amistoso, 6 honorable, 7 reverenciado, 8 exaltado)
+-- Archivo generado con herramientas/bisgen.py: no editar a mano.
+
+local B = ForeverHUDBiS
+B.factions = {
+    ArgentCrusade = { "Cruzada Argenta", "Argent Crusade" },
+    AshenVerdict = { "El Veredicto Cinéreo", "The Ashen Verdict" },
+    FrenzyheartTribe = { "Tribu Corazón Frenético", "Frenzyheart Tribe" },
+    KirinTor = { "Kirin Tor", "Kirin Tor" },
+    KnightsoftheEbonBlade = { "Caballeros de la Espada de Ébano", "Knights of the Ebon Blade" },
+    TheSonsofHodir = { "Los Hijos de Hodir", "The Sons of Hodir" },
+    TheWyrmrestAccord = { "El Acuerdo del Reposo del Dragón", "The Wyrmrest Accord" },
+}
+B.rep = {
+    [44117] = "FrenzyheartTribe:7",
+    [44118] = "FrenzyheartTribe:7",
+    [44166] = "KirinTor:6",
+    [44167] = "KirinTor:6",
+    [44173] = "KirinTor:7",
+    [44179] = "KirinTor:7",
+    [44180] = "KirinTor:8",
+    [44181] = "KirinTor:8",
+    [44183] = "KirinTor:8",
+    [44187] = "TheWyrmrestAccord:6",
+    [44188] = "TheWyrmrestAccord:6",
+    [44190] = "TheSonsofHodir:6",
+    [44193] = "TheSonsofHodir:7",
+    [44195] = "TheSonsofHodir:7",
+    [44196] = "TheWyrmrestAccord:6",
+    [44198] = "TheWyrmrestAccord:7",
+    [44199] = "TheWyrmrestAccord:7",
+    [44200] = "TheWyrmrestAccord:7",
+    [44201] = "TheWyrmrestAccord:7",
+    [44202] = "TheWyrmrestAccord:8",
+    [44203] = "TheWyrmrestAccord:8",
+    [44205] = "TheWyrmrestAccord:8",
+    [44242] = "KnightsoftheEbonBlade:6",
+    [44243] = "KnightsoftheEbonBlade:6",
+    [44245] = "ArgentCrusade:7",
+    [44249] = "KnightsoftheEbonBlade:7",
+    [44250] = "KnightsoftheEbonBlade:7",
+    [44257] = "KnightsoftheEbonBlade:7",
+    [44283] = "ArgentCrusade:8",
+    [44295] = "ArgentCrusade:8",
+    [44296] = "ArgentCrusade:8",
+    [44297] = "ArgentCrusade:8",
+    [44302] = "KnightsoftheEbonBlade:8",
+    [44303] = "KnightsoftheEbonBlade:8",
+    [44305] = "KnightsoftheEbonBlade:8",
+    [44306] = "KnightsoftheEbonBlade:8",
+    [44871] = "TheSonsofHodir:8",
+    [44872] = "TheSonsofHodir:8",
+    [44874] = "TheSonsofHodir:8",
+    [44876] = "TheWyrmrestAccord:7",
+    [44877] = "KirinTor:7",
+    [44878] = "ArgentCrusade:7",
+    [44879] = "KnightsoftheEbonBlade:7",
+    [50398] = "AshenVerdict:8",
+    [50400] = "AshenVerdict:8",
+    [50402] = "AshenVerdict:8",
+    [50404] = "AshenVerdict:8",
+    [52572] = "AshenVerdict:8",
+}

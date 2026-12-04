@@ -1,4 +1,4 @@
-ForeverHUD v1.17.2 - WotLK 3.3.5a
+ForeverHUD v1.18.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -219,6 +219,15 @@ BIS
   (BiS y #2 a #6), cada una con su nivel, si la tenes puesta o en las
   bolsas/banco y de donde sale. Abajo, el encantamiento y las gemas
   recomendadas. Shift+clic al chat, Ctrl+clic probador.
+- Reputaciones (boton arriba a la derecha de /fhud bis): que
+  reputaciones tenes que subir para los objetos BiS de esa spec (todas
+  las fases) y para los arcanos de cabeza e inscripciones de hombros
+  recomendados. Una linea por faccion con tu nivel actual ("estas en
+  Honorable 3200/12000 - hasta Exaltado") y debajo cada objeto con el
+  nivel que pide, en verde si ya lo tenes y en rojo si te falta.
+  Primero las que te faltan. Rueda del mouse para bajar.
+- En el tooltip y en el detalle de cada objeto que pide reputacion:
+  "Kirin Tor, Reverenciado: te falta (estas en Honorable)".
 - Tu spec sale de tus talentos (Sutileza usa la lista de Combate); se
   puede fijar a mano en la pagina BiS, igual que la fase.
 - En el panel de jefes del mapa, el botin BiS de tu spec dice "BiS T10"
