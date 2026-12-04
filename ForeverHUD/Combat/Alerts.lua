@@ -70,6 +70,7 @@ local ALERTS = {
     { key = "aggro",    label = "Sacaste aggro (en grupo o a tu mascota)",          sound = "alarm", color = { 1.00, 0.15, 0.15 } },
     { key = "procs",    label = "Procs de tu lista (página Procs)",                   sound = "bell",  color = { 0.45, 1.00, 0.35 } },
     { key = "missing",  label = "Falta un buff de tu lista al pelear",                sound = "alarm", color = { 1.00, 0.60, 0.15 } },
+    { key = "reminder", label = "Recordatorios antes de pelear", noPage = true, sound = "tell", color = { 1.00, 0.75, 0.30 } },
 }
 local ALERT_BY_KEY = {}
 for _, a in ipairs(ALERTS) do ALERT_BY_KEY[a.key] = a end
@@ -639,7 +640,7 @@ function F:BuildAlertsPage(C, p)
     C:Header(p, 0, y, "Qué avisar")
     y = y - 24
     for _, a in ipairs(ALERTS) do
-        if ClassOK(a) then
+        if ClassOK(a) and not a.noPage then -- noPage: se configura en su propia pagina
             C:Check(p, 0, y, a.label,
                 function() return not db().off[a.key] end,
                 function(v) db().off[a.key] = (not v) or nil end)

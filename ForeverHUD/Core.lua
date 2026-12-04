@@ -5,7 +5,7 @@
 
 ForeverHUD = ForeverHUD or {}
 local H = ForeverHUD
-H.version = "1.7.0"
+H.version = "1.8.0"
 H.modules = {}
 H.features = {}    -- modulos generales (minimapa, barras de accion...), para todas las clases
 H.featureOrder = {}
@@ -116,6 +116,40 @@ function H.Short(n)
     if n >= 1e6 then return format("%.1fM", n / 1e6)
     elseif n >= 1e4 then return format("%.1fk", n / 1e3) end
     return tostring(n)
+end
+
+-- Oro con colores: 12o 34p 5c (sin las partes en cero)
+function H.Money(c)
+    c = floor((c or 0) + 0.5)
+    local neg = c < 0
+    if neg then c = -c end
+    local g, s, cp = floor(c / 10000), floor(c / 100) % 100, c % 100
+    local t = {}
+    if g > 0 then t[#t + 1] = format("|cffffd700%do|r", g) end
+    if s > 0 then t[#t + 1] = format("|cffc7c7cf%dp|r", s) end
+    if cp > 0 or #t == 0 then t[#t + 1] = format("|cffeda55f%dc|r", cp) end
+    return (neg and "-" or "") .. table.concat(t, " ")
+end
+
+-- Ejecuta fn dentro de sec segundos (el 3.3.5a no trae C_Timer)
+local timers = {}
+local timerFrame = CreateFrame("Frame")
+timerFrame:Hide()
+timerFrame:SetScript("OnUpdate", function(self)
+    local now = GetTime()
+    for i = #timers, 1, -1 do
+        local t = timers[i]
+        if t and now >= t.at then
+            tremove(timers, i)
+            local ok, err = pcall(t.fn)
+            if not ok then H:Print("|cffff4040ERROR:|r " .. tostring(err)) end
+        end
+    end
+    if #timers == 0 then self:Hide() end
+end)
+function H:After(sec, fn)
+    timers[#timers + 1] = { at = GetTime() + (sec or 0), fn = fn }
+    timerFrame:Show()
 end
 
 local function DeepCopy(t)

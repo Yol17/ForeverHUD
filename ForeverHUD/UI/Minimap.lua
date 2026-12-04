@@ -1,6 +1,7 @@
 -- ForeverHUD - UI\Minimap.lua
 -- Boton en el minimapa: clic izquierdo abre la configuracion, clic derecho
--- activa o desactiva el modo mover. Se arrastra alrededor del minimapa.
+-- activa o desactiva el modo mover. Shift+clic: medidor de daño.
+-- Ctrl+clic: contador de oro. Se arrastra alrededor del minimapa.
 
 local H = ForeverHUD
 local F = {}
@@ -51,6 +52,8 @@ function F:Create()
             H:SetMoveMode(not H.moveMode)
         elseif IsShiftKeyDown() and H.features.meter then
             H.features.meter:Toggle()
+        elseif IsControlKeyDown() and H.features.gold then
+            H.features.gold:Toggle()
         else
             if H.Config then H.Config:Toggle() end
         end
@@ -80,6 +83,7 @@ function F:Create()
         GameTooltip:AddLine("Clic izquierdo: configuración", 1, 1, 1)
         GameTooltip:AddLine("Clic derecho: modo mover", 1, 1, 1)
         GameTooltip:AddLine("Shift+clic: medidor de daño", 1, 1, 1)
+        GameTooltip:AddLine("Ctrl+clic: contador de oro", 1, 1, 1)
         GameTooltip:AddLine("Arrastrar: mover este botón", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)

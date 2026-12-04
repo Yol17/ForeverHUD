@@ -498,6 +498,15 @@ function C:Build()
     end)
     self:AddPage("profiles", "Perfiles", BuildProfiles)
 
+    -- Si hay muchas paginas, los botones se juntan para que entren todos
+    local n = #self.pages
+    local step = math.min(28, floor((WIN_H - 46 - 52) / n))
+    for i, e in ipairs(self.pages) do
+        e.btn:ClearAllPoints()
+        e.btn:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -46 - (i - 1) * step)
+        e.btn:SetHeight(math.min(24, step - 3))
+    end
+
     local move = CreateFrame("Button", "ForeverHUDConfigMove", win, "UIPanelButtonTemplate")
     move:SetWidth(NAV_W - 16)
     move:SetHeight(24)

@@ -2,7 +2,7 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.7.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida y medidor de daño propio por habilidad. La v1.5.0 ya se probó en el juego y anda bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1 y la v1.7.0.
+**Estado actual (v1.8.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro). La v1.5.0 ya se probó en el juego y anda bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0 y la v1.8.0.
 
 ---
 
@@ -32,9 +32,9 @@ Interface\AddOns\
       Minimap.lua  ActionBars.lua  Screen.lua  (hechos)
       UnitFrames.lua  Nameplates.lua  Skins.lua  Tooltips.lua  Bags.lua
     QoL\
-      Vendor.lua              reparar y vender basura
-      Reminders.lua           recordatorios antes de pelear
-      Gold.lua                contador de oro y farmeo
+      Vendor.lua (hecho)      reparar y vender basura
+      Reminders.lua (hecho)   recordatorios antes de pelear
+      Gold.lua (hecho)        contador de oro y farmeo
   ForeverHUD_Dungeons\        datos de mazmorras (se carga al entrar a una instancia)
     Dungeons.lua              panel junto al mapa
     Data\Classic.lua  Data\TBC.lua  Data\WotLK.lua
@@ -60,6 +60,7 @@ Interface\AddOns\
   - Clic izquierdo: abre la ventana de configuración.
   - Clic derecho: activa o desactiva el modo mover.
   - Shift+clic: muestra u oculta el medidor de daño (v1.7.0).
+  - Ctrl+clic: muestra u oculta el contador de oro (v1.8.0).
   - Se arrastra alrededor del minimapa, muestra un tooltip con los atajos y se puede ocultar desde la configuración.
 
 ## 2. HUD por clase
@@ -257,13 +258,26 @@ Una ventanita chica con el estilo dorado, plegable hacia un costado de la pantal
 - **Permisos:** en banda, marcar, hacer ready check o cambiar la dificultad requiere ser líder o asistente. Los botones que no podés usar quedan grises.
 - **Diferencia con la captura:** las marcas en el piso (bengalas de mundo) no existen en 3.3.5a, así que no se incluyen.
 
-## 6. Calidad de vida
+## 6. Calidad de vida (hecho, v1.8.0)
 
-- **Reparar automático** al hablar con un vendedor que repara, con opción de usar el banco de la hermandad.
-- **Vender basura automático** (objetos grises), mostrando cuánto oro ganaste.
-- **Bolsas unificadas:** una sola ventana con búsqueda y orden por tipo.
-- **Recordatorios antes de pelear:** venenos, comida, frasco/elixir y buffs de grupo faltantes, cuando entrás a una instancia o a un grupo.
-- **Contador de oro y farmeo por sesión:** oro ganado, oro por hora y objetos looteados.
+- **Reparar automático** al abrir un vendedor que repara (página **Vendedor**):
+  - Primero con el banco de la hermandad si tu rango puede; si al banco o a tu límite del día no le alcanza, el servidor lo rechaza y se paga lo que falte con tu oro.
+  - Se repara después de vender la basura, así ese oro ayuda a pagar. Si no alcanza, avisa cuánto cuesta.
+- **Vender basura automático** (objetos grises), de a pocos para que el servidor no rechace ventas, con el total en el chat ("vendiste 7 objetos grises por 1o 23p").
+  - **Excepciones:** grises que no se venden, con `/fhud guardar` + Shift+clic en el objeto (otra vez lo quita) o por ID en la página.
+  - `/fhud vender` y `/fhud reparar` lo hacen a mano.
+- **Recordatorios antes de pelear** (página **Recordatorios**):
+  - **Cuándo:** al entrar a una mazmorra o banda (también al volver después de morir), al unirte a un grupo y en el ready check. `/fhud recordar` revisa en el momento.
+  - **Qué revisa:** veneno en cada arma (pícaro) o mejora de arma (chamán); comida (por defecto en instancias); frasco o elixir (por defecto solo en bandas); tu buff de clase (armadura de mago o brujo, Fuego interno, escudo del chamán, aspecto, sello); los buffs de las clases que hay en el grupo (Entereza, Marca de lo salvaje, Intelecto arcano si usás maná, una bendición), y la durabilidad del equipo.
+  - En amarillo lo que vence en menos de X minutos.
+  - **Cómo avisa:** lista en pantalla que se va limpiando sola a medida que lo resolvés (termina en "¡Todo listo!") y alerta en el centro con su sonido. Clic la cierra; se cierra sola al entrar en combate. Se ubica con el modo mover.
+  - Los buffs se leen por ID (cualquier idioma). Para buffs que no estén, la página Procs con "Si falta al pelear".
+- **Contador de oro y farmeo por sesión** (página **Oro**, `/fhud oro`, Ctrl+clic en el botón del minimapa):
+  - Ventanita con tiempo, ganado, gastado, neto, oro por hora y objetos looteados con su valor en el vendedor.
+  - El oro se separa según la ventana abierta: vendedor (ventas y reparaciones), subasta, correo, comercio, banco de la hermandad, vuelos y entrenador; lo demás es botín y misiones.
+  - Tooltip con ese detalle, lo más valioso que looteaste y el oro de todos tus personajes del reino con el total.
+  - La sesión sigue si volvés antes de 15 minutos (configurable). Clic derecho o `/fhud oro reset`: sesión nueva. Se guarda por personaje (`ForeverHUDGoldDB`).
+- **Bolsas unificadas:** quedan para la etapa 10 (una sola ventana con búsqueda y orden por tipo).
 
 ## 7. Ajustes al HUD actual (de la captura en el juego)
 
@@ -285,7 +299,7 @@ Una ventanita chica con el estilo dorado, plegable hacia un costado de la pantal
 | 3 | Barra de casteo con Patada (**hecho, v1.5.0**) | Chico | Muy útil y rápido |
 | 4 | Medidor de amenaza arriba de la vida (**hecho, v1.6.0–1.6.1**) | Chico | La API ya da el dato exacto |
 | 5 | Medidor de daño (solo propio) (**hecho, v1.7.0**) | Medio | Más simple al ser solo tuyo |
-| 6 | Calidad de vida (reparar, vender, recordatorios, oro) | Chico | Rápido y se nota todos los días |
+| 6 | Calidad de vida (reparar, vender, recordatorios, oro) (**hecho, v1.8.0**) | Chico | Rápido y se nota todos los días |
 | 7 | Mapas de mazmorra: motor y primeras instancias | Grande | Se dejó para más adelante (decisión del 03/12) |
 | 7b | Boss mods: integración con DBM y motor propio para mazmorras de Clásico | Medio | Va junto con los mapas: comparte jefes y tips |
 | 8 | Marcos de jugador/objetivo/foco, tooltips, BiS en tooltip, GearScore/item level y panel de personaje con item level por objeto | Medio | Unifica el estilo; BiS empieza por Pícaro |

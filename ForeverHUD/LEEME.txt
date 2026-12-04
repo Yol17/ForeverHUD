@@ -1,4 +1,4 @@
-ForeverHUD v1.7.0 - WotLK 3.3.5a
+ForeverHUD v1.8.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -31,11 +31,16 @@ CONFIGURACION
   del grupo.
 - Daño: medidor de daño propio, filas, ancho, escala, mascota y
   cuantas habilidades manda el resumen al chat.
+- Vendedor: reparar y vender grises solos, banco de la hermandad,
+  grises que no se venden.
+- Recordatorios: que revisar antes de pelear, cuando y como avisar.
+- Oro: contador de oro y farmeo de la sesion.
 - Perfiles: copiar la configuracion de otro personaje tuyo.
 
 BOTON DEL MINIMAPA
 Clic izquierdo: configuracion. Clic derecho: modo mover.
 Shift+clic: mostrar u ocultar el medidor de daño.
+Ctrl+clic: mostrar u ocultar el contador de oro.
 Se arrastra alrededor del minimapa. Se oculta desde Interfaz.
 
 BARRAS DE ACCION APILADAS
@@ -123,6 +128,49 @@ vehiculo) aparece al final, sumada aparte, con "(mascota)".
 - /fhud daño muestra u oculta la ventana (tambien Shift+clic en el
   boton del minimapa). /fhud reset meter la reinicia.
 
+VENDEDOR: REPARAR Y VENDER BASURA
+Al abrir un vendedor se venden solos los objetos grises (de a pocos,
+para que el servidor no rechace ninguno) y despues se repara todo.
+- Reparar: primero con el banco de la hermandad (si tu rango puede);
+  si al banco o a tu limite del dia no le alcanza, se paga con tu oro.
+  Si no te alcanza el oro, avisa cuanto cuesta.
+- En el chat: "vendiste 7 objetos grises por 1o 23p" y "reparado por...".
+- Grises que no se venden: /fhud guardar y Shift+clic en el objeto
+  (otra vez lo quita), o su ID en la pagina Vendedor.
+- /fhud vender y /fhud reparar lo hacen a mano (con el vendedor abierto).
+
+RECORDATORIOS ANTES DE PELEAR
+Al entrar a una mazmorra o banda, al unirte a un grupo o en el ready
+check, revisa lo que te falta y lo muestra en una lista en pantalla
+(con una alerta en el centro). La lista se va limpiando sola a medida
+que lo resolves; dice "Todo listo!" al final. Clic para cerrarla; se
+cierra sola al entrar en combate.
+- Veneno en cada arma (picaro) o mejora de arma (chaman), y si vence
+  en menos de X minutos (en amarillo).
+- Comida (Bien alimentado): por defecto en mazmorras y bandas.
+- Frasco o elixir: por defecto solo en bandas.
+- Tu buff de clase: armadura (mago, brujo), Fuego interno, escudo
+  (chaman), aspecto (cazador), sello (paladin).
+- Buffs de las clases del grupo: Entereza (sacerdote), Marca de lo
+  salvaje (druida), Intelecto arcano (mago, si usas mana) y una
+  bendicion (paladin).
+- Durabilidad del equipo por debajo del %.
+- /fhud recordar revisa todo ahora. Se ubica con el modo mover
+  ("Recordatorios"). El sonido se elige en la pagina Recordatorios.
+
+CONTADOR DE ORO Y FARMEO
+Ventanita con lo de la sesion: tiempo, ganado, gastado, neto, oro por
+hora y objetos looteados (con su valor en el vendedor).
+- El oro se separa segun la ventana abierta: vendedor (ventas y
+  reparaciones), subasta, correo, comercio, banco de la hermandad,
+  vuelos, entrenador; lo demas es botin y misiones.
+- Pasando el mouse: ese detalle, lo mas valioso que looteaste y el oro
+  de todos tus personajes del reino (con el total).
+- La sesion sigue si volves antes de 15 minutos (/reload, se corto el
+  juego). Clic derecho en la ventana o /fhud oro reset: sesion nueva.
+- Oculta por defecto: /fhud oro, Ctrl+clic en el boton del minimapa o
+  la pagina Oro. /fhud oro info: resumen en el chat.
+
 LISTA DE PROCS
 En la pagina Procs: escribir el ID o el nombre exacto del buff y
 "Agregar". "Al aparecer" avisa cuando te entra; "Si falta al pelear"
@@ -189,6 +237,13 @@ COMANDOS
 /fhud buffs        tus buffs con su ID
 /fhud casteo       casteo de prueba en la barra del objetivo
 /fhud amenaza      prueba del medidor de amenaza
+/fhud vender       vender los grises (con un vendedor abierto)
+/fhud reparar      reparar todo (con un vendedor abierto)
+/fhud guardar      un gris que no se vende (Shift+clic en el objeto)
+/fhud recordar     revisar que te falta antes de pelear
+/fhud oro          mostrar u ocultar el contador de oro
+/fhud oro info     resumen de la sesion en el chat
+/fhud oro reset    empezar una sesion nueva
 
 ERRORES
 Si algo falla, instalar BugGrabber + BugSack y pasar el texto del error.
