@@ -237,6 +237,26 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 
 **Herramientas de líder:** botones de marcas de banda, pull timer (usa el de DBM si está) y cuenta regresiva en el chat de banda.
 
+## 5c. Panel de grupo y banda (estilo panel de líder)
+
+Una ventanita chica con el estilo dorado, plegable hacia un costado de la pantalla, que aparece al estar en grupo o banda.
+
+- **Encabezado:** cantidad de integrantes ("Grupo 4/5", "Banda 18/25") y un botón de información con el resumen de clases y roles.
+- **Selector de perfil** de los marcos de banda: por ejemplo, Principal, Sanador o 25 jugadores.
+- **Marcas de banda:** los 8 íconos (calavera, cruz, cuadrado, luna, triángulo, diamante, círculo, estrella) y un botón para quitar la marca. Un clic marca a tu objetivo. Clic derecho sobre un ícono: "marcar con el mouse encima".
+- **Botones:**
+  - **Ready check.**
+  - **Chequeo de roles:** el 3.3.5a no tiene el chequeo de roles de las versiones nuevas. Se arma uno propio: pregunta el rol por el chat del addon a quienes usan ForeverHUD, y a los demás se les asigna a mano desde el panel.
+  - **Convertir a banda** y volver a grupo.
+  - **Bloquear o desbloquear** los marcos de banda para moverlos.
+  - **Ocultar** los marcos de banda.
+- **Extras del 3.3.5a:**
+  - Pull timer y cuenta regresiva en el chat (usa los de DBM si está instalado).
+  - Dificultad de la banda (10/25, normal o heroico) y método de botín.
+  - Asignar tanque principal y asistente principal, y dar asistente a un jugador.
+- **Permisos:** en banda, marcar, hacer ready check o cambiar la dificultad requiere ser líder o asistente. Los botones que no podés usar quedan grises.
+- **Diferencia con la captura:** las marcas en el piso (bengalas de mundo) no existen en 3.3.5a, así que no se incluyen.
+
 ## 6. Calidad de vida
 
 - **Reparar automático** al hablar con un vendedor que repara, con opción de usar el banco de la hermandad.
@@ -270,6 +290,7 @@ Un modo especial que se activa solo al entrar a una banda (o a mano con `/fhud r
 | 7b | Boss mods: integración con DBM y motor propio para mazmorras de Clásico | Medio | Va junto con los mapas: comparte jefes y tips |
 | 8 | Marcos de jugador/objetivo/foco, tooltips, BiS en tooltip, GearScore/item level y panel de personaje con item level por objeto | Medio | Unifica el estilo; BiS empieza por Pícaro |
 | 8b | HUD de banda: marcos, cooldowns de banda, chequeo de buffs | Grande | Usa los marcos y el rastreador de auras |
+| 8c | Panel de grupo y banda: marcas, ready check, chequeo de roles, convertir a banda, pull timer | Chico | Herramientas de líder para bandas |
 | 9 | Nameplates, skin de barras, minimapa y chat | Grande | Mucho trabajo visual |
 | 10 | Bolsas unificadas | Grande | Reemplaza una parte importante de la UI |
 | 11 | Rastreador de auras y HUD de las demás clases | Medio por clase | El motor primero; después cada clase con su lista |
