@@ -14,7 +14,9 @@ local floor, format, sqrt, abs = math.floor, string.format, math.sqrt, math.abs
 local GOLD_HEX = "|cffe6c34c"
 
 -- Instancias donde se cambia de piso volando o con portales (no se aprenden escaleras)
-local NO_AUTO_STAIRS = { oculus = true }
+local NO_AUTO_STAIRS = { oculus = true, eyeofeternity = true }
+-- Instancias donde se cambia de piso con teletransportadores: se aprenden como portales
+local TELEPORTS = { icecrowncitadel = true, ulduar = true }
 
 local pool = { boss = {}, mark = {} }
 local layer, editLabel
@@ -160,13 +162,14 @@ end
 local last -- { inst, floor, x, y, t }
 local function AddStair(inst, fl, x, y, to)
     local a = Auto(inst.key)
+    local kind = TELEPORTS[inst.key] and "portal" or "stairs"
     for _, m in ipairs(a.marks) do
-        if m.kind == "stairs" and m.floor == fl and m.to == to and Dist(m.x, m.y, x, y) < 5 then return end
+        if m.kind == kind and m.floor == fl and m.to == to and Dist(m.x, m.y, x, y) < 5 then return end
     end
     for _, m in ipairs(Data(inst).marks) do
-        if m.kind == "stairs" and m.floor == fl and m.to == to and Dist(m.x, m.y, x, y) < 5 then return end
+        if (m.kind == kind or m.kind == "portal") and m.floor == fl and (m.to == to or (m.kind == "portal" and not m.to)) and Dist(m.x, m.y, x, y) < 5 then return end
     end
-    a.marks[#a.marks + 1] = { kind = "stairs", floor = fl, x = x, y = y, to = to }
+    a.marks[#a.marks + 1] = { kind = kind, floor = fl, x = x, y = y, to = to }
     return true
 end
 
@@ -317,6 +320,10 @@ local function GetMarkBtn(i)
             GameTooltip:SetText(m.name or KIND_NAME[m.kind] or m.kind, 1, 0.82, 0)
             if m.name and KIND_NAME[m.kind] then GameTooltip:AddLine(KIND_NAME[m.kind], 0.7, 0.7, 0.7) end
             if m.tip then GameTooltip:AddLine(m.tip, 1, 1, 1, true) end
+            if m.to then
+                GameTooltip:AddLine("Lleva al piso " .. m.to .. ": " .. D:FloorName(D.cur, m.to), 1, 1, 1)
+                GameTooltip:AddLine("Clic: ver ese piso", 0.7, 0.7, 0.7)
+            end
         end
         if SRC_NAME[m.src] then GameTooltip:AddLine("Marca " .. SRC_NAME[m.src], 0.6, 0.8, 1) end
         if D.editMode then GameTooltip:AddLine("Editor: arrastrá para moverla. Clic derecho: borrarla.", 1, 0.5, 0.5, true) end
@@ -329,7 +336,7 @@ local function GetMarkBtn(i)
         if D.editMode and btn == "RightButton" then
             D:DeleteMark(D.cur, m)
             GameTooltip:Hide()
-        elseif m.kind == "stairs" and m.to then
+        elseif m.to then
             D:ShowFloor(m.to, true)
         end
     end)

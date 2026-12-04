@@ -2,9 +2,9 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.10.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro), y los mapas de instancia de WotLK (motor en v1.9.0; marcas de las 16 mazmorras en v1.10.0). La v1.5.0 y la v1.9.0 ya se probaron en el juego y andan bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0, la v1.8.0 y la v1.10.0.
+**Estado actual (v1.11.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro), y los mapas de instancia de WotLK (motor en v1.9.0; marcas de las 16 mazmorras en v1.10.x y de las 9 bandas en v1.11.0). La v1.5.0 y la v1.9.0 ya se probaron en el juego y andan bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0, la v1.8.0 y la v1.11.0.
 
-**Etapa en curso:** 7, mapas de mazmorra (solo WotLK). **v1.9.0 = paso 7.1 hecho** (motor del mapa: ventana, pisos, tu posición y la del grupo, desplegable, guía, `/fhud mapinfo`); **probado en el juego el 04/12: anda todo** (se abre solo, sigue el piso, flecha bien ubicada y girando bien, `/fhud mapinfo`). **v1.10.1 = paso 7.2 hecho para las 16 mazmorras** (marcas, aprendizaje solo y editor); falta probarlo. Sigue el 7.3 (panel de jefes).
+**Etapa en curso:** 7, mapas de mazmorra (solo WotLK). **v1.9.0 = paso 7.1 hecho** (motor del mapa: ventana, pisos, tu posición y la del grupo, desplegable, guía, `/fhud mapinfo`); **probado en el juego el 04/12: anda todo** (se abre solo, sigue el piso, flecha bien ubicada y girando bien, `/fhud mapinfo`). **v1.10.1 = paso 7.2 hecho para las 16 mazmorras** (marcas, aprendizaje solo y editor); falta probarlo. **v1.11.0 = marcas de las 9 bandas** (adelanta las ubicaciones del 7.6). Sigue el 7.3 (panel de jefes).
 
 ---
 
@@ -45,9 +45,9 @@ Interface\AddOns\
     Marks.lua (hecho)         marcas, jefes muertos, aprendizaje solo y editor (7.2)
     Data\Instances.lua (hecho) las 25 instancias: área, archivo de mapa, pisos, Wowhead
     Data\Dungeons.lua (hecho)  jefes, entrada y trash de las 16 mazmorras (7.2)
+    Data\Raids.lua (hecho)     jefes, entrada, portales y trash de las 9 bandas (v1.11.0)
     WorldMap.lua              marcas y panel sobre el mapa del mundo de Blizzard (7.4)
     Panel.lua                 lista de jefes, tips, botín y trash (7.3)
-    Data\Raids.lua            jefes y marcas de las 9 bandas (7.6)
 ```
 
 ---
@@ -234,6 +234,12 @@ Referencia: captura de un mapa de instancia con pisos (Blackrock Spire) que el u
 - **v1.10.1 (04/12), con capturas del juego:** los mapas del cliente del usuario traen las calaveras de los jefes dibujadas, y las coordenadas coinciden con ellas; lo que fallaba era el piso. Corregido: Pináculo de Utgarde (Svala en el piso 1; Gortok, Skadi e Ymiron en el 2), Ahn'kahet tiene 2 pisos en el cliente (Amanitar al 2), La Matanza de Stratholme tiene 1 piso en el cliente (jefes ubicados por las calaveras: Época en el ayuntamiento, Mal'Ganis en la Plaza de los Cruzados), trash asignado al piso del jefe más cercano, Atronadores de titanio de Cámaras de Relámpagos al piso 2, y "Piso 2: Piso 2" pasa a "Piso 2" cuando el piso no tiene nombre.
 - **Pendiente:** escaleras y portales fijos (hoy se aprenden solos o se marcan a mano), ubicación de Eck y revisar en el juego los pisos elegidos (sobre todo Azjol-Nerub y Pináculo de Utgarde).
 
+### Bandas (v1.11.0)
+- **Datos de las 9 bandas** (`Data\Raids.lua`), con el mismo método que las mazmorras: 124 jefes en total entre mazmorras y bandas. Pisos elegidos a mano donde un jefe cae en varios (Naxxramas: ala de Ensamblajes 1, Arácnida 2, Militar 3, Peste 4, Sapphiron y Kel'Thuzad 6; Ulduar: Leviatán, Ignis, Tajoescama y XT 1, Asamblea y Kologarn 2, Guardianes 3, Vezax 4, Mimiron 5; Ciudadela: Tuétano y Susurramuerte 1, Colmillosauro 3, Alas de Peste, Carmesí y Escarcha 5, Lana'thel 6, Rey Exánime 7). El piso 1 de Naxxramas se comparó con una captura del juego y coincide con las calaveras.
+- **Portales** (de los objetos del servidor): portales de vuelta y orbe a Sapphiron en Naxxramas, teletransportadores de Ulduar. Los teletransportadores de la Ciudadela los crea un script, así que se aprenden solos: en la Ciudadela y Ulduar el cambio de piso se guarda como portal (con el piso al que lleva), no como escalera.
+- **Sin ubicación todavía** (se aprenden al matarlos): Yogg-Saron, Algalon, Sindragosa y la Batalla de naves. **Aproximados:** los de Prueba del Cruzado (centro de la arena y sala de Anub'arak).
+- Jefes de varios NPC: Cuatro Jinetes, Asamblea de Hierro y Consejo de Príncipes de Sangre se tachan cuando mueren todos; Gemelas Val'kyr, con una.
+
 ### Orden de trabajo de la etapa 7
 | Paso | Qué | Prueba en el juego |
 |---|---|---|
@@ -242,7 +248,7 @@ Referencia: captura de un mapa de instancia con pisos (Blackrock Spire) que el u
 | 7.3 | Panel de jefes (lista tachable, tips, botín para tu clase, trash) y conexión con combate | — |
 | 7.4 | Mismo contenido sobre el mapa del mundo de Blizzard | — |
 | 7.5 | Datos de las 16 mazmorras: ya están las ubicaciones (v1.10.0); faltan tips, botín y trash completo para el panel | Recorrerlas y corregir con el editor |
-| 7.6 | Datos de las 9 bandas | Ídem |
+| 7.6 | Datos de las 9 bandas: ya están las ubicaciones (v1.11.0); faltan tips, botín y trash completo para el panel | Ídem |
 
 ## 4b. Boss mods
 
@@ -376,7 +382,7 @@ Una ventanita chica con el estilo dorado, plegable hacia un costado de la pantal
 | 4 | Medidor de amenaza arriba de la vida (**hecho, v1.6.0–1.6.1**) | Chico | La API ya da el dato exacto |
 | 5 | Medidor de daño (solo propio) (**hecho, v1.7.0**) | Medio | Más simple al ser solo tuyo |
 | 6 | Calidad de vida (reparar, vender, recordatorios, oro) (**hecho, v1.8.0**) | Chico | Rápido y se nota todos los días |
-| 7 | **Mapas de mazmorra solo WotLK** (en curso; 7.1 en v1.9.0, 7.2 en v1.10.0): motor, marcas, editor, panel de jefes, mapa del mundo y datos de 16 mazmorras + 9 bandas, en los pasos 7.1 a 7.6 | Grande | Usa los mapas reales del cliente |
+| 7 | **Mapas de mazmorra solo WotLK** (en curso; 7.1 en v1.9.0, 7.2 en v1.10.x, ubicaciones de bandas en v1.11.0): motor, marcas, editor, panel de jefes, mapa del mundo y datos de 16 mazmorras + 9 bandas, en los pasos 7.1 a 7.6 | Grande | Usa los mapas reales del cliente |
 | 8 | Marcos de jugador/objetivo/foco, tooltips, BiS en tooltip, GearScore/item level y panel de personaje con item level por objeto | Medio | Unifica el estilo; BiS empieza por Pícaro |
 | 8b | HUD de banda: marcos, cooldowns de banda, chequeo de buffs | Grande | Usa los marcos y el rastreador de auras |
 | 8c | Panel de grupo y banda: marcas, ready check, chequeo de roles, convertir a banda, pull timer | Chico | Herramientas de líder para bandas |
