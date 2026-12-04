@@ -321,7 +321,9 @@ function D:RefreshPanel()
                         local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
                         row.id = id
                         row.icon:SetTexture(GetItemIcon and GetItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
-                        row.text:SetText((c and c.hex or "|cffffffff") .. (name or ename or ("Objeto " .. id)) .. "|r")
+                        local tag = H.BiSTag and H:BiSTag(id)
+                        row.text:SetText((c and c.hex or "|cffffffff") .. (name or ename or ("Objeto " .. id)) .. "|r" ..
+                            (tag and ("  " .. tag) or ""))
                         row:ClearAllPoints()
                         row:SetPoint("TOPLEFT", content, "TOPLEFT", 8, y)
                         row:Show()

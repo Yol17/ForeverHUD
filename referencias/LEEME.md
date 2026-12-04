@@ -11,7 +11,7 @@ Código de DragonUI para 3.3.5a, **sin texturas ni fuentes**, como referencia t�
 
 ## Bistooltip (v1.0.0-3.3.5a, Hellixoid y otros)
 
-Listas de BiS por clase, spec y fase de WotLK, y de dónde sale cada objeto. Base para el BiS en el tooltip (etapa 8).
+Listas de BiS por clase, spec y fase de WotLK, y de dónde sale cada objeto. Base para el BiS en el tooltip (etapa 8). **Usado en la v1.17.0:** `herramientas/bisgen.py` pasa las listas, el origen de los objetos y las equivalencias de facción a `ForeverHUD_BiS/Data` con formato propio y nombres en español (licencia en `ForeverHUD_BiS/LICENSE-Bistooltip.txt`).
 
 - **Licencia: MIT** (`Bistooltip/LICENSE`). Se pueden reutilizar los datos y el código manteniendo el aviso de copyright de Hellixoid.
 - Archivos clave: `Bistooltip_wowtbc_bislists.lua` (listas BiS), `Loot_Sources.lua` (de dónde cae cada objeto), `Bistooltip_horde_to_ali.lua` (equivalencias entre facciones), `Bistooltip_classes.lua` (clases y specs).

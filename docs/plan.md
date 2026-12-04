@@ -2,9 +2,9 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.16.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro), y los mapas de instancia de WotLK (motor en v1.9.0; marcas de las 16 mazmorras en v1.10.x y de las 9 bandas en v1.11.0). La v1.5.0 y la v1.9.0 ya se probaron en el juego y andan bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0, la v1.8.0, la v1.15.0 y la v1.16.0. Desde la v1.16.0 también hay nivel de objeto y GearScore en el panel de personaje, al inspeccionar y en los tooltips.
+**Estado actual (v1.17.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro), y los mapas de instancia de WotLK (motor en v1.9.0; marcas de las 16 mazmorras en v1.10.x y de las 9 bandas en v1.11.0). La v1.5.0 y la v1.9.0 ya se probaron en el juego y andan bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0, la v1.8.0, la v1.15.0 y la v1.17.0 (la v1.16.0 se probó el 04/12 y anda todo). Desde la v1.16.0 también hay nivel de objeto y GearScore en el panel de personaje, al inspeccionar y en los tooltips; desde la v1.17.0, BiS en el tooltip y lista BiS.
 
-**Etapa en curso:** 8, marcos, tooltips, BiS y equipo. **v1.16.0 = paso 8.1 hecho** (nivel de objeto y GearScore en el panel de personaje y al inspeccionar, aviso de lo que falta encantar o engarzar, y tooltips mejorados); falta probarlo. Sigue el 8.2 (BiS en el tooltip, empezando por Pícaro).
+**Etapa en curso:** 8, marcos, tooltips, BiS y equipo. **v1.16.0 = paso 8.1 hecho** (nivel de objeto y GearScore en el panel de personaje y al inspeccionar, aviso de lo que falta encantar o engarzar, y tooltips mejorados); **probado en el juego el 04/12: anda todo**. **v1.17.0 = paso 8.2 hecho** (BiS en el tooltip, lista BiS y marcas en el panel de jefes, para las 10 clases); falta probarlo. Sigue el 8.3.
 
 **Etapa 7 (completa, v1.9.0 a v1.15.0):** **v1.9.0 = paso 7.1 hecho** (motor del mapa: ventana, pisos, tu posición y la del grupo, desplegable, guía, `/fhud mapinfo`); **probado en el juego el 04/12: anda todo** (se abre solo, sigue el piso, flecha bien ubicada y girando bien, `/fhud mapinfo`). **v1.10.1 = paso 7.2 hecho para las 16 mazmorras** (marcas, aprendizaje solo y editor); falta probarlo. **v1.11.0 = marcas de las 9 bandas** (adelanta las ubicaciones del 7.6). **v1.12.0 = paso 7.3 hecho** (panel de jefes con tips y tips al apuntar); falta probarlo. **v1.13.0:** botín para tu clase en el panel y marcas en el mapa del mundo (paso 7.4). **v1.14.x:** rediseño. **v1.15.0:** casteos peligrosos; con esto la etapa 7 queda completa (falta probar la v1.15.0).
 
@@ -42,8 +42,12 @@ Interface\AddOns\
       Gold.lua (hecho)        contador de oro y farmeo
     UI\Gear.lua (hecho)       nivel de objeto, GearScore, panel de personaje e inspeccionar (8.1)
     UI\Tooltips.lua (hecho)   tooltips mejorados (8.1)
+    UI\BiS.lua (hecho)        cargador de ForeverHUD_BiS, página BiS y /fhud bis (8.2)
     UI\Dungeons.lua (hecho)   cargador de los mapas, página Mapas, /fhud mapa y mapinfo
     Bindings.xml (hecho)      tecla para el mapa de instancia
+  ForeverHUD_BiS\             listas BiS (LoadOnDemand: se carga al mirar un objeto o con /fhud bis) (8.2)
+    BiS.lua (hecho)           tooltip, ventana de lista BiS y marca para el panel de jefes
+    Data\Lists.lua, Sources.lua, Faction.lua (hechos)  generados con herramientas\bisgen.py
   ForeverHUD_Dungeons\        mapas de instancia (LoadOnDemand: se carga al entrar o al abrir el mapa)
     Map.lua (hecho)           ventana propia: texturas, pisos, posición propia y del grupo
     Marks.lua (hecho)         marcas, jefes muertos, aprendizaje solo y editor (7.2)
@@ -322,8 +326,8 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
 
 | Paso | Qué | Prueba en el juego |
 |---|---|---|
-| 8.1 | Nivel de objeto y GearScore: panel de personaje e inspeccionar (nivel por objeto, borde de calidad, promedio, faltantes) y tooltips mejorados (**hecho, v1.16.0**) | Abrir C, inspeccionar a alguien y pasar el mouse por jugadores y objetos |
-| 8.2 | BiS en el tooltip y ventana de lista BiS, empezando por Pícaro (datos de Bistooltip, MIT); resaltado del BiS en el botín del panel de jefes | Mirar objetos de tu lista |
+| 8.1 | Nivel de objeto y GearScore: panel de personaje e inspeccionar (nivel por objeto, borde de calidad, promedio, faltantes) y tooltips mejorados (**hecho, v1.16.0**) | Abrir C, inspeccionar a alguien y pasar el mouse por jugadores y objetos (**probado el 04/12: anda todo**) |
+| 8.2 | BiS en el tooltip y ventana de lista BiS (datos de Bistooltip, MIT, para las 10 clases); resaltado del BiS en el botín del panel de jefes (**hecho, v1.17.0**) | Mirar objetos de tu lista y abrir `/fhud bis` |
 | 8.3 | Spec de los demás (LibGroupTalents) en el tooltip y para el BiS por spec; GearScore compartido por el canal del addon (AceComm) | En grupo con otro jugador con ForeverHUD |
 | 8.4 | Marcos de jugador, objetivo y foco con el estilo dorado (reskin: vida en número y %, clase coloreada, objetivo del objetivo, auras propias resaltadas) | Pelear con objetivo y foco |
 
@@ -333,6 +337,16 @@ Cada parte es un reskin: los frames de Blizzard se mantienen y solo cambia la ap
 - **Tooltips** (`UI\Tooltips.lua`): nivel de objeto en los objetos equipables (y opcional cuánto suman al GearScore), borde del color de la calidad; en jugadores, nombre y borde en el color de la clase y su GearScore y nivel promedio; "Objetivo: ..." ("¡VOS!" en rojo) que se actualiza mientras se mira; fondo oscuro con borde dorado.
 - **Consulta de otros jugadores:** al pasarles el mouse a menos de 28 m (`CheckInteractDistance`), `NotifyInspect` de a uno con 1,5 s de pausa, fuera de combate por defecto; se guarda 10 minutos. No consulta si tu ventana de inspeccionar está abierta, para no cambiarle el jugador. Si un objeto no está en la caché, lo pide y reintenta.
 - Páginas **Equipo** y **Tooltips** en la configuración; `/fhud equipo` (o `/fhud gs`) muestra tu resumen objeto por objeto, o el de tu objetivo.
+
+### Cómo quedó el 8.2 (v1.17.0)
+- **Datos para las 10 clases, no solo Pícaro:** las listas de Bistooltip son MIT, así que se pasaron todas (31 specs, fases PR, T7, T8, T9, T10 y RS según la spec; hasta 6 objetos por ranura: BiS y alternativas #2 a #6, más el encantamiento y las gemas recomendadas). `herramientas/bisgen.py` las convierte a `ForeverHUD_BiS/Data` con formato propio y nombres en español; la licencia va en `ForeverHUD_BiS/LICENSE-Bistooltip.txt`.
+- **Addon aparte `ForeverHUD_BiS`** (LoadOnDemand): se carga la primera vez que mirás un objeto, al abrir `/fhud bis` o la página BiS.
+- **Tooltip:** "BiS" con el ícono de cada spec y "BiS T9, T10 · #3 PR"; por defecto las specs de tu clase (tu spec primero), opcional solo tu spec o todas; con Alt, todas las clases. Los objetos de Horda y Alianza equivalentes (Prueba del Cruzado) cuentan como el mismo. Abajo "Cae de: jefe, instancia (dificultad)".
+- **Dónde cae:** del botín de `ForeverHUD_Dungeons` (25 instancias, con dificultad y facción) y, para JcJ y fichas de T7, de `Loot_Sources.lua` de Bistooltip. 1.377 de los 2.111 objetos tienen origen; faltan los de emblemas, profesiones y piezas de conjunto (se compran con fichas o emblemas).
+- **Ventana `/fhud bis`:** clase, spec y fase (desplegables y botón "Mi spec"), una fila por ranura con el BiS, si lo tenés (puesto, bolsas o banco) o qué alternativa tenés, las 5 alternativas en íconos chicos (con tilde si la tenés) y dónde cae; arriba "tenés 6 de 15". Mouse: el objeto con el encantamiento y las gemas recomendadas; Shift+clic al chat, Ctrl+clic probador.
+- **Tu spec:** por el árbol de talentos con más puntos (de tu especialización activa); Sutileza usa la lista de Combate y Sangre la de tanque. Se puede fijar en la página **BiS**, junto con la fase.
+- **Panel de jefes:** el botín BiS de tu spec dice "BiS T10" o "#3 T9" al lado (prefiere la fase elegida).
+- **Pendiente:** origen de lo de emblemas, profesiones y conjuntos; la spec de los demás jugadores llega en el 8.3.
 
 ## 5b. HUD de banda
 
@@ -426,7 +440,7 @@ Una ventanita chica con el estilo dorado, plegable hacia un costado de la pantal
 | 5 | Medidor de daño (solo propio) (**hecho, v1.7.0**) | Medio | Más simple al ser solo tuyo |
 | 6 | Calidad de vida (reparar, vender, recordatorios, oro) (**hecho, v1.8.0**) | Chico | Rápido y se nota todos los días |
 | 7 | **Mapas de mazmorra solo WotLK** (**hecho, v1.9.0 a v1.15.0**; falta probar la v1.15.0): motor, marcas, editor, panel de jefes, mapa del mundo y datos de 16 mazmorras + 9 bandas, en los pasos 7.1 a 7.6 | Grande | Usa los mapas reales del cliente |
-| 8 | Marcos de jugador/objetivo/foco, tooltips, BiS en tooltip, GearScore/item level y panel de personaje con item level por objeto (**en curso**: 8.1 hecho en v1.16.0; ver 5a) | Medio | Unifica el estilo; BiS empieza por Pícaro |
+| 8 | Marcos de jugador/objetivo/foco, tooltips, BiS en tooltip, GearScore/item level y panel de personaje con item level por objeto (**en curso**: 8.1 hecho en v1.16.0 y 8.2 en v1.17.0; ver 5a) | Medio | Unifica el estilo; BiS empieza por Pícaro |
 | 8b | HUD de banda: marcos, cooldowns de banda, chequeo de buffs | Grande | Usa los marcos y el rastreador de auras |
 | 8c | Panel de grupo y banda: marcas, ready check, chequeo de roles, convertir a banda, pull timer | Chico | Herramientas de líder para bandas |
 | 9 | Nameplates, skin de barras, minimapa y chat | Grande | Mucho trabajo visual |

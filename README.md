@@ -2,14 +2,14 @@
 
 HUD de combate y suite de utilidades para **World of Warcraft WotLK 3.3.5a**, con estilo WoW: Forever (paneles oscuros con borde dorado).
 
-**Versión actual:** 1.16.0, con HUD base (vida, recurso, swing timer), módulo de Pícaro (combos, auras, venenos, cooldowns), ventana de configuración, modo mover para todo lo de la pantalla (también los marcos de Blizzard, con grilla con imán y flechas), perfiles, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida (con aviso antes de sacar aggro y top 5 del grupo con el % de cada uno y las mascotas) y medidor de daño propio por habilidad (pelea actual, anterior y total, con la mascota aparte y resumen al chat), y calidad de vida: reparar y vender basura solos, recordatorios antes de pelear (venenos, comida, frasco, buffs, durabilidad) y contador de oro y farmeo por sesión. Mapas de instancia de WotLK (16 mazmorras y 9 bandas) con pisos, tu posición y la del grupo; nuevo en 1.15.0: jefes, entrada, escaleras y trash peligroso en las 16 mazmorras, que se corrigen solos y con un editor; nuevo en 1.15.0: panel de jefes con tips de cada pelea y tips en pantalla al apuntar a un jefe. Nuevo en 1.16.0: nivel de objeto y GearScore en tu panel de personaje y al inspeccionar (con aviso de encantamientos, gemas y hebilla que faltan), y tooltips mejorados (nivel de objeto, GearScore de cada jugador, a quién apunta, color de clase y estilo dorado).
+**Versión actual:** 1.17.0, con HUD base (vida, recurso, swing timer), módulo de Pícaro (combos, auras, venenos, cooldowns), ventana de configuración, modo mover para todo lo de la pantalla (también los marcos de Blizzard, con grilla con imán y flechas), perfiles, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida (con aviso antes de sacar aggro y top 5 del grupo con el % de cada uno y las mascotas) y medidor de daño propio por habilidad (pelea actual, anterior y total, con la mascota aparte y resumen al chat), y calidad de vida: reparar y vender basura solos, recordatorios antes de pelear (venenos, comida, frasco, buffs, durabilidad) y contador de oro y farmeo por sesión. Mapas de instancia de WotLK (16 mazmorras y 9 bandas) con pisos, tu posición y la del grupo; nuevo en 1.15.0: jefes, entrada, escaleras y trash peligroso en las 16 mazmorras, que se corrigen solos y con un editor; nuevo en 1.15.0: panel de jefes con tips de cada pelea y tips en pantalla al apuntar a un jefe. Nuevo en 1.16.0: nivel de objeto y GearScore en tu panel de personaje y al inspeccionar (con aviso de encantamientos, gemas y hebilla que faltan), y tooltips mejorados (nivel de objeto, GearScore de cada jugador, a quién apunta, color de clase y estilo dorado). Nuevo en 1.17.0: BiS en el tooltip (para qué spec y fase es BiS o alternativa cada objeto, y dónde cae) y lista BiS de tu spec con lo que tenés y lo que te falta.
 
 ## Instalación
 
 1. En esta página: **Code > Download ZIP**.
-2. Borrar las carpetas `ForeverHUD` y `ForeverHUD_Dungeons` viejas de `Interface\AddOns` (así no quedan archivos de versiones anteriores).
-3. Descomprimir y copiar **las dos carpetas**, `ForeverHUD` y `ForeverHUD_Dungeons`, a `World of Warcraft\Interface\AddOns\`.
-4. Tienen que quedar `Interface\AddOns\ForeverHUD\ForeverHUD.toc` y `Interface\AddOns\ForeverHUD_Dungeons\ForeverHUD_Dungeons.toc`.
+2. Borrar las carpetas `ForeverHUD`, `ForeverHUD_Dungeons` y `ForeverHUD_BiS` viejas de `Interface\AddOns` (así no quedan archivos de versiones anteriores).
+3. Descomprimir y copiar **las tres carpetas**, `ForeverHUD`, `ForeverHUD_Dungeons` y `ForeverHUD_BiS`, a `World of Warcraft\Interface\AddOns\`.
+4. Tienen que quedar `Interface\AddOns\ForeverHUD\ForeverHUD.toc`, `Interface\AddOns\ForeverHUD_Dungeons\ForeverHUD_Dungeons.toc` y `Interface\AddOns\ForeverHUD_BiS\ForeverHUD_BiS.toc`.
 5. **Cerrar el juego por completo** y volver a abrirlo (con `/reload` no alcanza para addons nuevos).
 
 ## Comandos
@@ -40,6 +40,7 @@ HUD de combate y suite de utilidades para **World of Warcraft WotLK 3.3.5a**, co
 | `/fhud editor` | Arrastrar y borrar marcas en el mapa |
 | `/fhud exportar` | Ver las marcas corregidas y aprendidas para copiarlas |
 | `/fhud equipo` | Tu nivel de objeto, GearScore y lo que falta encantar o engarzar (o el de tu objetivo) |
+| `/fhud bis` | Lista BiS de tu clase y spec por fase: lo que tenés, alternativas, gemas y encantamientos recomendados y dónde cae |
 | `/fhud mapinfo` | Qué mapas de instancia encontró en el cliente y cuántos pisos tiene cada uno |
 
 ## Plan
