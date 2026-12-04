@@ -8,6 +8,17 @@ Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros c
 
 ---
 
+## Meta final: toda la interfaz con estilo propio (referencia: DragonUI)
+
+Al terminar, ForeverHUD tiene que cambiar el aspecto de **toda** la interfaz, como DragonUI (que lleva el estilo de Dragonflight a 3.3.5a), pero con el estilo propio de ForeverHUD (paneles oscuros con borde dorado) en lugar del de retail.
+
+- **Qué cubre:** marcos de jugador, objetivo, foco, grupo, objetivo del objetivo y del foco; barras de casteo; barras de acción, de mascota y de posturas; menú y barra de bolsas; minimapa; chat; barra de experiencia y reputación; nameplates; tooltips; bolsas; panel de personaje.
+- **Arte propio:** las texturas (bordes, marcos redondos de retrato, barras, botones, íconos del menú) se dibujan para ForeverHUD y van en `ForeverHUD\Media`. No se usan texturas sacadas de retail ni de otros addons, porque son arte de Blizzard o de sus autores.
+- **Todo es reskin:** los marcos de Blizzard se mantienen y solo cambia su aspecto, así siguen funcionando igual (atajos, macros, vehículo, combate).
+- **Modular:** cada parte del reskin se puede apagar por separado para volver al aspecto original de Blizzard.
+- **Editor de pantalla** (ya hecho en la etapa 2b) para acomodar todo, como el modo edición de retail.
+- Si el usuario pasa los archivos de DragonUI, se usan solo como referencia técnica (qué marcos toca y cómo), con la misma regla que DBM: revisar la licencia y no copiar código ni arte.
+
 ## Reglas de diseño
 
 - **Sin dependencias:** ForeverHUD no necesita ni se conecta con otros addons (tampoco con DBM). Todo lo que hace sale de sus propios archivos y de la API del juego.
@@ -373,7 +384,9 @@ Una ventanita chica con el estilo dorado, plegable hacia un costado de la pantal
 | 9 | Nameplates, skin de barras, minimapa y chat | Grande | Mucho trabajo visual |
 | 10 | Bolsas unificadas | Grande | Reemplaza una parte importante de la UI |
 | 11 | Rastreador de auras y HUD de las demás clases | Medio por clase | El motor primero; después cada clase con su lista |
+| 11b | Texturas propias del estilo ForeverHUD (bordes, retratos redondos, barras, botones, menú) | Medio | Base visual para que todo el reskin se vea parejo |
 | 12 | Pulido, perfiles y correcciones de marcas de mapas | Continuo | — |
+| 13 | Pulido final: revisar toda la interfaz junta para que se vea como un solo estilo (meta DragonUI) | Continuo | Cierre del proyecto |
 | 13 | Boss mod propio para WotLK (reemplaza a DBM) | Grande | Cuando haya tiempo; mientras tanto, DBM por separado |
 
 ## Decisiones (03/12/2026)
