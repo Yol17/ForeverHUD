@@ -2,7 +2,7 @@
 ## Title: |cffe6c34cForever|rHUD |cff999999- BiS|r
 ## Notes: Listas BiS de WotLK para ForeverHUD (tooltip y /fhud bis). Se carga sola la primera vez que hace falta. Listas: Bistooltip (MIT).
 ## Author: Yoel
-## Version: 1.19.1
+## Version: 1.19.2
 ## Dependencies: ForeverHUD
 ## LoadOnDemand: 1
 
