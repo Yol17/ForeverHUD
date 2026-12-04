@@ -649,6 +649,24 @@ ev:SetScript("OnEvent", function(_, event, _, sub, _, _, _, destGUID)
     if sub == "UNIT_DIED" and D.here then OnUnitDied(destGUID) end
 end)
 
+-- Casteos peligrosos de la instancia en la barra de casteo (F.extraDanger)
+local added = {}
+function D:ApplyDanger(inst)
+    local cb = H.features and H.features.castbar
+    if not cb then return end
+    cb.extraDanger = cb.extraDanger or {}
+    for name in pairs(added) do cb.extraDanger[name] = nil end
+    wipe(added)
+    if not inst or H.db.dungeons.dangerCasts == false then return end
+    for _, id in ipairs(self.danger and self.danger[inst.key] or {}) do
+        local name = GetSpellInfo(id)
+        if name and not cb.extraDanger[name] then
+            cb.extraDanger[name] = true
+            added[name] = true
+        end
+    end
+end
+
 local acc, lastHere = 0, nil
 ev:SetScript("OnUpdate", function(_, elapsed)
     acc = acc + elapsed
@@ -659,6 +677,7 @@ ev:SetScript("OnUpdate", function(_, elapsed)
         if lastHere then D.killed[lastHere.key] = nil end
         lastHere = D.here
         last = nil
+        D:ApplyDanger(D.here)
         if D.cur then D:DrawMarks() end
     end
     if D.here then Track() end

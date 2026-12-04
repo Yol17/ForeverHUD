@@ -21,6 +21,7 @@ H.defaults.dungeons = {
     targetTips = true,   -- tips en pantalla al apuntar a un jefe
     worldMapMarks = true, -- marcas sobre el mapa del mundo (tecla M)
     lootClassOnly = true, -- botín: solo lo que sirve para tu clase
+    dangerCasts = true,  -- casteos peligrosos de la instancia en la barra de casteo
     scale = 1,
     alpha = 1,
 }
@@ -159,10 +160,18 @@ function F:BuildPage(C, p)
         function() return db().targetTips end, function(v) db().targetTips = v end,
         "Al poner de objetivo a un jefe vivo de la instancia aparece un cuadro con sus tips por unos segundos. Se ubica con el modo mover.")
     y = y - 25
+    C:Check(p, 0, y, "Casteos peligrosos de jefes y trash en la barra de casteo",
+        function() return db().dangerCasts end, function(v)
+            db().dangerCasts = v
+            local D = ForeverHUDDungeons
+            if D and D.ApplyDanger then D:ApplyDanger(D.here) end
+        end,
+        "Al entrar a una instancia de WotLK, lo que hay que interrumpir ahí (jefes y trash) se ve en rojo en la barra de casteo del objetivo y del foco y avisa con la alerta de Patada. No cambia tu lista de la página Peligrosos.")
+    y = y - 25
     C:Check(p, 0, y, "Marcas también en el mapa del mundo (tecla M)",
         function() return db().worldMapMarks end, function(v) db().worldMapMarks = v; if ForeverHUDDungeons and ForeverHUDDungeons.DrawWorldMap then ForeverHUDDungeons:DrawWorldMap() end end,
         "Jefes con sus tips, entrada, escaleras, portales y trash sobre el mapa de Blizzard cuando muestra una instancia de WotLK, y un botón para abrir el panel de jefes.")
-    y = y - 36
+    y = y - 32
     C:Slider(p, 0, y, "Tamaño de la ventana", 0.6, 1.5, 0.05,
         function() return db().scale end, function(v) db().scale = v; Apply() end,
         function(v) return string.format("%.2f", v) end)
@@ -187,10 +196,7 @@ function F:BuildPage(C, p)
     end, "Muestra todo lo que corregiste o el addon aprendió, para copiarlo y pasarlo a los datos fijos. También: /fhud exportar")
     y = y - 36
     C:Text(p, 0, y,
-        "|cff999999Los mapas son los del propio juego (el cliente 3.3.5a trae los de todas las instancias de WotLK). " ..
-        "Van en un addon aparte, |cffe6c34cForeverHUD_Dungeons|cff999999, que tiene que estar en Interface\\AddOns junto a ForeverHUD; " ..
-        "solo se carga al entrar a una instancia o al abrir el mapa. " ..
-        "La ventana se arrastra desde el título o con el modo mover.|r")
+        "|cff999999Los mapas son los del juego. Van en el addon aparte |cffe6c34cForeverHUD_Dungeons|cff999999 (en Interface\\AddOns, junto a ForeverHUD), que solo se carga en una instancia o al abrir el mapa.|r")
 end
 
 function F:ConfigPages()
