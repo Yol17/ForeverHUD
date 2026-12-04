@@ -1,6 +1,6 @@
 -- ForeverHUD_BiS - Data\Faction.lua
 -- Objetos equivalentes de Horda y Alianza (Prueba del Cruzado, etc.), de
--- Bistooltip_horde_to_ali.lua (MIT). Archivo generado: no editar a mano.
+-- Bistooltip_horde_to_ali.lua (MIT). Archivo generado con herramientas/bisgen.py.
 
 local B = ForeverHUDBiS
 B.faction = {

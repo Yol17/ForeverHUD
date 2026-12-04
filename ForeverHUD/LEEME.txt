@@ -1,4 +1,4 @@
-ForeverHUD v1.17.0 - WotLK 3.3.5a
+ForeverHUD v1.17.1 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -206,18 +206,24 @@ BIS
   alternativa (#2 a #6) y en que fase (PR pre-banda, T7 Naxxramas,
   T8 Ulduar, T9 Prueba del Cruzado, T10 Ciudadela, RS Sagrario Rubi),
   con el icono de la spec. Con Alt apretado: todas las clases.
-- "Cae de": jefe, instancia y dificultad (o JcJ, o ficha de T7).
-- /fhud bis: lista BiS de tu spec y fase, ranura por ranura, con lo que
-  ya tenes (puesto, en las bolsas o en el banco), las alternativas
-  (iconos chicos) y donde cae. Mouse sobre un objeto: el encantamiento
-  y las gemas recomendadas. Shift+clic al chat, Ctrl+clic probador.
-  Se puede ver la de cualquier clase, spec y fase.
+- "Cae de": jefe, instancia y dificultad; emblemas y cuantos cuesta;
+  conjunto T7/T8 (que jefe da la ficha), T9 y T10; reputacion y nivel;
+  JcJ; Conquista del Invierno. Lo de profesiones y misiones no tiene
+  datos todavia.
+- /fhud bis: arriba la clase, la spec (botones con icono) y la fase
+  (pestañas: Pre-banda, T7, T8, T9, T10, Sagrario Rubi). A la izquierda
+  las 15 ranuras con el BiS y si lo tenes (tilde) o que alternativa
+  tenes (#3). Clic en una ranura: a la derecha sus 6 opciones en orden
+  (BiS y #2 a #6), cada una con su nivel, si la tenes puesta o en las
+  bolsas/banco y de donde sale. Abajo, el encantamiento y las gemas
+  recomendadas. Shift+clic al chat, Ctrl+clic probador.
 - Tu spec sale de tus talentos (Sutileza usa la lista de Combate); se
   puede fijar a mano en la pagina BiS, igual que la fase.
 - En el panel de jefes del mapa, el botin BiS de tu spec dice "BiS T10"
   o "#3 T9" al lado.
 - Va en el addon aparte ForeverHUD_BiS: se carga solo la primera vez
-  que miras un objeto. Listas: Bistooltip (licencia MIT).
+  que miras un objeto. Listas: Bistooltip (licencia MIT); T7 y T8 de su
+  version anterior.
 
 MAPAS DE INSTANCIA (WOTLK)
 Ventana con el mapa de las 16 mazmorras y 9 bandas de WotLK, con los
