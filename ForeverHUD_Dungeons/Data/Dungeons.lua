@@ -67,9 +67,9 @@ D.data.ahnkahet = {
     bosses = {
         { npc = 29309, name = "Anciano Nadox", floor = 1, x = 69.1, y = 26.0 },
         { npc = 29308, name = "Príncipe Taldaram", floor = 1, x = 63.0, y = 49.4 },
-        { npc = 30258, name = "Amanitar (heroico)", floor = 2, x = 66.4, y = 78.4, heroic = true },
-        { npc = 29310, name = "Jedoga Buscasombras", floor = 1, x = 48.5, y = 73.5 },
-        { npc = 29311, name = "Heraldo Volazj", floor = 1, x = 21.4, y = 50.7 },
+        { npc = 30258, name = "Amanitar (heroico)", floor = 1, x = 66.4, y = 78.4, heroic = true, approx = true },
+        { npc = 29310, name = "Jedoga Buscasombras", floor = 2, x = 67.6, y = 75.0 },
+        { npc = 29311, name = "Heraldo Volazj", floor = 2, x = 39.8, y = 50.8 },
     },
     marks = {
         { kind = "entrance", floor = 1, x = 90.2, y = 79.5 },
