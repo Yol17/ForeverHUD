@@ -19,3 +19,25 @@ Al terminar, ForeverHUD tiene que cambiar el aspecto de **toda** la interfaz, co
 |---|---|---|---|
 | 11b | Texturas propias del estilo ForeverHUD (bordes, retratos redondos, barras, botones, menú) | Medio | Base visual para que todo el reskin se vea parejo |
 | 14 | Pulido final: revisar toda la interfaz junta para que se vea como un solo estilo (meta DragonUI) | Continuo | Cierre del proyecto |
+
+## Decisión del 04/12: librerías permitidas
+
+El usuario aprueba usar todas las librerías que hagan falta, si el trabajo queda más prolijo o las funciones más útiles. Esto ajusta la regla "sin dependencias" del plan:
+
+- **Van adentro de ForeverHUD**, en `ForeverHUD\Libs`, cargadas desde el `.toc`. El usuario no tiene que instalar nada aparte, así que ForeverHUD sigue sin depender de otros addons.
+- **Solo versiones para 3.3.5a** (`Interface: 30300`). Las de retail rompen el cliente.
+- **Licencia revisada** antes de incluir cada una, igual que con DBM.
+- **Se suman cuando una etapa las necesita**, no todas de golpe.
+
+| Librería | Para qué | Etapa |
+|---|---|---|
+| LibStub, CallbackHandler-1.0 | Base que usan casi todas las demás | Al sumar la primera |
+| LibHealComm-4.0 | Curaciones entrantes en los marcos | 8, 8b |
+| LibRangeCheck-2.0 | Distancia exacta al objetivo y a cada integrante | 8b (y mejora el aviso de Patada) |
+| LibGroupTalents-1.0 o LibTalentQuery-1.0 | Talentos y spec de los demás | 8 (BiS y GearScore por spec), 8c (roles) |
+| AceComm-3.0 + AceSerializer-3.0 | Pasar datos entre jugadores con ForeverHUD (chequeo de roles, GearScore) | 8, 8c |
+| LibSharedMedia-3.0 | Elegir texturas, fuentes y sonidos de otros addons | 9, 11b |
+| LibDualSpec-1.0 | Un perfil por spec que cambia solo | 12 |
+| LibButtonGlow-1.0 | Brillo de proc en los botones de acción, igual al de Blizzard | 9 |
+
+**Pendiente:** que el usuario pase las carpetas `Libs` de addons de 3.3.5a que ya tenga (Skada, Recount, Omen, Grid, VuhDo, Bartender4, GearScoreLite) para revisar versiones y licencias.
