@@ -151,6 +151,8 @@ local function CurrentInstance()
     end
     return inst, area, file
 end
+D.CurrentInstance = CurrentInstance
+D.SetToCurrent = SetToCurrent
 
 function D:OnZone()
     local inInstance, kind = IsInInstance()
@@ -445,6 +447,10 @@ local function Build()
     coordText = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     coordText:SetPoint("BOTTOM", win, "BOTTOM", 0, 9)
 
+    D.ui = { win = win, scroll = scroll, child = child, pw = MAP_W * SCALE, ph = MAP_H * SCALE,
+        over = over, status = statusText, title = titleText }
+    if D.BuildMarks then D:BuildMarks() end
+
     H:RegisterMover("dungeonMap", "Mapa de instancia", win, function() return win:IsShown() end)
     win:Hide()
     win:SetScript("OnShow", function() H:Sound("igCharacterInfoOpen") end)
@@ -591,6 +597,7 @@ function D:ShowFloor(lvl, manual)
         if i <= n and n > 1 then b:Show() else b:Hide() end
     end
     self:PaintFloorButtons()
+    if self.DrawMarks then self:DrawMarks() end
     self:UpdatePositions()
 end
 

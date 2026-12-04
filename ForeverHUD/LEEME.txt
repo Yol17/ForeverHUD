@@ -1,4 +1,4 @@
-ForeverHUD v1.9.0 - WotLK 3.3.5a
+ForeverHUD v1.10.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -193,8 +193,25 @@ mapas que trae el propio juego.
   entrar a una instancia o al abrir el mapa.
 - /fhud mapinfo: que mapas encontro en tu cliente y cuantos pisos
   tiene cada uno (adentro de una instancia, tambien el de ahi).
-- Proximamente: jefes, escaleras, portales, panel de jefes con tips,
-  botin y trash peligroso.
+- Marcas sobre el mapa en las 16 mazmorras: jefes numerados (en
+  orden; violeta = solo heroico; tachados al matarlos en esta visita),
+  entrada, trash peligroso (pasando el mouse, que hacer) y escaleras
+  (flecha con el piso al que llevan; clic = ver ese piso).
+- Las marcas se corrigen solas: al matar a un jefe se guarda donde
+  estabas si la marca estaba en otro lado, y al subir o bajar de piso
+  caminando se guarda la escalera en los dos pisos.
+- Corregir a mano (adentro, parado en el lugar):
+  /fhud marcar 3            el jefe 3 esta aca
+  /fhud marcar entrada      entrada o salida
+  /fhud marcar escalera 2   escalera que lleva al piso 2
+  /fhud marcar portal Texto portal con su nombre
+  /fhud marcar trash Texto  trash peligroso y que hacer
+  /fhud marcar nota Texto   nota libre
+  /fhud marcar borrar       borra la marca mas cercana
+  /fhud editor              arrastrar marcas en el mapa; clic derecho
+                            borra una marca o vuelve un jefe a su lugar
+  /fhud exportar            todo lo corregido, para copiarlo y pasarlo
+- Proximamente: panel de jefes con tips, botin y trash; bandas.
 
 LISTA DE PROCS
 En la pagina Procs: escribir el ID o el nombre exacto del buff y
@@ -271,6 +288,9 @@ COMANDOS
 /fhud oro reset    empezar una sesion nueva
 /fhud mapa         mapa de instancia (/fhud mapa <nombre> para otra)
 /fhud mapinfo      revisar los mapas del juego (pisos y archivos)
+/fhud marcar       corregir marcas del mapa (/fhud marcar ayuda)
+/fhud editor       arrastrar y borrar marcas del mapa
+/fhud exportar     ver las marcas corregidas y aprendidas
 
 ERRORES
 Si algo falla, instalar BugGrabber + BugSack y pasar el texto del error.

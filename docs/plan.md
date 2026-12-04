@@ -2,9 +2,9 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.9.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro), y el motor de los mapas de instancia de WotLK (v1.9.0). La v1.5.0 y la v1.9.0 ya se probaron en el juego y andan bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0 y la v1.8.0.
+**Estado actual (v1.10.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro), y los mapas de instancia de WotLK (motor en v1.9.0; marcas de las 16 mazmorras en v1.10.0). La v1.5.0 y la v1.9.0 ya se probaron en el juego y andan bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0, la v1.8.0 y la v1.10.0.
 
-**Etapa en curso:** 7, mapas de mazmorra (solo WotLK). **v1.9.0 = paso 7.1 hecho** (motor del mapa: ventana, pisos, tu posición y la del grupo, desplegable, guía, `/fhud mapinfo`); **probado en el juego el 04/12: anda todo** (se abre solo, sigue el piso, flecha bien ubicada y girando bien, `/fhud mapinfo`). Sigue el 7.2 (marcas y editor).
+**Etapa en curso:** 7, mapas de mazmorra (solo WotLK). **v1.9.0 = paso 7.1 hecho** (motor del mapa: ventana, pisos, tu posición y la del grupo, desplegable, guía, `/fhud mapinfo`); **probado en el juego el 04/12: anda todo** (se abre solo, sigue el piso, flecha bien ubicada y girando bien, `/fhud mapinfo`). **v1.10.0 = paso 7.2 hecho para las 16 mazmorras** (marcas, aprendizaje solo y editor); falta probarlo. Sigue el 7.3 (panel de jefes).
 
 ---
 
@@ -42,11 +42,11 @@ Interface\AddOns\
     Bindings.xml (hecho)      tecla para el mapa de instancia
   ForeverHUD_Dungeons\        mapas de instancia (LoadOnDemand: se carga al entrar o al abrir el mapa)
     Map.lua (hecho)           ventana propia: texturas, pisos, posición propia y del grupo
+    Marks.lua (hecho)         marcas, jefes muertos, aprendizaje solo y editor (7.2)
     Data\Instances.lua (hecho) las 25 instancias: área, archivo de mapa, pisos, Wowhead
+    Data\Dungeons.lua (hecho)  jefes, entrada y trash de las 16 mazmorras (7.2)
     WorldMap.lua              marcas y panel sobre el mapa del mundo de Blizzard (7.4)
     Panel.lua                 lista de jefes, tips, botín y trash (7.3)
-    Editor.lua                modo editor (/fhud marcar) y exportación (7.2)
-    Data\Dungeons.lua         jefes y marcas de las 16 mazmorras (7.5)
     Data\Raids.lua            jefes y marcas de las 9 bandas (7.6)
 ```
 
@@ -224,14 +224,23 @@ Referencia: captura de un mapa de instancia con pisos (Blackrock Spire) que el u
 - **Posición:** `SetMapToCurrentZone` cada 1 s solo si el mapa del mundo está cerrado; flecha girada con `GetPlayerFacing` y puntos del grupo o banda con color de clase (gris si está muerto o desconectado). El mapa cambia solo de piso cuando cambiás de piso.
 - **Probado en el juego (04/12):** se abre solo al entrar, sigue el piso, la flecha está bien ubicada y gira para el lado correcto, y `/fhud mapinfo` funciona.
 
+### Cómo quedó el 7.2 (v1.10.0)
+- **Datos de las 16 mazmorras** (`Data\Dungeons.lua`): jefes en orden con su ID de NPC, entrada y hasta 3 grupos por tipo de trash peligroso con su tip. Origen: posiciones de los NPC de AzerothCore (`creature.sql`) pasadas al mapa de cada piso con los límites de `UiMapAssignment` de WotLK Classic (CSV del repositorio de Questie). El piso se eligió por altura cuando un punto cae en varios.
+- **Aproximadas** (gris en el mapa): los jefes que aparecen por evento: La Matanza de Stratholme, Prueba del Campeón, Cyanigosa y Svala. Eck (heroico) no tiene ubicación todavía.
+- **Marcas:** jefe = círculo dorado con su número (violeta si es solo heroico, gris si es aproximado, tachado con X al morir en esta visita); entrada, portal, nota (íconos), trash (ícono de alerta con tip) y escaleras (flecha arriba o abajo con el número de piso; clic cambia de piso).
+- **Se corrigen solas:** al morir un jefe (registro de combate, ID de NPC del GUID) se guarda tu posición si la marca estaba en otro piso o a más de 6%; al cambiar de piso caminando se guardan las dos puntas de la escalera (no en El Oculus, donde se vuela).
+- **Editor:** `/fhud marcar <n>|entrada|escalera <piso>|portal|trash|nota|borrar`, `/fhud editor` (arrastrar; clic derecho borra o devuelve el jefe a su lugar) y `/fhud exportar` (texto para copiar y pasarlo a los datos fijos). Prioridad: corregido a mano > aprendido > datos.
+- Guardado por cuenta en `ForeverHUDDungeonsDB` (edits, auto, learned). Página Mapas: casilla de marcas y botones de editor y exportar.
+- **Pendiente:** escaleras y portales fijos (hoy se aprenden solos o se marcan a mano), ubicación de Eck y revisar en el juego los pisos elegidos (sobre todo Azjol-Nerub y Pináculo de Utgarde).
+
 ### Orden de trabajo de la etapa 7
 | Paso | Qué | Prueba en el juego |
 |---|---|---|
 | 7.1 | Motor: ventana propia, texturas, pisos, posición propia y del grupo, botones de piso, desplegable, `/fhud mapinfo` (**hecho, v1.9.0**, probado en el juego) | Con 2 instancias de ejemplo (una de un piso y una de varios: Fortaleza de Utgarde y Ciudadela de la Corona de Hielo) |
-| 7.2 | Marcas sobre el mapa (jefes, escaleras, portales, trash), modo editor y exportación | Corregir las marcas de las 2 de ejemplo |
+| 7.2 | Marcas sobre el mapa (jefes, escaleras, portales, trash), modo editor y exportación (**hecho, v1.10.0, con los datos de las 16 mazmorras**; adelanta parte del 7.5) | Recorrer mazmorras y ver si las marcas caen bien |
 | 7.3 | Panel de jefes (lista tachable, tips, botín para tu clase, trash) y conexión con combate | — |
 | 7.4 | Mismo contenido sobre el mapa del mundo de Blizzard | — |
-| 7.5 | Datos de las 16 mazmorras | Recorrerlas y corregir con el editor |
+| 7.5 | Datos de las 16 mazmorras: ya están las ubicaciones (v1.10.0); faltan tips, botín y trash completo para el panel | Recorrerlas y corregir con el editor |
 | 7.6 | Datos de las 9 bandas | Ídem |
 
 ## 4b. Boss mods
@@ -366,7 +375,7 @@ Una ventanita chica con el estilo dorado, plegable hacia un costado de la pantal
 | 4 | Medidor de amenaza arriba de la vida (**hecho, v1.6.0–1.6.1**) | Chico | La API ya da el dato exacto |
 | 5 | Medidor de daño (solo propio) (**hecho, v1.7.0**) | Medio | Más simple al ser solo tuyo |
 | 6 | Calidad de vida (reparar, vender, recordatorios, oro) (**hecho, v1.8.0**) | Chico | Rápido y se nota todos los días |
-| 7 | **Mapas de mazmorra solo WotLK** (en curso; 7.1 hecho en v1.9.0): motor, marcas, editor, panel de jefes, mapa del mundo y datos de 16 mazmorras + 9 bandas, en los pasos 7.1 a 7.6 | Grande | Usa los mapas reales del cliente |
+| 7 | **Mapas de mazmorra solo WotLK** (en curso; 7.1 en v1.9.0, 7.2 en v1.10.0): motor, marcas, editor, panel de jefes, mapa del mundo y datos de 16 mazmorras + 9 bandas, en los pasos 7.1 a 7.6 | Grande | Usa los mapas reales del cliente |
 | 8 | Marcos de jugador/objetivo/foco, tooltips, BiS en tooltip, GearScore/item level y panel de personaje con item level por objeto | Medio | Unifica el estilo; BiS empieza por Pícaro |
 | 8b | HUD de banda: marcos, cooldowns de banda, chequeo de buffs | Grande | Usa los marcos y el rastreador de auras |
 | 8c | Panel de grupo y banda: marcas, ready check, chequeo de roles, convertir a banda, pull timer | Chico | Herramientas de líder para bandas |

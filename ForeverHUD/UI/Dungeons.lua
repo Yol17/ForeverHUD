@@ -15,6 +15,7 @@ H.defaults.dungeons = {
     showPlayer = true,   -- tu flecha
     showGroup = true,    -- puntos del grupo o la banda
     followFloor = true,  -- cambiar solo al piso donde estas
+    showMarks = true,    -- jefes, entrada, escaleras, portales y trash
     scale = 1,
     alpha = 1,
 }
@@ -94,7 +95,22 @@ function F:Create()
         local D = F:Load()
         if D then D:PrintMapInfo() end
     end
+    H.commands["marcar"] = function(arg)
+        local D = F:Load()
+        if D then D:MarkCommand(arg) end
+    end
+    H.commands["editor"] = function()
+        local D = F:Load()
+        if D then D:ToggleEditor() end
+    end
+    H.commands["exportar"] = function()
+        local D = F:Load()
+        if D then D:Export() end
+    end
     H.commandHelp[#H.commandHelp + 1] = "  /fhud mapa           - mapa de instancia (también Alt+clic en el botón del minimapa)"
+    H.commandHelp[#H.commandHelp + 1] = "  /fhud marcar         - corregir marcas del mapa parado en el lugar (/fhud marcar ayuda)"
+    H.commandHelp[#H.commandHelp + 1] = "  /fhud editor         - arrastrar y borrar marcas del mapa"
+    H.commandHelp[#H.commandHelp + 1] = "  /fhud exportar       - ver las marcas corregidas y aprendidas"
     H.commandHelp[#H.commandHelp + 1] = "  /fhud mapinfo        - revisar los mapas del juego (pisos y nombres de archivo)"
 end
 
@@ -125,6 +141,10 @@ function F:BuildPage(C, p)
     y = y - 28
     C:Check(p, 0, y, "Mostrar el grupo o la banda (puntos con el color de clase)",
         function() return db().showGroup end, function(v) db().showGroup = v; Apply() end)
+    y = y - 28
+    C:Check(p, 0, y, "Mostrar marcas (jefes, entrada, escaleras, portales y trash)",
+        function() return db().showMarks end, function(v) db().showMarks = v; Apply() end,
+        "Las marcas se corrigen solas: al matar a un jefe se guarda dónde estaba, y al subir o bajar de piso se guarda la escalera. También a mano con /fhud marcar y /fhud editor.")
     y = y - 36
     C:Slider(p, 0, y, "Tamaño de la ventana", 0.6, 1.5, 0.05,
         function() return db().scale end, function(v) db().scale = v; Apply() end,
@@ -139,6 +159,15 @@ function F:BuildPage(C, p)
         local D = F:Load()
         if D then D:PrintMapInfo() end
     end, "Lista en el chat qué mapas encontró el addon en tu cliente y cuántos pisos tiene cada uno. También: /fhud mapinfo")
+    y = y - 30
+    C:Button(p, 0, y, 140, "Editor de marcas", function()
+        local D = F:Load()
+        if D then D:ToggleEditor() end
+    end, "Arrastrá jefes y marcas en el mapa. Clic derecho en una marca la borra; en un jefe lo vuelve a su lugar original. También: /fhud editor")
+    C:Button(p, 150, y, 170, "Exportar correcciones", function()
+        local D = F:Load()
+        if D then D:Export() end
+    end, "Muestra todo lo que corregiste o el addon aprendió, para copiarlo y pasarlo a los datos fijos. También: /fhud exportar")
     y = y - 36
     C:Text(p, 0, y,
         "|cff999999Los mapas son los del propio juego (el cliente 3.3.5a trae los de todas las instancias de WotLK). " ..
