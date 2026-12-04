@@ -2,9 +2,9 @@
 
 Suite de utilidades en un solo addon, con estilo WoW: Forever (paneles oscuros con borde dorado). Cada módulo se puede activar y desactivar, y todos se configuran desde una sola ventana.
 
-**Estado actual (v1.9.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro), y el motor de los mapas de instancia de WotLK (v1.9.0). La v1.5.0 ya se probó en el juego y anda bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0, la v1.8.0 y la v1.9.0.
+**Estado actual (v1.9.0):** HUD con vida, recurso y swing timer, módulo de Pícaro (combos, auras, venenos y cooldowns), ventana de configuración (`/fhud`), modo mover para todo lo de la pantalla (ForeverHUD y marcos de Blizzard) con grilla con imán, flechas y perfiles por personaje, botón del minimapa, barras de acción apiladas al medio, alertas en pantalla, barra de casteo del objetivo y del foco con aviso de Patada, medidor de amenaza arriba de la vida medidor de daño propio por habilidad y calidad de vida (reparar y vender basura, recordatorios antes de pelear y contador de oro), y el motor de los mapas de instancia de WotLK (v1.9.0). La v1.5.0 y la v1.9.0 ya se probaron en el juego y andan bien; faltan probar la v1.3.0, la v1.4.0, la v1.6.1, la v1.7.0 y la v1.8.0.
 
-**Etapa en curso:** 7, mapas de mazmorra (solo WotLK). **v1.9.0 = paso 7.1 hecho** (motor del mapa: ventana, pisos, tu posición y la del grupo, desplegable, guía, `/fhud mapinfo`); falta probarlo en el juego. Sigue el 7.2 (marcas y editor).
+**Etapa en curso:** 7, mapas de mazmorra (solo WotLK). **v1.9.0 = paso 7.1 hecho** (motor del mapa: ventana, pisos, tu posición y la del grupo, desplegable, guía, `/fhud mapinfo`); **probado en el juego el 04/12: anda todo** (se abre solo, sigue el piso, flecha bien ubicada y girando bien, `/fhud mapinfo`). Sigue el 7.2 (marcas y editor).
 
 ---
 
@@ -222,12 +222,12 @@ Referencia: captura de un mapa de instancia con pisos (Blackrock Spire) que el u
 - **Reconoce la instancia** por el nombre del mapa y, si no, por el ID de área. Prueba del Campeón y Prueba del Cruzado comparten mapa: decide si es mazmorra o banda.
 - **Pisos:** se prueban las texturas del cliente desde afuera (si el juego avisa cuando falta una) y al entrar se guarda lo que dice el juego (archivo, área y cantidad de pisos), que tiene prioridad.
 - **Posición:** `SetMapToCurrentZone` cada 1 s solo si el mapa del mundo está cerrado; flecha girada con `GetPlayerFacing` y puntos del grupo o banda con color de clase (gris si está muerto o desconectado). El mapa cambia solo de piso cuando cambiás de piso.
-- **A confirmar en el juego:** nombres de archivo, pisos, IDs de área, sentido de giro de la flecha y si `SetTexture` avisa las texturas que faltan (`/fhud mapinfo`).
+- **Probado en el juego (04/12):** se abre solo al entrar, sigue el piso, la flecha está bien ubicada y gira para el lado correcto, y `/fhud mapinfo` funciona.
 
 ### Orden de trabajo de la etapa 7
 | Paso | Qué | Prueba en el juego |
 |---|---|---|
-| 7.1 | Motor: ventana propia, texturas, pisos, posición propia y del grupo, botones de piso, desplegable, `/fhud mapinfo` (**hecho, v1.9.0**, sin probar en el juego) | Con 2 instancias de ejemplo (una de un piso y una de varios: Fortaleza de Utgarde y Ciudadela de la Corona de Hielo) |
+| 7.1 | Motor: ventana propia, texturas, pisos, posición propia y del grupo, botones de piso, desplegable, `/fhud mapinfo` (**hecho, v1.9.0**, probado en el juego) | Con 2 instancias de ejemplo (una de un piso y una de varios: Fortaleza de Utgarde y Ciudadela de la Corona de Hielo) |
 | 7.2 | Marcas sobre el mapa (jefes, escaleras, portales, trash), modo editor y exportación | Corregir las marcas de las 2 de ejemplo |
 | 7.3 | Panel de jefes (lista tachable, tips, botín para tu clase, trash) y conexión con combate | — |
 | 7.4 | Mismo contenido sobre el mapa del mundo de Blizzard | — |
