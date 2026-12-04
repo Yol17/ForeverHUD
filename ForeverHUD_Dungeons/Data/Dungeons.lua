@@ -18,8 +18,8 @@ D.data.utgardekeep = {
     marks = {
         { kind = "entrance", floor = 1, x = 69.5, y = 73.8 },
         { kind = "trash", npc = 23960, name = "Taumaturgo de runas Desollador de Dragones", tip = "Interrumpir: se pone un escudo de runas.", floor = 1, x = 46.5, y = 78.7 },
-        { kind = "trash", npc = 23960, name = "Taumaturgo de runas Desollador de Dragones", tip = "Interrumpir: se pone un escudo de runas.", floor = 1, x = 50.9, y = 84.6 },
-        { kind = "trash", npc = 23960, name = "Taumaturgo de runas Desollador de Dragones", tip = "Interrumpir: se pone un escudo de runas.", floor = 3, x = 32.5, y = 37.7 },
+        { kind = "trash", npc = 23960, name = "Taumaturgo de runas Desollador de Dragones", tip = "Interrumpir: se pone un escudo de runas.", floor = 2, x = 40.1, y = 63.4 },
+        { kind = "trash", npc = 23960, name = "Taumaturgo de runas Desollador de Dragones", tip = "Interrumpir: se pone un escudo de runas.", floor = 2, x = 53.4, y = 23.1 },
         { kind = "trash", npc = 24083, name = "Protodraco esclavizado", tip = "Aliento en cono y remolino: el tanque lo pone de espaldas.", floor = 1, x = 29.0, y = 36.4 },
         { kind = "trash", npc = 24083, name = "Protodraco esclavizado", tip = "Aliento en cono y remolino: el tanque lo pone de espaldas.", floor = 1, x = 34.6, y = 40.6 },
         { kind = "trash", npc = 24083, name = "Protodraco esclavizado", tip = "Aliento en cono y remolino: el tanque lo pone de espaldas.", floor = 1, x = 36.3, y = 24.0 },
@@ -67,7 +67,7 @@ D.data.ahnkahet = {
     bosses = {
         { npc = 29309, name = "Anciano Nadox", floor = 1, x = 69.1, y = 26.0 },
         { npc = 29308, name = "Príncipe Taldaram", floor = 1, x = 63.0, y = 49.4 },
-        { npc = 30258, name = "Amanitar (heroico)", floor = 1, x = 66.4, y = 78.4, heroic = true },
+        { npc = 30258, name = "Amanitar (heroico)", floor = 2, x = 66.4, y = 78.4, heroic = true },
         { npc = 29310, name = "Jedoga Buscasombras", floor = 1, x = 48.5, y = 73.5 },
         { npc = 29311, name = "Heraldo Volazj", floor = 1, x = 21.4, y = 50.7 },
     },
@@ -173,9 +173,9 @@ D.data.hallsoflightning = {
         { kind = "trash", npc = 28579, name = "Rabioso de acero endurecido", tip = "Pega fuerte: controlar.", floor = 1, x = 56.1, y = 51.7 },
         { kind = "trash", npc = 28579, name = "Rabioso de acero endurecido", tip = "Pega fuerte: controlar.", floor = 1, x = 32.5, y = 52.4 },
         { kind = "trash", npc = 28579, name = "Rabioso de acero endurecido", tip = "Pega fuerte: controlar.", floor = 1, x = 42.4, y = 35.1 },
-        { kind = "trash", npc = 28965, name = "Atronador de titanio", tip = "Lanza: separarse.", floor = 1, x = 75.8, y = 82.1 },
-        { kind = "trash", npc = 28965, name = "Atronador de titanio", tip = "Lanza: separarse.", floor = 1, x = 82.5, y = 71.7 },
-        { kind = "trash", npc = 28965, name = "Atronador de titanio", tip = "Lanza: separarse.", floor = 1, x = 75.7, y = 74.4 },
+        { kind = "trash", npc = 28965, name = "Atronador de titanio", tip = "Lanza: separarse.", floor = 2, x = 44.5, y = 43.9 },
+        { kind = "trash", npc = 28965, name = "Atronador de titanio", tip = "Lanza: separarse.", floor = 2, x = 49.9, y = 35.6 },
+        { kind = "trash", npc = 28965, name = "Atronador de titanio", tip = "Lanza: separarse.", floor = 2, x = 44.4, y = 37.8 },
     },
 }
 
@@ -199,32 +199,32 @@ D.data.oculus = {
 
 D.data.utgardepinnacle = {
     bosses = {
-        { npc = 26668, name = "Svala Penaumbría", floor = 2, x = 46.9, y = 72.5, approx = true },
-        { npc = 26687, name = "Gortok Pezuña Pálida", floor = 1, x = 55.5, y = 63.4 },
-        { npc = 26693, name = "Skadi el Despiadado", floor = 1, x = 65.3, y = 57.3 },
-        { npc = 26861, name = "Rey Ymiron", floor = 1, x = 25.2, y = 43.7 },
+        { npc = 26668, name = "Svala Penaumbría", floor = 1, x = 36.0, y = 70.0 },
+        { npc = 26687, name = "Gortok Pezuña Pálida", floor = 2, x = 61.1, y = 67.7 },
+        { npc = 26693, name = "Skadi el Despiadado", floor = 2, x = 68.7, y = 36.4 },
+        { npc = 26861, name = "Rey Ymiron", floor = 2, x = 39.1, y = 53.4 },
     },
     marks = {
         { kind = "entrance", floor = 2, x = 44.5, y = 15.4 },
         { kind = "trash", npc = 26670, name = "Cazador de carne Ymirjar", tip = "Veneno: limpiar.", floor = 1, x = 45.3, y = 88.5 },
-        { kind = "trash", npc = 26670, name = "Cazador de carne Ymirjar", tip = "Veneno: limpiar.", floor = 1, x = 55.3, y = 72.3 },
+        { kind = "trash", npc = 26670, name = "Cazador de carne Ymirjar", tip = "Veneno: limpiar.", floor = 2, x = 60.9, y = 74.2 },
         { kind = "trash", npc = 26670, name = "Cazador de carne Ymirjar", tip = "Veneno: limpiar.", floor = 1, x = 42.8, y = 74.2 },
-        { kind = "trash", npc = 26553, name = "Fanático Desollador de Dragones", tip = "Pega fuerte.", floor = 1, x = 17.0, y = 30.4 },
-        { kind = "trash", npc = 26553, name = "Fanático Desollador de Dragones", tip = "Pega fuerte.", floor = 1, x = 17.5, y = 63.5 },
-        { kind = "trash", npc = 26553, name = "Fanático Desollador de Dragones", tip = "Pega fuerte.", floor = 1, x = 17.9, y = 41.0 },
+        { kind = "trash", npc = 26553, name = "Fanático Desollador de Dragones", tip = "Pega fuerte.", floor = 2, x = 33.1, y = 43.7 },
+        { kind = "trash", npc = 26553, name = "Fanático Desollador de Dragones", tip = "Pega fuerte.", floor = 2, x = 33.5, y = 67.7 },
+        { kind = "trash", npc = 26553, name = "Fanático Desollador de Dragones", tip = "Pega fuerte.", floor = 2, x = 33.8, y = 51.4 },
     },
 }
 
 D.data.cullingofstratholme = {
     bosses = {
-        { npc = 26529, name = "Garfio de carne (oleada 5)", floor = 2, x = 48.0, y = 86.0, approx = true },
-        { npc = 26530, name = "Salramm el Esculpecarne (oleada 10)", floor = 2, x = 53.0, y = 86.0, approx = true },
-        { npc = 26532, name = "Señor Crono Época", floor = 2, x = 45.0, y = 55.0, approx = true },
-        { npc = 32273, name = "Corruptor Infinito (heroico, contrarreloj)", floor = 2, x = 31.7, y = 42.4, heroic = true, approx = true },
-        { name = "Mal'Ganis", floor = 2, x = 50.0, y = 15.0, approx = true },
+        { npc = 26529, name = "Garfio de carne (oleada 5)", floor = 1, x = 49.0, y = 66.0, approx = true },
+        { npc = 26530, name = "Salramm el Esculpecarne (oleada 10)", floor = 1, x = 54.0, y = 66.0, approx = true },
+        { npc = 26532, name = "Señor Crono Época", floor = 1, x = 65.3, y = 25.2, approx = true },
+        { npc = 32273, name = "Corruptor Infinito (heroico, contrarreloj)", heroic = true },
+        { name = "Mal'Ganis", floor = 1, x = 32.0, y = 45.5, approx = true },
     },
     marks = {
-        { kind = "entrance", floor = 1, x = 87.4, y = 71.2 },
+        { kind = "entrance", floor = 1, x = 50.6, y = 94.0 },
     },
 }
 

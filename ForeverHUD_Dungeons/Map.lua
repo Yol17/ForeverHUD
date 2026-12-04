@@ -586,7 +586,12 @@ function D:ShowFloor(lvl, manual)
             SetTiles(tiles, inst, lvl)
         end
         if n > 1 then
-            floorText:SetText(format("%sPiso %d:|r %s", GOLD_HEX, lvl, self:FloorName(inst, lvl)))
+            local fname = self:FloorName(inst, lvl)
+            if fname == "Piso " .. lvl then
+                floorText:SetText(format("%sPiso %d|r", GOLD_HEX, lvl))
+            else
+                floorText:SetText(format("%sPiso %d:|r %s", GOLD_HEX, lvl, fname))
+            end
         else
             floorText:SetText("")
         end
