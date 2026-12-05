@@ -1,6 +1,7 @@
 # Dibuja las texturas propias de ForeverHUD (ForeverHUD/Media). Uso: python3 herramientas/texturas.py
 #   Ring.tga    aro dorado para el retrato redondo (con brillo arriba y sombra abajo)
 #   RingBg.tga  disco oscuro que va detras del retrato
+#   Arrow.tga   flecha dorada que apunta hacia arriba (se gira para señalar a cada integrante)
 # 128x128, RGBA sin comprimir (lo que lee el cliente 3.3.5a).
 import math, os
 from PIL import Image
@@ -37,4 +38,28 @@ def disk(dx, dy):
 os.makedirs(OUT, exist_ok=True)
 render(ring).save(os.path.join(OUT, 'Ring.tga'))
 render(disk).save(os.path.join(OUT, 'RingBg.tga'))
+# Flecha: punta de flecha dorada con borde oscuro, dentro de un circulo de radio 0.4
+# (asi al girarla nunca toca los bordes de la imagen)
+def arrow_shape(dx, dy, grow=0.0):
+    # triangulo con muesca: punta arriba (dy negativo), base abajo
+    s = N / 128.0
+    tip, base, half, notch = -44 * s, 36 * s, 34 * s, 18 * s
+    y = dy
+    if y < tip - grow or y > base + grow: return False
+    w = (y - tip) / (base - tip) * half + grow   # ancho a esa altura
+    if abs(dx) > w: return False
+    # muesca de la base (en V)
+    cut = base - notch * (1 - min(1, abs(dx) / half)) + grow
+    return y <= cut
+
+def arrow(dx, dy):
+    if arrow_shape(dx, dy):
+        light = 0.5 - dy / 90.0 + (0.12 if dx < 0 else -0.05)
+        k = max(0.45, min(1.2, 0.6 + 0.5 * light))
+        return (int(min(255, 242 * k)), int(min(255, 196 * k)), int(min(255, 84 * k)), 255)
+    if arrow_shape(dx, dy, 5 * N / 128.0):
+        return (12, 8, 2, 235)
+    return (0, 0, 0, 0)
+
+render(arrow).save(os.path.join(OUT, 'Arrow.tga'))
 print('listo')

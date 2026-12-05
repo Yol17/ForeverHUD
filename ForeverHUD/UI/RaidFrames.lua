@@ -8,6 +8,10 @@
 -- ForeverHUD solo dibuja encima: vida que falta, mana, aggro, rango, muerto,
 -- desconectado, debuffs que vos podes limpiar, rol y marca de banda.
 --
+-- Paso 8b.2: clic para curar (pagina Clics), curaciones entrantes con
+-- LibHealComm-4.0 (en ForeverHUD\Libs) y las auras de tu clase en cada
+-- integrante (Alma debilitada, Renovar, Señal de luz, Rejuvenecimiento...).
+--
 -- Limitacion del 3.3.5a: el tamaño, el orden y la posicion de la grilla no
 -- se pueden cambiar en combate. Los cambios se aplican al salir de combate.
 
@@ -25,7 +29,7 @@ H.defaults.raidframes = {
     hideBlizz = true,      -- ocultar los marcos de grupo de Blizzard
     groupsAs = "columns",  -- banda: un grupo por columna | por fila
     partyAs = "column",    -- grupo de 5: columna | fila
-    hpText = "missing",    -- missing | pct | value | none
+    hpText = "missing",    -- missing | pct | value | current | none  (current: 13000/15000)
     power = "mana",        -- mana | all | none
     powerText = true,      -- numeros sobre la barra de mana
     classColor = true,     -- vida del color de la clase (si no, verde oscuro y nombre de color)
@@ -37,6 +41,13 @@ H.defaults.raidframes = {
     raidIcon = true,
     healerBig = true,      -- mas grande si sos sanador
     healerScale = 1.15,
+    heals = true,          -- curaciones entrantes (LibHealComm-4.0)
+    classAuras = true,     -- auras de tu clase en cada integrante
+    arrow = "auto",        -- flecha hacia el jugador: auto (fuera de rango o con el mouse) | always | never
+    distance = true,       -- metros al lado de la flecha (LibRangeCheck-2.0)
+    rangeSpell = "auto",   -- "auto" (unos 40 m) | "spell:<id>" | "name:<nombre>": fuera de rango segun ese hechizo
+    -- Clic para curar: [modificador .. boton] = "target" | "menu" | "none" | "spell:<id>"
+    clicks = { ["1"] = "target", ["2"] = "menu" },
     gap = 3,
     sizes = {
         party = { w = 124, h = 46, p = 11 },
@@ -86,6 +97,36 @@ local ROLE_COORD = {
     DAMAGER = { 20 / 64, 39 / 64, 22 / 64, 41 / 64 },
 }
 
+-- Auras de tu clase que se ven en cada integrante (por ID: sirve en cualquier idioma).
+-- any = de cualquiera (Alma debilitada y Abstención importan aunque las haya puesto otro)
+local CLASS_AURAS = {
+    PRIEST  = { { id = 6788, any = true, harm = true }, { id = 17 }, { id = 139 }, { id = 41635 } },
+    PALADIN = { { id = 53563 }, { id = 53601 }, { id = 25771, any = true, harm = true } },
+    SHAMAN  = { { id = 974 }, { id = 61295 } },
+    DRUID   = { { id = 774 }, { id = 8936 }, { id = 33763 }, { id = 48438 } },
+}
+local MAX_CA = 4
+
+-- Clic para curar
+local MODS = { "", "shift-", "ctrl-", "alt-" }
+local MOD_NAMES = { [""] = "Clic", ["shift-"] = "Shift", ["ctrl-"] = "Ctrl", ["alt-"] = "Alt" }
+local BTN_NAMES = { "izquierdo", "derecho", "medio", "botón 4", "botón 5" }
+-- Sugeridos por clase (solo se cargan los que conocés)
+local CLICK_PRESETS = {
+    PRIEST  = { ["shift-1"] = 17, ["ctrl-1"] = 139, ["alt-1"] = 2061, ["3"] = 33076, ["shift-2"] = 988,
+        ["ctrl-2"] = 528, ["alt-2"] = 2050, ["shift-3"] = 596 },
+    PALADIN = { ["shift-1"] = 19750, ["ctrl-1"] = 635, ["alt-1"] = 20473, ["3"] = 53563, ["shift-2"] = 4987,
+        ["ctrl-2"] = 1022, ["alt-2"] = 53601, ["shift-3"] = 6940 },
+    SHAMAN  = { ["shift-1"] = 331, ["ctrl-1"] = 8004, ["alt-1"] = 1064, ["3"] = 61295, ["shift-2"] = 51886,
+        ["ctrl-2"] = 974, ["alt-2"] = 526 },
+    DRUID   = { ["shift-1"] = 774, ["ctrl-1"] = 8936, ["alt-1"] = 5185, ["3"] = 33763, ["shift-2"] = 2782,
+        ["ctrl-2"] = 2893, ["alt-2"] = 18562, ["shift-3"] = 48438, ["ctrl-3"] = 50464 },
+}
+
+local HealComm = LibStub and LibStub("LibHealComm-4.0", true)
+local RangeCheck = LibStub and LibStub("LibRangeCheck-2.0", true)
+local ARROW_TEX = "Interface\\AddOns\\ForeverHUD\\Media\\Arrow"
+
 local playerClass
 local myDispel = {}
 
@@ -122,6 +163,64 @@ local function Role(unit)
         local m = SPEC_ROLE[class or ""]
         return m and m[g.spec.tab]
     end
+end
+
+---------------------------------------------------------------------------
+-- Clic para curar: atributos de los botones seguros
+---------------------------------------------------------------------------
+-- Nombre del hechizo de un valor guardado ("spell:<id>" o "name:<nombre>")
+local function SpellOf(v)
+    if type(v) ~= "string" then return nil end
+    local id = v:match("^spell:(%d+)")
+    if id then return (GetSpellInfo(tonumber(id))) end
+    return v:match("^name:(.+)$")
+end
+F.SpellOf = SpellOf
+
+-- Lista de { atributo, valor } segun la configuracion. Primero los comodines
+-- (cualquier tecla + izquierdo apunta, + derecho abre el menu), despues lo propio.
+function F.ClickAttributes()
+    local out = { { "*type1", "target" }, { "*type2", "menu" } }
+    local cl = DB().clicks
+    for _, m in ipairs(MODS) do
+        for b = 1, 5 do
+            local v = cl[m .. b]
+            if v == "target" or v == "menu" then
+                out[#out + 1] = { m .. "type" .. b, v }
+            elseif v == "none" then
+                -- Una macro vacia: el clic no hace nada
+                out[#out + 1] = { m .. "type" .. b, "macro" }
+                out[#out + 1] = { m .. "macrotext" .. b, "" }
+            elseif type(v) == "string" and (v:match("^spell:") or v:match("^name:")) then
+                local name = SpellOf(v)
+                if name then
+                    out[#out + 1] = { m .. "type" .. b, "spell" }
+                    out[#out + 1] = { m .. "spell" .. b, name }
+                end
+            end
+        end
+    end
+    return out
+end
+
+local rangeName, rangeKey
+function F.RangeSpell()
+    local v = DB().rangeSpell
+    if v ~= rangeKey then rangeKey, rangeName = v, SpellOf(v) end
+    return rangeName
+end
+
+-- Solo fuera de combate
+function F.ApplyClicks(btn)
+    if InCombatLockdown() then return end
+    for _, m in ipairs(MODS) do
+        for b = 1, 5 do
+            btn:SetAttribute(m .. "type" .. b, nil)
+            btn:SetAttribute(m .. "spell" .. b, nil)
+            btn:SetAttribute(m .. "macrotext" .. b, nil)
+        end
+    end
+    for _, kv in ipairs(F.ClickAttributes()) do btn:SetAttribute(kv[1], kv[2]) end
 end
 
 ---------------------------------------------------------------------------
@@ -184,6 +283,11 @@ local function BuildCell(btn)
     c:SetBackdropColor(0.04, 0.04, 0.06, 0.92)
     c.health = NewBar(c)
     c.power = NewBar(c)
+    -- Curaciones entrantes: franja verde clara a continuacion de la vida
+    c.heal = c.health:CreateTexture(nil, "OVERLAY")
+    c.heal:SetTexture(H.BAR_TEX)
+    c.heal:SetVertexColor(0.35, 1, 0.45, 0.55)
+    c.heal:Hide()
     local over = CreateFrame("Frame", nil, c)
     over:SetAllPoints(c)
     over:SetFrameLevel(c:GetFrameLevel() + 4)
@@ -198,6 +302,10 @@ local function BuildCell(btn)
     c.role:SetTexture(ROLE_TEX)
     c.icon = over:CreateTexture(nil, "OVERLAY")
     c.icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+    c.arrow = over:CreateTexture(nil, "OVERLAY")
+    c.arrow:SetTexture(ARROW_TEX)
+    c.arrow:Hide()
+    c.dist = Font(over, 9, "LEFT")
     c.hl = over:CreateTexture(nil, "OVERLAY")
     c.hl:SetTexture(H.FLAT)
     c.hl:SetVertexColor(1, 1, 1, 0.12)
@@ -222,6 +330,28 @@ local function BuildCell(btn)
     d.count:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", 1, 0)
     d:Hide()
     c.debuff = d
+    -- Auras de tu clase (arriba a la derecha, hacia la izquierda)
+    c.ca = {}
+    for i = 1, MAX_CA do
+        local a = CreateFrame("Frame", nil, over)
+        a:SetFrameLevel(over:GetFrameLevel() + 1)
+        a:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.FLAT, edgeSize = 1,
+            insets = { left = 0, right = 0, top = 0, bottom = 0 } })
+        a:SetBackdropColor(0, 0, 0, 1)
+        a:SetBackdropBorderColor(0, 0, 0, 1)
+        a.tex = a:CreateTexture(nil, "ARTWORK")
+        a.tex:SetPoint("TOPLEFT", a, "TOPLEFT", 1, -1)
+        a.tex:SetPoint("BOTTOMRIGHT", a, "BOTTOMRIGHT", -1, 1)
+        a.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        a.cd = CreateFrame("Cooldown", nil, a, "CooldownFrameTemplate")
+        a.cd:SetAllPoints(a.tex)
+        a.cd:SetReverse(true)
+        a.cd.noCooldownCount = true
+        a.count = Font(a, 8, "RIGHT")
+        a.count:SetPoint("BOTTOMRIGHT", a, "BOTTOMRIGHT", 2, -1)
+        a:Hide()
+        c.ca[i] = a
+    end
     c.s = {}
     btn.cell = c
     return c
@@ -244,20 +374,20 @@ local function LayoutCell(btn, w, h, p)
     if showP then c.power:Show() else c.power:Hide() end
     local hb = c.health
     local hh = max(4, h - 6 - (showP and (ph + 1) or 0))
+    -- Dos renglones alineados a la izquierda: nombre arriba, vida abajo (mas chica)
     local fs = h >= 40 and 11 or (h >= 32 and 10 or 9)
+    local ic = h >= 36 and 12 or 10
+    c.ic, c.fs = ic, fs
     c.name:SetFont(H.FONT, fs, "OUTLINE")
     c.status:SetFont(H.FONT, max(8, fs - 1), "OUTLINE")
+    c.name:SetJustifyH("LEFT")
+    c.status:SetJustifyH("LEFT")
     c.name:ClearAllPoints(); c.status:ClearAllPoints()
-    local ic = h >= 36 and 12 or 10
-    c.name:SetWidth(max(20, w - 2 * ic - 8))
     c.name:SetHeight(fs + 2)
-    if hh >= 24 then
-        c.name:SetPoint("TOP", hb, "TOP", 0, -3)
-        c.status:SetPoint("BOTTOM", hb, "BOTTOM", 0, 3)
-    else
-        c.name:SetPoint("CENTER", hb, "CENTER", 0, 3)
-        c.status:SetPoint("CENTER", hb, "CENTER", 0, -5)
-    end
+    c.name:SetPoint("TOPLEFT", hb, "TOPLEFT", 3, -2)
+    c.name:SetWidth(max(20, w - 12))
+    c.status:SetPoint("BOTTOMLEFT", hb, "BOTTOMLEFT", 3, hh >= 24 and 3 or 1)
+    c.nameOff = nil -- DrawState lo corre si se ve el rol
     c.ptext:ClearAllPoints()
     c.ptext:SetPoint("CENTER", c.power, "CENTER", 0, 0)
     c.ptext:SetFont(H.FONT, max(7, min(9, ph)), "OUTLINE")
@@ -266,11 +396,32 @@ local function LayoutCell(btn, w, h, p)
     c.aggro:SetPoint("TOPRIGHT", hb, "TOPRIGHT", 0, 0)
     c.aggro:SetHeight(2)
     c.role:ClearAllPoints()
-    c.role:SetPoint("TOPLEFT", hb, "TOPLEFT", 1, -1)
+    c.role:SetPoint("TOPLEFT", hb, "TOPLEFT", 2, -2)
     c.role:SetWidth(ic); c.role:SetHeight(ic)
+    -- Marca de banda arriba al medio, montada sobre el borde
     c.icon:ClearAllPoints()
-    c.icon:SetPoint("TOPRIGHT", hb, "TOPRIGHT", -1, -1)
+    c.icon:SetPoint("CENTER", hb, "TOP", 0, -1)
     c.icon:SetWidth(ic + 2); c.icon:SetHeight(ic + 2)
+    -- Flecha a la derecha, al medio; los metros a su izquierda
+    local ar = max(14, min(24, floor(hh * 0.8)))
+    c.arrow:ClearAllPoints()
+    c.arrow:SetPoint("RIGHT", hb, "RIGHT", -1, 0)
+    c.arrow:SetWidth(ar); c.arrow:SetHeight(ar)
+    c.dist:ClearAllPoints()
+    c.dist:SetJustifyH("RIGHT")
+    c.dist:SetPoint("RIGHT", c.arrow, "LEFT", 2, -1)
+    c.dist:SetFont(H.FONT, max(8, min(10, floor(ar * 0.45))), "OUTLINE")
+    local as = max(9, min(16, floor(hh * 0.42)))
+    for i, a in ipairs(c.ca) do
+        a:ClearAllPoints()
+        a:SetWidth(as); a:SetHeight(as)
+        if i == 1 then
+            a:SetPoint("TOPRIGHT", hb, "TOPRIGHT", -1, -1)
+        else
+            a:SetPoint("RIGHT", c.ca[i - 1], "LEFT", -1, 0)
+        end
+        a.count:SetFont(H.FONT, max(7, floor(as * 0.6)), "OUTLINE")
+    end
     local ds = max(12, min(22, floor(hh * 0.6)))
     c.debuff:ClearAllPoints()
     c.debuff:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -1, 1)
@@ -287,6 +438,23 @@ local function ClassRGB(class)
     return 0.6, 0.6, 0.6
 end
 
+local function DrawHeal(c)
+    local s = c.s
+    local inc = s.heal or 0
+    local mx = s.hpMax or 0
+    if inc <= 0 or mx <= 0 or s.dead or s.off or not DB().heals then c.heal:Hide(); return end
+    local hp = s.hp or 0
+    local room = mx - hp
+    local w = c.health:GetWidth() or 0
+    local hw = floor(min(inc, room) / mx * w + 0.5)
+    if room <= 0 or hw < 1 or w <= 0 then c.heal:Hide(); return end
+    c.heal:ClearAllPoints()
+    c.heal:SetPoint("TOPLEFT", c.health, "TOPLEFT", hp / mx * w, 0)
+    c.heal:SetPoint("BOTTOMLEFT", c.health, "BOTTOMLEFT", hp / mx * w, 0)
+    c.heal:SetWidth(hw)
+    c.heal:Show()
+end
+
 local function DrawHealth(c)
     local s, db = c.s, DB()
     local hb = c.health
@@ -297,7 +465,9 @@ local function DrawHealth(c)
     else
         hb:SetValue(s.hp or 0)
         if db.classColor then
-            hb:SetColor(ClassRGB(s.class))
+            -- Un poco mas oscuro que el color de la clase, para que se lea el texto blanco
+            local r, g, b = ClassRGB(s.class)
+            hb:SetColor(r * 0.78, g * 0.78, b * 0.78)
         else
             hb:SetColor(0.15, 0.55, 0.2, 0.3)
         end
@@ -326,9 +496,14 @@ local function DrawHealth(c)
             txt = floor(hp / mx * 100 + 0.5) .. "%"
         elseif mode == "value" then
             txt = Short(hp)
+        elseif mode == "current" then
+            -- Numeros enteros; si no entran en la celda, abreviados (13,0k/15,0k)
+            txt = hp .. "/" .. mx
+            if (c.w or 0) < 9 * #txt * 0.55 then txt = Short(hp) .. "/" .. Short(mx) end
         end
     end
     c.status:SetText(txt)
+    DrawHeal(c)
 end
 
 local function DrawPower(c)
@@ -375,6 +550,26 @@ local function DrawAura(c)
     else
         d:Hide()
     end
+    local list = s.ca
+    local on = DB().classAuras
+    for i, a in ipairs(c.ca) do
+        local e = on and list and list[i]
+        if e then
+            a.tex:SetTexture(e.icon)
+            if e.dur and e.dur > 0 and e.exp then
+                a.cd:SetCooldown(e.exp - e.dur, e.dur)
+                a.cd:Show()
+            else
+                a.cd:Hide()
+            end
+            a.count:SetText((e.count and e.count > 1) and e.count or "")
+            -- Las que no son tuyas (Alma debilitada, Abstencion) con borde rojo
+            if e.harm then a:SetBackdropBorderColor(0.9, 0.15, 0.1, 1) else a:SetBackdropBorderColor(0, 0, 0, 1) end
+            a:Show()
+        else
+            a:Hide()
+        end
+    end
 end
 
 local function DrawState(c, btn)
@@ -401,6 +596,14 @@ local function DrawState(c, btn)
     else
         c.role:Hide()
     end
+    -- El nombre empieza despues del icono de rol (si se ve)
+    local off = c.role:IsShown() and ((c.ic or 10) + 4) or 3
+    if c.nameOff ~= off then
+        c.nameOff = off
+        c.name:ClearAllPoints()
+        c.name:SetPoint("TOPLEFT", c.health, "TOPLEFT", off, -2)
+        c.name:SetWidth(max(20, (c.w or 70) - off - 9))
+    end
     -- Marca de banda
     if s.raidIcon and db.raidIcon and SetRaidTargetIconTexture then
         SetRaidTargetIconTexture(c.icon, s.raidIcon)
@@ -413,6 +616,60 @@ local function DrawState(c, btn)
     c:SetAlpha(a)
 end
 
+---------------------------------------------------------------------------
+-- Flecha hacia el jugador (como la de VuhDo): hacia donde esta y a cuantos metros
+---------------------------------------------------------------------------
+local cos, sin, atan2, pi = math.cos, math.sin, math.atan2, math.pi
+
+-- Gira una textura cuadrada (la imagen apunta hacia arriba) en sentido horario
+local function RotateTex(tex, a)
+    local c, s = cos(a) * 0.5, sin(a) * 0.5
+    -- esquina en pantalla v -> coordenada de textura 0.5 + R(-a) * v (y hacia abajo)
+    local function P(vx, vy) return 0.5 + vx * c * 2 + vy * s * 2, 0.5 - vx * s * 2 + vy * c * 2 end
+    local ulx, uly = P(-0.5, -0.5)
+    local llx, lly = P(-0.5, 0.5)
+    local urx, ury = P(0.5, -0.5)
+    local lrx, lry = P(0.5, 0.5)
+    tex:SetTexCoord(ulx, uly, llx, lly, urx, ury, lrx, lry)
+end
+
+local function DrawArrow(c)
+    local s = c.s
+    local mode = DB().arrow
+    local want = s.arrowA and not s.off and (mode == "always" or (mode == "auto" and (s.oor or c.hovered)))
+    if not want then
+        c.arrow:Hide(); c.dist:SetText("")
+        return
+    end
+    RotateTex(c.arrow, s.arrowA)
+    -- Dorada; roja si esta fuera de rango
+    if s.oor then c.arrow:SetVertexColor(1, 0.45, 0.35) else c.arrow:SetVertexColor(1, 1, 1) end
+    c.arrow:Show()
+    c.dist:SetText((DB().distance and s.distText) or "")
+end
+
+-- Angulo (horario, desde adelante tuyo) y distancia de cada integrante
+local function ReadArrow(c, unit)
+    local s = c.s
+    s.arrowA, s.distText = nil, nil
+    if UnitIsUnit(unit, "player") then return end
+    local px, py = GetPlayerMapPosition("player")
+    local ux, uy = GetPlayerMapPosition(unit)
+    if px and ux and (px ~= 0 or py ~= 0) and (ux ~= 0 or uy ~= 0) then
+        -- Los mapas de zona son 3:2 (ancho:alto en metros), asi que x pesa 1,5
+        local dx, dy = (ux - px) * 1.5, uy - py
+        if dx ~= 0 or dy ~= 0 then
+            local bearing = atan2(dx, -dy)              -- desde el norte, horario
+            local facing = GetPlayerFacing and GetPlayerFacing() or 0 -- desde el norte, antihorario
+            s.arrowA = bearing + facing
+        end
+    end
+    if RangeCheck then
+        local mn, mx = RangeCheck:GetRange(unit)
+        if mx then s.distText = tostring(mx) elseif mn then s.distText = mn .. "+" end
+    end
+end
+
 local function DrawAll(btn)
     local c = btn.cell
     if not c then return end
@@ -420,6 +677,7 @@ local function DrawAll(btn)
     DrawPower(c)
     DrawAura(c)
     DrawState(c, btn)
+    DrawArrow(c)
 end
 
 ---------------------------------------------------------------------------
@@ -455,8 +713,49 @@ local function ReadPower(c, unit)
     return changed
 end
 
+local caNames -- nombres de las auras de clase en el idioma del cliente
+
+local function ReadClassAuras(c, unit)
+    local s = c.s
+    s.ca = s.ca or {}
+    local list = s.ca
+    local n = 0
+    local defs = CLASS_AURAS[playerClass or ""]
+    if defs and DB().classAuras then
+        if not caNames then
+            caNames = {}
+            for i, d in ipairs(defs) do caNames[i] = GetSpellInfo(d.id) end
+        end
+        for i, d in ipairs(defs) do
+            local nm = caNames[i]
+            if nm and n < MAX_CA then
+                local filter = (d.harm and "HARMFUL" or "HELPFUL") .. (d.any and "" or "|PLAYER")
+                local name, _, icon, count, _, dur, exp = UnitAura(unit, nm, nil, filter)
+                if name then
+                    n = n + 1
+                    local e = list[n] or {}
+                    list[n] = e
+                    e.icon, e.count, e.dur, e.exp, e.harm = icon, count, dur, exp, d.harm
+                end
+            end
+        end
+    end
+    for i = n + 1, #list do list[i] = nil end
+end
+
+local function ReadHeal(c, unit)
+    local s = c.s
+    s.heal = nil
+    if not HealComm or not DB().heals then return end
+    local g = UnitGUID(unit)
+    if not g then return end
+    local amt = HealComm:GetHealAmount(g, HealComm.ALL_HEALS, GetTime() + 3)
+    if amt then s.heal = amt * (HealComm:GetHealModifier(g) or 1) end
+end
+
 local function ReadAura(c, unit)
     local s = c.s
+    ReadClassAuras(c, unit)
     s.dIcon, s.dType, s.dCount, s.dDur, s.dExp = nil, nil, nil, nil, nil
     if not DB().dispel or not next(myDispel) then return end
     for i = 1, 40 do
@@ -478,7 +777,12 @@ local function ReadState(c, unit)
     if UnitIsUnit(unit, "player") then
         s.oor = false
     else
-        local inR = UnitInRange and UnitInRange(unit)
+        local inR
+        local rs = F.RangeSpell()
+        local r = rs and IsSpellInRange and IsSpellInRange(rs, unit)
+        if r == 1 then inR = true
+        elseif r == 0 then inR = false
+        else inR = UnitInRange and UnitInRange(unit) end
         s.oor = (not UnitIsVisible(unit)) or (not inR)
     end
 end
@@ -519,7 +823,12 @@ local function ShowMenu(btn)
 end
 
 local function OnEnter(self)
-    if self.cell then self.cell.hl:Show() end
+    if self.cell then
+        self.cell.hl:Show()
+        self.cell.hovered = true
+        if self.unit then ReadArrow(self.cell, self.unit) end
+        DrawArrow(self.cell)
+    end
     local unit = self:GetAttribute("unit")
     if unit and UnitExists(unit) then
         GameTooltip_SetDefaultAnchor(GameTooltip, self)
@@ -529,7 +838,11 @@ local function OnEnter(self)
 end
 
 local function OnLeave(self)
-    if self.cell then self.cell.hl:Hide() end
+    if self.cell then
+        self.cell.hl:Hide()
+        self.cell.hovered = nil
+        DrawArrow(self.cell)
+    end
     GameTooltip:Hide()
 end
 
@@ -548,23 +861,27 @@ local function InitButton(btn)
     LayoutCell(btn, w, h, p)
     if not InCombatLockdown() then
         btn:RegisterForClicks("AnyUp")
-        btn:SetAttribute("*type1", "target")
-        btn:SetAttribute("*type2", "menu")
+        F.ApplyClicks(btn)
         btn:SetWidth(w); btn:SetHeight(h)
     else
         pending = true
     end
 end
 
--- La parte segura corre dentro del juego al crear cada boton: tamaño y clics
-local INIT_SNIPPET = [[
-    local header = self:GetParent()
-    self:SetWidth(header:GetAttribute("fhw") or 70)
-    self:SetHeight(header:GetAttribute("fhh") or 34)
-    self:SetAttribute("*type1", "target")
-    self:SetAttribute("*type2", "menu")
-    header:CallMethod("FHInit", self:GetName())
-]]
+-- La parte segura corre dentro del juego al crear cada boton: tamaño y clics.
+-- Los clics van escritos en el fragmento (se rearma al cambiarlos, fuera de combate).
+local function InitSnippet()
+    local lines = {
+        "local header = self:GetParent()",
+        "self:SetWidth(header:GetAttribute(\"fhw\") or 70)",
+        "self:SetHeight(header:GetAttribute(\"fhh\") or 34)",
+    }
+    for _, kv in ipairs(F.ClickAttributes()) do
+        lines[#lines + 1] = format("self:SetAttribute(%q, %q)", kv[1], kv[2])
+    end
+    lines[#lines + 1] = "header:CallMethod(\"FHInit\", self:GetName())"
+    return table.concat(lines, "\n")
+end
 
 local function HeaderInit(header, b)
     local btn = (type(b) == "string" and _G[b]) or (type(b) == "table" and b) or nil
@@ -579,7 +896,7 @@ local function CreateHeaders()
         hd.initialConfigFunction = function(a, b) HeaderInit(nil, b or a) end
         hd:SetAttribute("template", "SecureUnitButtonTemplate")
         hd:SetAttribute("templateType", "Button")
-        hd:SetAttribute("initialConfigFunction", INIT_SNIPPET)
+        hd:SetAttribute("initialConfigFunction", InitSnippet())
         hd:SetAttribute("showRaid", true)
         hd:SetAttribute("groupFilter", tostring(i))
         hd:SetAttribute("sortMethod", "INDEX")
@@ -621,6 +938,7 @@ local function FullUpdate(btn)
     ReadHealth(c, unit)
     if ReadPower(c, unit) then LayoutCell(btn, c.w, c.h, c.p) end
     ReadAura(c, unit)
+    ReadHeal(c, unit)
     c.s.role = Role(unit)
     ReadState(c, unit)
     DrawAll(btn)
@@ -720,7 +1038,8 @@ local function FakeUnit(i, total)
     s.showPower = WantPower(s.ptype)
     s.aggro = (i == 2 or i == 12)
     s.target = (i == 4)
-    s.oor = (i == 11 or i == 19 or i == 30)
+    s.oor = (i == 11 or i == 19 or i == 30 or i == 3)
+    if s.oor then s.arrowA, s.distText = i * 0.9, (i == 3) and "35" or "40+" end
     s.raidIcon = (i == 2 and 8) or (i == 12 and 7) or nil
     s.role = FAKE_ROLE[class] or "DAMAGER"
     if class == "DRUID" and i % 2 == 0 then s.role = "DAMAGER" end
@@ -731,6 +1050,20 @@ local function FakeUnit(i, total)
             if myDispel[t] then dt = t; break end
         end
         dt = dt or "Magic"
+    end
+    if not s.dead and not s.off and s.hp < s.hpMax and i % 2 == 1 then
+        s.heal = floor((s.hpMax - s.hp) * 0.6)
+    end
+    local defs = CLASS_AURAS[playerClass or ""]
+    if defs and i % 4 ~= 0 and not s.dead and not s.off then
+        s.ca = {}
+        for k, d in ipairs(defs) do
+            if (i + k) % 3 ~= 0 and #s.ca < MAX_CA then
+                local _, _, icon = GetSpellInfo(d.id)
+                s.ca[#s.ca + 1] = { icon = icon, dur = 15, exp = GetTime() + 4 + k * 2, harm = d.harm,
+                    count = (d.id == 33763 or d.id == 41635) and 3 or nil }
+            end
+        end
     end
     if dt then
         s.dType = dt
@@ -830,8 +1163,10 @@ Layout = function()
     local party = mode == "party"
     local rows = (party and db.partyAs == "row") or (not party and db.groupsAs == "rows")
 
+    local snippet = InitSnippet()
     for i, hd in ipairs(headers) do
         if i == 1 then hd:SetAttribute("showParty", db.party and true or false) end
+        hd:SetAttribute("initialConfigFunction", snippet)
         hd:SetAttribute("fhw", w)
         hd:SetAttribute("fhh", h)
         hd:ClearAllPoints()
@@ -851,12 +1186,8 @@ Layout = function()
     ScanChildren()
     for _, btn in ipairs(buttons) do
         btn:SetWidth(w); btn:SetHeight(h)
-        if not btn.fhClicks then
-            btn.fhClicks = true
-            btn:RegisterForClicks("AnyUp")
-            btn:SetAttribute("*type1", "target")
-            btn:SetAttribute("*type2", "menu")
-        end
+        btn:RegisterForClicks("AnyUp")
+        F.ApplyClicks(btn)
         LayoutCell(btn, w, h, p)
     end
     -- Mostrar u ocultar
@@ -921,7 +1252,7 @@ function F:Create()
     end
     ev:SetScript("OnEvent", function(_, event, unit)
         if HP_EVENTS[event] then
-            ForGUIDOf(unit, function(btn, c, u) ReadHealth(c, u); DrawHealth(c) end)
+            ForGUIDOf(unit, function(btn, c, u) ReadHealth(c, u); ReadHeal(c, u); DrawHealth(c) end)
         elseif POWER_EVENTS[event] then
             ForGUIDOf(unit, function(btn, c, u)
                 if ReadPower(c, u) then LayoutCell(btn, c.w, c.h, c.p); DrawAll(btn) else DrawPower(c) end
@@ -956,11 +1287,51 @@ function F:Create()
         end
     end)
 
+    -- Curaciones entrantes
+    if HealComm then
+        local function Upd(guid)
+            local t = guid and byGUID[guid]
+            if not t then return end
+            for _, btn in ipairs(t) do
+                if btn.unit and btn.cell then ReadHeal(btn.cell, btn.unit); DrawHeal(btn.cell) end
+            end
+        end
+        local function OnHeal(_, _, _, _, _, ...)
+            for i = 1, select("#", ...) do Upd((select(i, ...))) end
+        end
+        for _, e in ipairs({ "HealComm_HealStarted", "HealComm_HealUpdated", "HealComm_HealDelayed",
+            "HealComm_HealStopped" }) do
+            HealComm.RegisterCallback(F, e, OnHeal)
+        end
+        HealComm.RegisterCallback(F, "HealComm_ModifierChanged", function(_, guid) Upd(guid) end)
+        HealComm.RegisterCallback(F, "HealComm_GUIDDisappeared", function(_, guid) Upd(guid) end)
+    end
+
     -- Integrantes nuevos, rango y amenaza se repasan seguido
-    local acc, accScan = 0, 0
+    local acc, accScan, accArrow, accMap = 0, 0, 0, 0
     ev:SetScript("OnUpdate", function(_, el)
         acc = acc + el
         accScan = accScan + el
+        accArrow = accArrow + el
+        accMap = accMap + el
+        -- Flechas: cada 0,1 s, solo las que se ven (y el mapa en tu zona si el mapa del mundo esta cerrado)
+        if accArrow >= 0.1 and DB().arrow ~= "never" then
+            accArrow = 0
+            if accMap > 3 then
+                accMap = 0
+                if not (WorldMapFrame and WorldMapFrame:IsShown()) then SetMapToCurrentZone() end
+            end
+            local mode = DB().arrow
+            for _, btn in ipairs(buttons) do
+                local c = btn.cell
+                if btn.unit and c and btn:IsVisible() and (mode == "always" or c.s.oor or c.hovered) then
+                    ReadArrow(c, btn.unit)
+                    DrawArrow(c)
+                elseif c and c.arrow:IsShown() then
+                    DrawArrow(c)
+                end
+            end
+        end
         if acc < 0.2 then return end
         acc = 0
         if accScan > 2 then
@@ -974,7 +1345,7 @@ function F:Create()
                 local s = c.s
                 local oor, aggro, tgt = s.oor, s.aggro, s.target
                 ReadState(c, btn.unit)
-                if s.oor ~= oor or s.aggro ~= aggro or s.target ~= tgt then DrawState(c, btn) end
+                if s.oor ~= oor or s.aggro ~= aggro or s.target ~= tgt then DrawState(c, btn); DrawArrow(c) end
                 -- La spec de los demas llega despues (inspeccion o canal del addon)
                 if not s.role then
                     s.role = Role(btn.unit)
@@ -1054,6 +1425,241 @@ H.commandHelp[#H.commandHelp + 1] = "  /fhud banda          - marcos de grupo y 
 ---------------------------------------------------------------------------
 -- Pagina de configuracion
 ---------------------------------------------------------------------------
+local BuildClicks
+
+local function AuraTip()
+    local defs = CLASS_AURAS[playerClass or ""]
+    if not defs then return "Tu clase no tiene auras para seguir en los demás." end
+    local t = {}
+    for _, d in ipairs(defs) do
+        local n = GetSpellInfo(d.id)
+        if n then t[#t + 1] = n .. (d.any and " (de cualquiera)" or "") end
+    end
+    return "Arriba a la derecha de cada integrante, con su tiempo: " .. table.concat(t, ", ") ..
+        ". Las que impiden volver a lanzar algo llevan borde rojo."
+end
+
+-- Hechizos de tu libro, por pestaña: { { name = "Sagrado", spells = { {id, name, icon} } } }
+local function SpellBook()
+    local tabs = {}
+    local book = BOOKTYPE_SPELL or "spell"
+    for t = 1, (GetNumSpellTabs and GetNumSpellTabs() or 0) do
+        local tname, _, offset, num = GetSpellTabInfo(t)
+        local list, seen = {}, {}
+        for i = offset + 1, offset + num do
+            local sname = GetSpellName(i, book)
+            local passive = IsPassiveSpell and IsPassiveSpell(i, book)
+            -- Todos los no pasivos: Disipar magia, por ejemplo, el juego no lo marca como "de ayuda"
+            if sname and not passive then
+                local link = GetSpellLink(i, book)
+                local id = link and tonumber(link:match("spell:(%d+)"))
+                -- Por ID si el juego lo da (anda en cualquier idioma); si no, por nombre
+                local value = id and ("spell:" .. id) or ("name:" .. sname)
+                -- El ultimo rango es el mas alto
+                if seen[sname] then list[seen[sname]].value = value
+                else
+                    list[#list + 1] = { value = value, name = sname, icon = GetSpellTexture(i, book) }
+                    seen[sname] = #list
+                end
+            end
+        end
+        if #list > 0 then tabs[#tabs + 1] = { name = tname, spells = list } end
+    end
+    return tabs
+end
+
+local function ActionText(v)
+    if not v then return "|cff999999(apuntar o menú)|r" end
+    if v == "target" then return "Apuntar" end
+    if v == "menu" then return "Menú" end
+    if v == "none" then return "Nada" end
+    if v == "auto" then return "Automático (40 m)" end
+    local name = SpellOf(v)
+    if not name then return "?" end
+    local _, _, icon = GetSpellInfo(name)
+    if icon then return "|T" .. icon .. ":14|t " .. name end
+    return name .. " |cffff4040(no lo conocés)|r"
+end
+
+-- Para comparar nombres: minusculas, sin tildes y sin espacios de mas
+local ACCENTS = { ["á"] = "a", ["é"] = "e", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["ü"] = "u", ["ñ"] = "n",
+    ["Á"] = "a", ["É"] = "e", ["Í"] = "i", ["Ó"] = "o", ["Ú"] = "u", ["Ü"] = "u", ["Ñ"] = "n" }
+local function Norm(t)
+    t = (t or ""):gsub("[\195][\128-\191]", function(ch) return ACCENTS[ch] or ch end)
+    return (t:lower():gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+end
+
+-- Ventanita para escribir el nombre de un hechizo
+local function AskName(fn)
+    StaticPopupDialogs["FOREVERHUD_SPELLNAME"] = StaticPopupDialogs["FOREVERHUD_SPELLNAME"] or {
+        text = "Nombre del hechizo (como figura en tu libro):",
+        button1 = ACCEPT or "Aceptar", button2 = CANCEL or "Cancelar",
+        hasEditBox = 1, maxLetters = 60, timeout = 0, whileDead = 1, hideOnEscape = 1,
+        OnAccept = function(self, data)
+            local eb = self.editBox or _G[self:GetName() .. "EditBox"]
+            local t = eb and eb:GetText() and eb:GetText():gsub("^%s+", ""):gsub("%s+$", "")
+            if t and t ~= "" and data then data(t) end
+        end,
+        EditBoxOnEnterPressed = function(self)
+            local parent = self:GetParent()
+            local t = self:GetText():gsub("^%s+", ""):gsub("%s+$", "")
+            if t ~= "" and parent.data then parent.data(t) end
+            parent:Hide()
+        end,
+        EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+    }
+    StaticPopup_Show("FOREVERHUD_SPELLNAME", nil, nil, fn)
+end
+
+-- Desplegable de hechizos: opciones fijas, el libro por pestaña y "Escribir el nombre..."
+local ddCount = 0
+local function SpellDropdown(p, x, y, label, width, fixed, get, set)
+    ddCount = ddCount + 1
+    local t = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    t:SetPoint("TOPLEFT", p, "TOPLEFT", x, y)
+    t:SetText(label)
+    local dd = CreateFrame("Frame", "ForeverHUDSpellDD" .. ddCount, p, "UIDropDownMenuTemplate")
+    dd:SetPoint("TOPLEFT", p, "TOPLEFT", x - 16, y - 12)
+    UIDropDownMenu_SetWidth(dd, width or 110)
+    local function Set(v)
+        CloseDropDownMenus()
+        set(v)
+        dd.Refresh()
+    end
+    UIDropDownMenu_Initialize(dd, function(_, level)
+        level = level or 1
+        local cur = get()
+        local curName = SpellOf(cur)
+        if level == 1 then
+            for _, o in ipairs(fixed) do
+                local info = UIDropDownMenu_CreateInfo()
+                info.text, info.arg1 = o[1], o[2]
+                info.checked = cur == o[2] or nil
+                info.func = function(_, v) Set(v) end
+                UIDropDownMenu_AddButton(info, 1)
+            end
+            dd.tabs = SpellBook()
+            for i, tab in ipairs(dd.tabs) do
+                local info = UIDropDownMenu_CreateInfo()
+                info.text = tab.name
+                info.hasArrow = true
+                info.notCheckable = true
+                info.value = i
+                UIDropDownMenu_AddButton(info, 1)
+            end
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = "|cffe6c34cEscribir el nombre...|r"
+            info.notCheckable = true
+            info.func = function()
+                CloseDropDownMenus()
+                AskName(function(name)
+                    -- Se busca en tu libro sin importar mayusculas, tildes ni espacios de mas,
+                    -- y se guarda con el nombre exacto del libro (o por ID)
+                    local want = Norm(name)
+                    for _, tab in ipairs(SpellBook()) do
+                        for _, sp in ipairs(tab.spells) do
+                            if Norm(sp.name) == want then Set(sp.value); return end
+                        end
+                    end
+                    -- Puede no estar en el libro (por ejemplo, un hechizo de mascota)
+                    local link = GetSpellLink and GetSpellLink(name)
+                    local id = link and tonumber(link:match("spell:(%d+)"))
+                    if id then Set("spell:" .. id); return end
+                    Set("name:" .. name)
+                    H:Print("|cffffd040\"" .. name .. "\" no está en tu libro de hechizos con ese nombre:|r " ..
+                        "se guarda igual, pero revisá cómo se escribe (por ejemplo, \"Secretos del oficio\").")
+                end)
+            end
+            UIDropDownMenu_AddButton(info, 1)
+        else
+            local tab = dd.tabs and dd.tabs[UIDROPDOWNMENU_MENU_VALUE]
+            if not tab then return end
+            for _, sp in ipairs(tab.spells) do
+                local info = UIDropDownMenu_CreateInfo()
+                info.text = sp.name
+                info.icon = sp.icon
+                info.arg1 = sp.value
+                info.checked = (curName == sp.name) or nil
+                info.func = function(_, v) Set(v) end
+                UIDropDownMenu_AddButton(info, 2)
+            end
+        end
+    end)
+    dd.Refresh = function() UIDropDownMenu_SetText(dd, ActionText(get())) end
+    p.widgets[#p.widgets + 1] = dd
+    return dd
+end
+
+local CLICK_FIXED = { { "Apuntar", "target" }, { "Menú", "menu" }, { "Nada", "none" } }
+local function ClickDropdown(C, p, x, y, key, label, onSet)
+    return SpellDropdown(p, x, y, label, 110, CLICK_FIXED,
+        function() return DB().clicks[key] end,
+        function(v) DB().clicks[key] = v; onSet() end)
+end
+
+function BuildClicks(C, p)
+    local function Changed()
+        if InCombatLockdown() then H:Print("los clics se aplican al salir de combate.") end
+        F:Refresh()
+    end
+    local y = 0
+    C:Header(p, 0, y, "Clic para curar")
+    y = y - 22
+    C:Text(p, 0, y, "|cff999999Qué hace cada clic sobre los marcos de grupo y banda. Los hechizos salen de tu " ..
+        "libro (el rango más alto) y se lanzan sobre ese jugador. Solo se cambian fuera de combate.|r")
+    y = y - 34
+    local dds = {}
+    for r, m in ipairs(MODS) do
+        for b = 1, 3 do
+            local label = (m == "" and "Clic " or (MOD_NAMES[m] .. " + ")) .. BTN_NAMES[b]
+            dds[#dds + 1] = ClickDropdown(C, p, (b - 1) * 150 + 4, y, m .. b, label, Changed)
+        end
+        y = y - 44
+    end
+    for b = 4, 5 do
+        dds[#dds + 1] = ClickDropdown(C, p, (b - 4) * 150 + 4, y, tostring(b), "Clic " .. BTN_NAMES[b], Changed)
+    end
+    y = y - 50
+    C:Button(p, 0, y, 170, "Sugeridos para tu clase", function()
+        local pre = CLICK_PRESETS[playerClass or ""]
+        if not pre then H:Print("no hay clics sugeridos para tu clase.") return end
+        local n = 0
+        for k, id in pairs(pre) do
+            local name = GetSpellInfo(id)
+            -- GetSpellInfo por nombre solo devuelve algo si el hechizo esta en tu libro
+            if name and GetSpellInfo(name) then DB().clicks[k] = "spell:" .. id; n = n + 1 end
+        end
+        H:Print(n .. " clics cargados. Clic izquierdo sigue apuntando y el derecho abre el menú.")
+        for _, dd in ipairs(dds) do dd.Refresh() end
+        Changed()
+    end, "Shift, Ctrl y Alt con las curaciones, escudos y disipaciones de tu clase (los que conocés). " ..
+        "No toca el clic izquierdo ni el derecho solos.")
+    C:Button(p, 190, y, 130, "Borrar todo", function()
+        DB().clicks = { ["1"] = "target", ["2"] = "menu" }
+        for _, dd in ipairs(dds) do dd.Refresh() end
+        Changed()
+    end, "Vuelve a: clic izquierdo apunta, derecho abre el menú.")
+    y = y - 30
+    C:Text(p, 0, y, "|cff999999Con Clique también andan: ForeverHUD le avisa cuáles son sus marcos.|r")
+    y = y - 26
+    C:Header(p, 0, y, "Alcance y flecha")
+    y = y - 26
+    SpellDropdown(p, 4, y, "Fuera de rango según", 160, { { "Automático (40 m)", "auto" } },
+        function() return DB().rangeSpell end, function(v) DB().rangeSpell = v; F:Refresh() end)
+    C:Text(p, 220, y - 4, "|cff999999El marco se atenúa (y la flecha se pone roja) cuando ese hechizo no " ..
+        "llega. Elegí tu curación o, si no curás, uno que se lance sobre aliados (por ejemplo Secretos del " ..
+        "oficio, 20 m).|r", 236)
+    y = y - 58
+    C:Dropdown(p, 20, y, "Flecha hacia el jugador", 160, {
+        { text = "Fuera de rango o con el mouse", value = "auto" }, { text = "Siempre", value = "always" },
+        { text = "Nunca", value = "never" },
+    }, function() return DB().arrow end, function(v) DB().arrow = v; F:Refresh() end)
+    C:Check(p, 220, y - 12, "Metros al lado de la flecha", function() return DB().distance end,
+        function(v) DB().distance = v; F:Refresh() end,
+        "Distancia aproximada (por ejemplo 35, o 40+ si está más lejos), medida con el alcance de " ..
+        "hechizos y objetos. La flecha se ve donde el juego da la posición del grupo (no en algunas instancias).")
+end
+
 function F:ConfigPages()
     return { { key = "raidframes", title = "Banda", build = function(C, p)
         local db = DB
@@ -1107,7 +1713,8 @@ function F:ConfigPages()
         y = y - 46
         C:Dropdown(p, 20, y, "Vida", 150, {
             { text = "Lo que le falta (-3,2k)", value = "missing" }, { text = "Porcentaje", value = "pct" },
-            { text = "Valor", value = "value" }, { text = "Nada", value = "none" },
+            { text = "Valor", value = "value" }, { text = "Actual / máxima (13000/15000)", value = "current" },
+            { text = "Nada", value = "none" },
         }, function() return db().hpText end, Set("hpText"))
         C:Dropdown(p, 260, y, "Barra de recurso", 150, {
             { text = "Solo maná", value = "mana" }, { text = "Todos los recursos", value = "all" },
@@ -1134,5 +1741,12 @@ function F:ConfigPages()
         }, function() return db().role end, Set("role"))
         C:Text(p, 260, y - 6, "|cff999999El rol sale del buscador de mazmorras, del tanque principal de la banda " ..
             "o de la spec que ForeverHUD ya conoce.|r", 230)
-    end } }
+        y = y - 52
+        C:Check(p, 0, y, "Curaciones entrantes", function() return db().heals end, Set("heals"),
+            "Franja verde clara a continuación de la vida con lo que le van a curar en los próximos 3 s " ..
+            "(tus curaciones y las de los demás que usen un addon con LibHealComm, como Grid, VuhDo o ForeverHUD).")
+        C:Check(p, 260, y, "Auras de tu clase", function() return db().classAuras end, Set("classAuras"),
+            AuraTip())
+
+    end }, { key = "clicks", title = "Clics y alcance", build = BuildClicks } }
 end

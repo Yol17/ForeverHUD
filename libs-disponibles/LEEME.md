@@ -2,7 +2,7 @@
 
 Sacadas el 04/12/2026 de los addons de 3.3.5a del usuario (todos con `Interface: 30300`). Se eligió la copia más nueva de cada una. Ninguna usa funciones de versiones más nuevas del juego.
 
-**Todavía no se cargan.** Cuando una etapa necesite una, se copia a `ForeverHUD\Libs` y se agrega al `.toc`.
+**Se cargan solo las que una etapa necesita:** se copian a `ForeverHUD\Libs` y se agregan al `.toc`. Cargadas desde la v1.21.0 (paso 8b.2): LibStub, CallbackHandler-1.0 y LibHealComm-4.0 (con ChatThrottleLib); desde la v1.21.1, LibRangeCheck-2.0.
 
 | Librería | Versión | De dónde | Licencia | Para qué | Etapa |
 |---|---|---|---|---|---|

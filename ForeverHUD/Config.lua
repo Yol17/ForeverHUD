@@ -7,7 +7,7 @@ local C = {}
 H.Config = C
 
 local floor, format = math.floor, string.format
-local WIN_W, WIN_H = 640, 540
+local WIN_W, WIN_H = 640, 600
 local NAV_W = 140
 local CONTENT_W = WIN_W - NAV_W - 44
 local GOLD_HEX = "|cffe6c34c"
