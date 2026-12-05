@@ -1,0 +1,1138 @@
+-- ForeverHUD - UI\RaidFrames.lua
+-- Marcos de grupo y banda (etapa 8b, paso 8b.1), estilo Grid/VuhDo con el
+-- estilo A de los marcos (panel oscuro, borde dorado, barras planas).
+--
+-- Cada grupo de banda es un SecureGroupHeader de Blizzard: el juego arma la
+-- lista de integrantes y los botones (apuntar con clic izquierdo, menu con el
+-- derecho), asi funciona tambien cuando alguien entra o sale en combate.
+-- ForeverHUD solo dibuja encima: vida que falta, mana, aggro, rango, muerto,
+-- desconectado, debuffs que vos podes limpiar, rol y marca de banda.
+--
+-- Limitacion del 3.3.5a: el tamaño, el orden y la posicion de la grilla no
+-- se pueden cambiar en combate. Los cambios se aplican al salir de combate.
+
+local H = ForeverHUD
+local F = {}
+H:RegisterFeature("raidframes", F)
+H.RaidFrames = F
+
+local floor, format, max, min = math.floor, string.format, math.max, math.min
+
+H.defaults.pos.raid = { "TOPLEFT", "TOPLEFT", 24, -250 }
+H.defaults.raidframes = {
+    enabled = true,
+    party = true,          -- tambien en grupo de 5
+    hideBlizz = true,      -- ocultar los marcos de grupo de Blizzard
+    groupsAs = "columns",  -- banda: un grupo por columna | por fila
+    partyAs = "column",    -- grupo de 5: columna | fila
+    hpText = "missing",    -- missing | pct | value | none
+    power = "mana",        -- mana | all | none
+    powerText = true,      -- numeros sobre la barra de mana
+    classColor = true,     -- vida del color de la clase (si no, verde oscuro y nombre de color)
+    aggro = true,
+    dispel = true,
+    range = true,
+    rangeAlpha = 0.4,
+    role = "noDps",        -- all | noDps | none
+    raidIcon = true,
+    healerBig = true,      -- mas grande si sos sanador
+    healerScale = 1.15,
+    gap = 3,
+    sizes = {
+        party = { w = 124, h = 46, p = 11 },
+        r10   = { w = 88, h = 42, p = 9 },
+        r25   = { w = 74, h = 36, p = 7 },
+        r40   = { w = 62, h = 30, p = 4 },
+    },
+}
+
+local function DB() return H.db.raidframes end
+local Short = H.Short
+
+local MODES = { "party", "r10", "r25", "r40" }
+local MODE_NAMES = { party = "Grupo (5)", r10 = "Banda de 10", r25 = "Banda de 25", r40 = "Banda de 40" }
+local GROUPS = 8
+
+---------------------------------------------------------------------------
+-- Datos: roles, dispel, colores
+---------------------------------------------------------------------------
+-- Que tipos de debuff puede limpiar cada clase (3.3.5a)
+local DISPEL = {
+    PRIEST  = { Magic = true, Disease = true },
+    PALADIN = { Magic = true, Poison = true, Disease = true },
+    SHAMAN  = { Poison = true, Disease = true, Curse = true },
+    DRUID   = { Curse = true, Poison = true },
+    MAGE    = { Curse = true },
+}
+local DEBUFF_COLOR = {
+    Magic   = { 0.20, 0.60, 1.00 },
+    Curse   = { 0.60, 0.00, 1.00 },
+    Disease = { 0.60, 0.40, 0.00 },
+    Poison  = { 0.00, 0.60, 0.00 },
+}
+
+-- Rol por el arbol con mas puntos (nil: no se sabe, como el druida feral)
+local SPEC_ROLE = {
+    PRIEST = { "HEALER", "HEALER", "DAMAGER" }, PALADIN = { "HEALER", "TANK", "DAMAGER" },
+    SHAMAN = { "DAMAGER", "DAMAGER", "HEALER" }, DRUID = { "DAMAGER", nil, "HEALER" },
+    WARRIOR = { "DAMAGER", "DAMAGER", "TANK" }, DEATHKNIGHT = { "TANK", "DAMAGER", "DAMAGER" },
+    ROGUE = { "DAMAGER", "DAMAGER", "DAMAGER" }, MAGE = { "DAMAGER", "DAMAGER", "DAMAGER" },
+    WARLOCK = { "DAMAGER", "DAMAGER", "DAMAGER" }, HUNTER = { "DAMAGER", "DAMAGER", "DAMAGER" },
+}
+local ROLE_TEX = "Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES"
+local ROLE_COORD = {
+    TANK    = { 0, 19 / 64, 22 / 64, 41 / 64 },
+    HEALER  = { 20 / 64, 39 / 64, 1 / 64, 20 / 64 },
+    DAMAGER = { 20 / 64, 39 / 64, 22 / 64, 41 / 64 },
+}
+
+local playerClass
+local myDispel = {}
+
+local function MySpecTab()
+    local grp = GetActiveTalentGroup and GetActiveTalentGroup(false) or 1
+    local best, bestPts = nil, 0
+    for t = 1, 3 do
+        local _, _, p = GetTalentTabInfo(t, false, false, grp)
+        if (p or 0) > bestPts then best, bestPts = t, p end
+    end
+    return best
+end
+
+local function MyRole()
+    local tab = MySpecTab()
+    local m = SPEC_ROLE[playerClass or ""]
+    return tab and m and m[tab]
+end
+
+-- Rol de un integrante: el que eligio en el buscador de mazmorras, tanque
+-- principal de la banda o, si no, su spec (si ForeverHUD ya la conoce)
+local function Role(unit)
+    if UnitGroupRolesAssigned then
+        local a, b, c = UnitGroupRolesAssigned(unit)
+        if type(a) == "string" then
+            if a ~= "NONE" and ROLE_COORD[a] then return a end
+        elseif a then return "TANK" elseif b then return "HEALER" elseif c then return "DAMAGER" end
+    end
+    if GetPartyAssignment and GetPartyAssignment("MAINTANK", unit) then return "TANK" end
+    if UnitIsUnit(unit, "player") then return MyRole() end
+    local g = H.Gear and H.Gear.Get and H.Gear:Get(unit)
+    if g and g.spec then
+        local _, class = UnitClass(unit)
+        local m = SPEC_ROLE[class or ""]
+        return m and m[g.spec.tab]
+    end
+end
+
+---------------------------------------------------------------------------
+-- Modo actual (grupo, banda de 10, 25 o 40)
+---------------------------------------------------------------------------
+local preview -- modo de la vista previa ("party", "r10"...) o nil
+
+local function Mode()
+    local n = GetNumRaidMembers()
+    if n > 0 then
+        local _, itype, _, _, maxP = GetInstanceInfo()
+        local size = (itype == "raid" and maxP and maxP > 0) and maxP or n
+        if size <= 10 then return "r10" elseif size <= 25 then return "r25" end
+        return "r40"
+    end
+    if GetNumPartyMembers() > 0 then return "party" end
+end
+
+local function Size(mode)
+    local db = DB()
+    local sz = db.sizes[mode] or db.sizes.r25
+    local k = (db.healerBig and MyRole() == "HEALER") and db.healerScale or 1
+    return floor(sz.w * k + 0.5), floor(sz.h * k + 0.5), sz.p
+end
+
+---------------------------------------------------------------------------
+-- Celda: lo que se dibuja sobre cada boton
+---------------------------------------------------------------------------
+local function Font(parent, size, justify)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(H.FONT, size, "OUTLINE")
+    fs:SetJustifyH(justify or "CENTER")
+    return fs
+end
+
+local function NewBar(parent)
+    local b = CreateFrame("StatusBar", nil, parent)
+    b:SetStatusBarTexture(H.BAR_TEX)
+    b:SetMinMaxValues(0, 1)
+    b:EnableMouse(false)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetAllPoints(b)
+    b.bg:SetTexture(H.BAR_TEX)
+    b.SetColor = function(self, r, g, bl, dim)
+        self:SetStatusBarColor(r, g, bl)
+        dim = dim or 0.22
+        self.bg:SetVertexColor(r * dim, g * dim, bl * dim, 0.95)
+    end
+    return b
+end
+
+local function BuildCell(btn)
+    if btn.cell then return btn.cell end
+    local c = CreateFrame("Frame", nil, btn)
+    c:SetAllPoints(btn)
+    c:EnableMouse(false)
+    c:SetFrameLevel(btn:GetFrameLevel() + 1)
+    c:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 8,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    c:SetBackdropColor(0.04, 0.04, 0.06, 0.92)
+    c.health = NewBar(c)
+    c.power = NewBar(c)
+    local over = CreateFrame("Frame", nil, c)
+    over:SetAllPoints(c)
+    over:SetFrameLevel(c:GetFrameLevel() + 4)
+    c.over = over
+    c.name = Font(over, 10)
+    c.status = Font(over, 9)
+    c.ptext = Font(over, 8)
+    c.aggro = over:CreateTexture(nil, "ARTWORK")
+    c.aggro:SetTexture(H.FLAT)
+    c.aggro:SetVertexColor(1, 0.1, 0.1, 0.9)
+    c.role = over:CreateTexture(nil, "OVERLAY")
+    c.role:SetTexture(ROLE_TEX)
+    c.icon = over:CreateTexture(nil, "OVERLAY")
+    c.icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+    c.hl = over:CreateTexture(nil, "OVERLAY")
+    c.hl:SetTexture(H.FLAT)
+    c.hl:SetVertexColor(1, 1, 1, 0.12)
+    c.hl:SetPoint("TOPLEFT", c, "TOPLEFT", 3, -3)
+    c.hl:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -3, 3)
+    c.hl:Hide()
+    -- Debuff que podes limpiar
+    local d = CreateFrame("Frame", nil, over)
+    d:SetFrameLevel(over:GetFrameLevel() + 1)
+    d:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.FLAT, edgeSize = 1,
+        insets = { left = 0, right = 0, top = 0, bottom = 0 } })
+    d:SetBackdropColor(0, 0, 0, 1)
+    d.tex = d:CreateTexture(nil, "ARTWORK")
+    d.tex:SetPoint("TOPLEFT", d, "TOPLEFT", 1, -1)
+    d.tex:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -1, 1)
+    d.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    d.cd = CreateFrame("Cooldown", nil, d, "CooldownFrameTemplate")
+    d.cd:SetAllPoints(d.tex)
+    d.cd:SetReverse(true)
+    d.cd.noCooldownCount = true -- que OmniCC y parecidos no le pongan numeros
+    d.count = Font(d, 9, "RIGHT")
+    d.count:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", 1, 0)
+    d:Hide()
+    c.debuff = d
+    c.s = {}
+    btn.cell = c
+    return c
+end
+
+-- Acomoda las partes de la celda segun su tamaño
+local function LayoutCell(btn, w, h, p)
+    local c = BuildCell(btn)
+    c.w, c.h, c.p = w, h, p
+    local showP = c.s.showPower
+    local ph = showP and p or 0
+    c.health:ClearAllPoints()
+    c.health:SetPoint("TOPLEFT", c, "TOPLEFT", 3, -3)
+    c.health:SetPoint("TOPRIGHT", c, "TOPRIGHT", -3, -3)
+    c.health:SetHeight(max(4, h - 6 - (showP and (ph + 1) or 0)))
+    c.power:ClearAllPoints()
+    c.power:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 3, 3)
+    c.power:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -3, 3)
+    c.power:SetHeight(max(1, ph))
+    if showP then c.power:Show() else c.power:Hide() end
+    local hb = c.health
+    local hh = max(4, h - 6 - (showP and (ph + 1) or 0))
+    local fs = h >= 40 and 11 or (h >= 32 and 10 or 9)
+    c.name:SetFont(H.FONT, fs, "OUTLINE")
+    c.status:SetFont(H.FONT, max(8, fs - 1), "OUTLINE")
+    c.name:ClearAllPoints(); c.status:ClearAllPoints()
+    local ic = h >= 36 and 12 or 10
+    c.name:SetWidth(max(20, w - 2 * ic - 8))
+    c.name:SetHeight(fs + 2)
+    if hh >= 24 then
+        c.name:SetPoint("TOP", hb, "TOP", 0, -3)
+        c.status:SetPoint("BOTTOM", hb, "BOTTOM", 0, 3)
+    else
+        c.name:SetPoint("CENTER", hb, "CENTER", 0, 3)
+        c.status:SetPoint("CENTER", hb, "CENTER", 0, -5)
+    end
+    c.ptext:ClearAllPoints()
+    c.ptext:SetPoint("CENTER", c.power, "CENTER", 0, 0)
+    c.ptext:SetFont(H.FONT, max(7, min(9, ph)), "OUTLINE")
+    c.aggro:ClearAllPoints()
+    c.aggro:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, 0)
+    c.aggro:SetPoint("TOPRIGHT", hb, "TOPRIGHT", 0, 0)
+    c.aggro:SetHeight(2)
+    c.role:ClearAllPoints()
+    c.role:SetPoint("TOPLEFT", hb, "TOPLEFT", 1, -1)
+    c.role:SetWidth(ic); c.role:SetHeight(ic)
+    c.icon:ClearAllPoints()
+    c.icon:SetPoint("TOPRIGHT", hb, "TOPRIGHT", -1, -1)
+    c.icon:SetWidth(ic + 2); c.icon:SetHeight(ic + 2)
+    local ds = max(12, min(22, floor(hh * 0.6)))
+    c.debuff:ClearAllPoints()
+    c.debuff:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -1, 1)
+    c.debuff:SetWidth(ds); c.debuff:SetHeight(ds)
+    c.debuff.count:SetFont(H.FONT, max(7, floor(ds * 0.5)), "OUTLINE")
+end
+
+---------------------------------------------------------------------------
+-- Dibujar desde c.s (los datos los llena Read o la vista previa)
+---------------------------------------------------------------------------
+local function ClassRGB(class)
+    local cc = class and RAID_CLASS_COLORS[class]
+    if cc then return cc.r, cc.g, cc.b end
+    return 0.6, 0.6, 0.6
+end
+
+local function DrawHealth(c)
+    local s, db = c.s, DB()
+    local hb = c.health
+    hb:SetMinMaxValues(0, max(1, s.hpMax or 1))
+    if s.off or s.dead then
+        hb:SetValue(0)
+        hb:SetColor(0.45, 0.45, 0.45, 0.35)
+    else
+        hb:SetValue(s.hp or 0)
+        if db.classColor then
+            hb:SetColor(ClassRGB(s.class))
+        else
+            hb:SetColor(0.15, 0.55, 0.2, 0.3)
+        end
+    end
+    -- Nombre
+    c.name:SetText(s.name or "")
+    if s.off or s.dead then
+        c.name:SetTextColor(0.6, 0.6, 0.6)
+    elseif db.classColor then
+        c.name:SetTextColor(1, 1, 1)
+    else
+        c.name:SetTextColor(ClassRGB(s.class))
+    end
+    -- Estado o vida
+    local txt = ""
+    if s.off then
+        txt = "|cff999999Desc.|r"
+    elseif s.dead then
+        txt = s.ghost and "|cff999999Fantasma|r" or "|cffff5050Muerto|r"
+    elseif s.hpMax and s.hpMax > 0 then
+        local mode = db.hpText
+        local hp, mx = s.hp or 0, s.hpMax
+        if mode == "missing" then
+            if hp < mx then txt = "|cffff9090-" .. Short(mx - hp) .. "|r" end
+        elseif mode == "pct" then
+            txt = floor(hp / mx * 100 + 0.5) .. "%"
+        elseif mode == "value" then
+            txt = Short(hp)
+        end
+    end
+    c.status:SetText(txt)
+end
+
+local function DrawPower(c)
+    local s, db = c.s, DB()
+    if not s.showPower then c.ptext:SetText(""); return end
+    local pb = c.power
+    local pm = s.pwMax or 0
+    if pm <= 0 or s.off or s.dead then
+        pb:SetMinMaxValues(0, 1); pb:SetValue(0); pb:SetColor(0.3, 0.3, 0.3)
+        c.ptext:SetText("")
+        return
+    end
+    pb:SetMinMaxValues(0, pm)
+    pb:SetValue(s.pw or 0)
+    local col = PowerBarColor and (PowerBarColor[s.ptoken or ""] or PowerBarColor[s.ptype or 0])
+    if col then pb:SetColor(col.r, col.g, col.b) else pb:SetColor(0.3, 0.5, 1) end
+    if db.powerText and (c.p or 0) >= 7 then
+        if s.ptype == 0 then
+            local pct = floor((s.pw or 0) / pm * 100 + 0.5) .. "%"
+            -- En las celdas anchas (grupo) va el valor y el %; en banda solo el %
+            c.ptext:SetText(((c.w or 0) >= 100) and (Short(s.pw or 0) .. "  " .. pct) or pct)
+        else
+            c.ptext:SetText(tostring(s.pw or 0))
+        end
+    else
+        c.ptext:SetText("")
+    end
+end
+
+local function DrawAura(c)
+    local s, d = c.s, c.debuff
+    if s.dIcon and DB().dispel then
+        d.tex:SetTexture(s.dIcon)
+        local col = DEBUFF_COLOR[s.dType or ""] or { 0.8, 0, 0 }
+        d:SetBackdropBorderColor(col[1], col[2], col[3], 1)
+        if s.dDur and s.dDur > 0 and s.dExp then
+            d.cd:SetCooldown(s.dExp - s.dDur, s.dDur)
+            d.cd:Show()
+        else
+            d.cd:Hide()
+        end
+        d.count:SetText((s.dCount and s.dCount > 1) and s.dCount or "")
+        d:Show()
+    else
+        d:Hide()
+    end
+end
+
+local function DrawState(c, btn)
+    local s, db = c.s, DB()
+    -- Borde: debuff que podes limpiar > aggro > tu objetivo > dorado tenue
+    local col = s.dType and db.dispel and DEBUFF_COLOR[s.dType]
+    if col then
+        c:SetBackdropBorderColor(col[1], col[2], col[3], 1)
+    elseif s.aggro and db.aggro then
+        c:SetBackdropBorderColor(1, 0.15, 0.1, 1)
+    elseif s.target then
+        c:SetBackdropBorderColor(1, 1, 1, 1)
+    else
+        c:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.55)
+    end
+    if s.aggro and db.aggro and not s.dead then c.aggro:Show() else c.aggro:Hide() end
+    -- Rol
+    local r = s.role
+    local mode = db.role
+    if r and ROLE_COORD[r] and mode ~= "none" and not (mode == "noDps" and r == "DAMAGER") then
+        local t = ROLE_COORD[r]
+        c.role:SetTexCoord(t[1], t[2], t[3], t[4])
+        c.role:Show()
+    else
+        c.role:Hide()
+    end
+    -- Marca de banda
+    if s.raidIcon and db.raidIcon and SetRaidTargetIconTexture then
+        SetRaidTargetIconTexture(c.icon, s.raidIcon)
+        c.icon:Show()
+    else
+        c.icon:Hide()
+    end
+    -- Rango (la celda entera se atenua)
+    local a = (db.range and s.oor) and db.rangeAlpha or 1
+    c:SetAlpha(a)
+end
+
+local function DrawAll(btn)
+    local c = btn.cell
+    if not c then return end
+    DrawHealth(c)
+    DrawPower(c)
+    DrawAura(c)
+    DrawState(c, btn)
+end
+
+---------------------------------------------------------------------------
+-- Leer los datos de una unidad
+---------------------------------------------------------------------------
+local function WantPower(ptype)
+    local m = DB().power
+    if m == "all" then return true end
+    if m == "mana" then return ptype == 0 end
+    return false
+end
+
+local function ReadHealth(c, unit)
+    local s = c.s
+    s.name = UnitName(unit)
+    local _, class = UnitClass(unit)
+    s.class = class
+    s.hp, s.hpMax = UnitHealth(unit), UnitHealthMax(unit)
+    s.off = not UnitIsConnected(unit)
+    s.dead = UnitIsDeadOrGhost(unit) and true or false
+    s.ghost = UnitIsGhost(unit) and true or false
+end
+
+-- Devuelve true si cambio si se muestra la barra de recurso (hay que reacomodar)
+local function ReadPower(c, unit)
+    local s = c.s
+    local pt, token = UnitPowerType(unit)
+    s.ptype, s.ptoken = pt, token
+    s.pw, s.pwMax = UnitPower(unit), UnitPowerMax(unit)
+    local want = WantPower(pt) and (s.pwMax or 0) > 0
+    local changed = want ~= (s.showPower or false)
+    s.showPower = want
+    return changed
+end
+
+local function ReadAura(c, unit)
+    local s = c.s
+    s.dIcon, s.dType, s.dCount, s.dDur, s.dExp = nil, nil, nil, nil, nil
+    if not DB().dispel or not next(myDispel) then return end
+    for i = 1, 40 do
+        local name, _, icon, count, dtype, dur, exp = UnitDebuff(unit, i)
+        if not name then break end
+        if dtype and myDispel[dtype] then
+            s.dIcon, s.dType, s.dCount, s.dDur, s.dExp = icon, dtype, count, dur, exp
+            return
+        end
+    end
+end
+
+local function ReadState(c, unit)
+    local s = c.s
+    local th = UnitThreatSituation and UnitThreatSituation(unit)
+    s.aggro = th and th >= 2 or false
+    s.target = UnitIsUnit(unit, "target") and true or false
+    s.raidIcon = GetRaidTargetIndex(unit)
+    if UnitIsUnit(unit, "player") then
+        s.oor = false
+    else
+        local inR = UnitInRange and UnitInRange(unit)
+        s.oor = (not UnitIsVisible(unit)) or (not inR)
+    end
+end
+
+---------------------------------------------------------------------------
+-- Encabezados seguros (uno por grupo de banda)
+---------------------------------------------------------------------------
+local holder        -- contenedor que se mueve con el modo mover
+local headers = {}
+local buttons = {}  -- todos los botones creados por los encabezados
+local byGUID = {}   -- [guid] = { boton, ... }
+local pending       -- hay que reacomodar al salir de combate
+local hiddenParent
+
+local function Layout() end -- se define abajo
+
+local menu
+local function ShowMenu(btn)
+    local unit = btn.unit or btn:GetAttribute("unit")
+    if not unit or not UnitExists(unit) then return end
+    if not menu then menu = CreateFrame("Frame", "ForeverHUDRaidMenu", UIParent, "UIDropDownMenuTemplate") end
+    local which, name, id
+    if UnitIsUnit(unit, "player") then
+        which = "SELF"
+    elseif unit:match("^raid%d") then
+        which, name, id = "RAID_PLAYER", UnitName(unit), tonumber(unit:match("(%d+)"))
+    elseif unit:match("^party%d") then
+        which, id = "PARTY", tonumber(unit:match("(%d+)"))
+    else
+        return
+    end
+    -- El menu de Blizzard guarda "which" en el mismo desplegable que se inicializa:
+    -- hay que pasarle ese marco (el primer argumento), no el que estaba abierto antes
+    UIDropDownMenu_Initialize(menu, function(self)
+        UnitPopup_ShowMenu(self or menu, which, unit, name, id)
+    end, "MENU")
+    ToggleDropDownMenu(1, nil, menu, "cursor", 0, 0)
+end
+
+local function OnEnter(self)
+    if self.cell then self.cell.hl:Show() end
+    local unit = self:GetAttribute("unit")
+    if unit and UnitExists(unit) then
+        GameTooltip_SetDefaultAnchor(GameTooltip, self)
+        GameTooltip:SetUnit(unit)
+        GameTooltip:Show()
+    end
+end
+
+local function OnLeave(self)
+    if self.cell then self.cell.hl:Hide() end
+    GameTooltip:Hide()
+end
+
+-- Parte insegura de la preparacion de un boton (se puede hacer en combate)
+local function InitButton(btn)
+    if not btn or btn.fhInit then return end
+    btn.fhInit = true
+    buttons[#buttons + 1] = btn
+    BuildCell(btn)
+    btn.menu = ShowMenu
+    ClickCastFrames = ClickCastFrames or {}
+    ClickCastFrames[btn] = true -- para Clique u otros addons de clic para curar
+    btn:HookScript("OnEnter", OnEnter)
+    btn:HookScript("OnLeave", OnLeave)
+    local w, h, p = Size(Mode() or preview or "r25")
+    LayoutCell(btn, w, h, p)
+    if not InCombatLockdown() then
+        btn:RegisterForClicks("AnyUp")
+        btn:SetAttribute("*type1", "target")
+        btn:SetAttribute("*type2", "menu")
+        btn:SetWidth(w); btn:SetHeight(h)
+    else
+        pending = true
+    end
+end
+
+-- La parte segura corre dentro del juego al crear cada boton: tamaño y clics
+local INIT_SNIPPET = [[
+    local header = self:GetParent()
+    self:SetWidth(header:GetAttribute("fhw") or 70)
+    self:SetHeight(header:GetAttribute("fhh") or 34)
+    self:SetAttribute("*type1", "target")
+    self:SetAttribute("*type2", "menu")
+    header:CallMethod("FHInit", self:GetName())
+]]
+
+local function HeaderInit(header, b)
+    local btn = (type(b) == "string" and _G[b]) or (type(b) == "table" and b) or nil
+    if btn then InitButton(btn) end
+end
+
+local function CreateHeaders()
+    if headers[1] or InCombatLockdown() then return end
+    for i = 1, GROUPS do
+        local hd = CreateFrame("Frame", "ForeverHUDRaidGroup" .. i, holder, "SecureGroupHeaderTemplate")
+        hd.FHInit = HeaderInit
+        hd.initialConfigFunction = function(a, b) HeaderInit(nil, b or a) end
+        hd:SetAttribute("template", "SecureUnitButtonTemplate")
+        hd:SetAttribute("templateType", "Button")
+        hd:SetAttribute("initialConfigFunction", INIT_SNIPPET)
+        hd:SetAttribute("showRaid", true)
+        hd:SetAttribute("groupFilter", tostring(i))
+        hd:SetAttribute("sortMethod", "INDEX")
+        hd:SetAttribute("fhw", 70)
+        hd:SetAttribute("fhh", 34)
+        if i == 1 then
+            hd:SetAttribute("showParty", DB().party and true or false)
+            hd:SetAttribute("showPlayer", true)
+        end
+        headers[i] = hd
+    end
+end
+
+-- Recorre los hijos de los encabezados (por si alguno no paso por FHInit)
+local function ScanChildren()
+    for _, hd in ipairs(headers) do
+        local kids = { hd:GetChildren() }
+        for _, k in ipairs(kids) do
+            if not k.fhInit and k.GetAttribute and k:IsObjectType("Button") then InitButton(k) end
+        end
+    end
+end
+
+local function RebuildGUIDs()
+    wipe(byGUID)
+    for _, btn in ipairs(buttons) do
+        if btn:IsVisible() and btn.guid then
+            local t = byGUID[btn.guid]
+            if not t then t = {}; byGUID[btn.guid] = t end
+            t[#t + 1] = btn
+        end
+    end
+end
+
+local function FullUpdate(btn)
+    local unit = btn.unit
+    local c = btn.cell
+    if not c or not unit or not UnitExists(unit) then return end
+    ReadHealth(c, unit)
+    if ReadPower(c, unit) then LayoutCell(btn, c.w, c.h, c.p) end
+    ReadAura(c, unit)
+    c.s.role = Role(unit)
+    ReadState(c, unit)
+    DrawAll(btn)
+end
+
+-- Cambio de integrantes: se detecta mirando el atributo "unit" de cada boton
+local function SyncUnits()
+    local changed = false
+    for _, btn in ipairs(buttons) do
+        if btn:IsVisible() then
+            local unit = btn:GetAttribute("unit")
+            local guid = unit and UnitGUID(unit)
+            if unit ~= btn.unit or guid ~= btn.guid then
+                btn.unit, btn.guid = unit, guid
+                changed = true
+                FullUpdate(btn)
+            end
+        elseif btn.guid then
+            btn.guid, btn.unit = nil, nil
+            changed = true
+        end
+    end
+    if changed then RebuildGUIDs() end
+end
+
+local function ForGUIDOf(unit, fn)
+    if not unit then return end
+    local g = UnitGUID(unit)
+    local t = g and byGUID[g]
+    if not t then return end
+    for _, btn in ipairs(t) do
+        if btn.unit and btn.cell then fn(btn, btn.cell, btn.unit) end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Marcos de grupo de Blizzard
+---------------------------------------------------------------------------
+local blizzHidden = false
+local function BlizzParty(hide)
+    if InCombatLockdown() then pending = true; return end
+    if hide == blizzHidden then return end
+    if not hiddenParent then
+        hiddenParent = CreateFrame("Frame")
+        hiddenParent:Hide()
+    end
+    for i = 1, MAX_PARTY_MEMBERS or 4 do
+        local f = _G["PartyMemberFrame" .. i]
+        if f then
+            f:SetParent(hide and hiddenParent or UIParent)
+            -- La mascota del grupo va pegada a su marco: le sigue
+        end
+    end
+    blizzHidden = hide
+end
+
+---------------------------------------------------------------------------
+-- Vista previa (marcos falsos, no seguros, para ver y ubicar la grilla)
+---------------------------------------------------------------------------
+local previewFrame
+local previewButtons = {}
+local FAKE_CLASSES = { "WARRIOR", "PALADIN", "PRIEST", "DRUID", "SHAMAN", "ROGUE", "MAGE", "WARLOCK",
+    "HUNTER", "DEATHKNIGHT" }
+local FAKE_NAMES = { "Thrall", "Jaina", "Uther", "Malfurion", "Rexxar", "Valeera", "Khadgar", "Guldan",
+    "Sylvanas", "Darion", "Bolvar", "Tirion", "Velen", "Hamuul", "Nobundo", "Garona", "Medivh", "Wilfred",
+    "Alleria", "Koltira", "Saurfang", "Turalyon", "Anduin", "Broll", "Drekthar", "Mathias", "Rhonin",
+    "Kanrethad", "Nathanos", "Thassarian", "Varian", "Arthas", "Benedictus", "Fandral", "Aggra", "Shaw",
+    "Modera", "Ritssyn", "Halduron", "Mograine" }
+local FAKE_ROLE = { WARRIOR = "TANK", PALADIN = "HEALER", PRIEST = "HEALER", DRUID = "HEALER", SHAMAN = "HEALER",
+    DEATHKNIGHT = "TANK" }
+
+local function FakeUnit(i, total)
+    local class = FAKE_CLASSES[(i - 1) % #FAKE_CLASSES + 1]
+    if i == 1 then class = playerClass or class end
+    local s = {}
+    s.name = i == 1 and (UnitName("player") or "Vos") or FAKE_NAMES[(i - 1) % #FAKE_NAMES + 1]
+    s.class = class
+    s.hpMax = 22000 + (i * 1373) % 9000
+    s.hp = s.hpMax
+    if i % 3 == 0 then s.hp = floor(s.hpMax * (0.35 + (i % 5) * 0.12)) end
+    if i == 7 then s.hp = floor(s.hpMax * 0.18) end
+    s.dead = (i == 9 or i == 23)
+    s.ghost = i == 23
+    s.off = (i == 17)
+    local mana = { PALADIN = 1, PRIEST = 1, DRUID = 1, SHAMAN = 1, MAGE = 1, WARLOCK = 1, HUNTER = 1 }
+    if mana[class] then
+        s.ptype, s.ptoken = 0, "MANA"
+        s.pwMax = 18000 + (i * 911) % 8000
+        s.pw = floor(s.pwMax * (0.25 + ((i * 37) % 70) / 100))
+    elseif class == "WARRIOR" then
+        s.ptype, s.ptoken, s.pwMax, s.pw = 1, "RAGE", 100, 40 + i % 50
+    elseif class == "DEATHKNIGHT" then
+        s.ptype, s.ptoken, s.pwMax, s.pw = 6, "RUNIC_POWER", 130, 60
+    else
+        s.ptype, s.ptoken, s.pwMax, s.pw = 3, "ENERGY", 100, 70 + i % 30
+    end
+    s.showPower = WantPower(s.ptype)
+    s.aggro = (i == 2 or i == 12)
+    s.target = (i == 4)
+    s.oor = (i == 11 or i == 19 or i == 30)
+    s.raidIcon = (i == 2 and 8) or (i == 12 and 7) or nil
+    s.role = FAKE_ROLE[class] or "DAMAGER"
+    if class == "DRUID" and i % 2 == 0 then s.role = "DAMAGER" end
+    -- Un par de debuffs de los que vos podes limpiar
+    local dt
+    if i == 5 or i == 14 or i == 26 then
+        for _, t in ipairs({ "Magic", "Curse", "Poison", "Disease" }) do
+            if myDispel[t] then dt = t; break end
+        end
+        dt = dt or "Magic"
+    end
+    if dt then
+        s.dType = dt
+        s.dIcon = (dt == "Magic" and "Interface\\Icons\\Spell_Shadow_ShadowWordPain")
+            or (dt == "Curse" and "Interface\\Icons\\Spell_Shadow_CurseOfTounges")
+            or (dt == "Poison" and "Interface\\Icons\\Ability_Rogue_DualWeild")
+            or "Interface\\Icons\\Spell_Shadow_CallofBone"
+        s.dDur, s.dExp, s.dCount = 20, GetTime() + 14, (i == 14) and 3 or 1
+    end
+    return s
+end
+
+local function PreviewCount(mode)
+    return (mode == "party" and 5) or (mode == "r10" and 10) or (mode == "r25" and 25) or 40
+end
+
+local function ShowPreview()
+    if not previewFrame then
+        previewFrame = CreateFrame("Frame", nil, holder)
+        previewFrame:SetAllPoints(holder)
+        previewFrame:SetFrameLevel(holder:GetFrameLevel() + 10)
+    end
+    local mode = preview
+    local db = DB()
+    local w, h, p = Size(mode)
+    local gap = db.gap
+    local n = PreviewCount(mode)
+    for i = 1, 40 do
+        local b = previewButtons[i]
+        if i <= n then
+            if not b then
+                b = CreateFrame("Button", nil, previewFrame)
+                b:EnableMouse(false)
+                BuildCell(b)
+                previewButtons[i] = b
+            end
+            local c = b.cell
+            c.s = FakeUnit(i, n)
+            b:SetWidth(w); b:SetHeight(h)
+            LayoutCell(b, w, h, p)
+            -- Mismo orden que la grilla real
+            local grp, idx = floor((i - 1) / 5), (i - 1) % 5
+            local x, y
+            if mode == "party" then
+                if db.partyAs == "row" then x, y = idx * (w + gap), 0 else x, y = 0, -idx * (h + gap) end
+            elseif db.groupsAs == "rows" then
+                x, y = idx * (w + gap), -grp * (h + gap)
+            else
+                x, y = grp * (w + gap), -idx * (h + gap)
+            end
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", previewFrame, "TOPLEFT", x, y)
+            DrawAll(b)
+            b:Show()
+        elseif b then
+            b:Hide()
+        end
+    end
+    previewFrame:Show()
+end
+
+local function HidePreview()
+    if previewFrame then previewFrame:Hide() end
+end
+
+---------------------------------------------------------------------------
+-- Acomodar la grilla (solo fuera de combate)
+---------------------------------------------------------------------------
+local function GroupsUsed(mode)
+    if mode == "party" then return 1 end
+    local used = (mode == "r10" and 2) or (mode == "r25" and 5) or GROUPS
+    for i = 1, GetNumRaidMembers() do
+        local _, _, sub = GetRaidRosterInfo(i)
+        if sub and sub > used then used = sub end
+    end
+    return min(GROUPS, used)
+end
+
+local function Active()
+    local db = DB()
+    if not db.enabled then return false end
+    local m = Mode()
+    if not m then return false end
+    if m == "party" and not db.party then return false end
+    return true
+end
+
+Layout = function()
+    if not holder then return end
+    if InCombatLockdown() then pending = true; return end
+    pending = false
+    local db = DB()
+    CreateHeaders()
+    local mode = preview or Mode() or "r25"
+    local w, h, p = Size(mode)
+    local gap = db.gap
+    local party = mode == "party"
+    local rows = (party and db.partyAs == "row") or (not party and db.groupsAs == "rows")
+
+    for i, hd in ipairs(headers) do
+        if i == 1 then hd:SetAttribute("showParty", db.party and true or false) end
+        hd:SetAttribute("fhw", w)
+        hd:SetAttribute("fhh", h)
+        hd:ClearAllPoints()
+        if rows then
+            hd:SetAttribute("point", "LEFT")
+            hd:SetAttribute("xOffset", gap)
+            hd:SetAttribute("yOffset", 0)
+            hd:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(i - 1) * (h + gap))
+        else
+            hd:SetAttribute("point", "TOP")
+            hd:SetAttribute("xOffset", 0)
+            hd:SetAttribute("yOffset", -gap)
+            hd:SetPoint("TOPLEFT", holder, "TOPLEFT", (i - 1) * (w + gap), 0)
+        end
+    end
+    -- Botones ya creados: tamaño nuevo (el encabezado los reacomoda al cambiar un atributo)
+    ScanChildren()
+    for _, btn in ipairs(buttons) do
+        btn:SetWidth(w); btn:SetHeight(h)
+        if not btn.fhClicks then
+            btn.fhClicks = true
+            btn:RegisterForClicks("AnyUp")
+            btn:SetAttribute("*type1", "target")
+            btn:SetAttribute("*type2", "menu")
+        end
+        LayoutCell(btn, w, h, p)
+    end
+    -- Mostrar u ocultar
+    local on = db.enabled
+    for _, hd in ipairs(headers) do
+        if on then hd:Show() else hd:Hide() end
+        -- Un atributo cualquiera fuerza al encabezado a volver a ubicar sus botones
+        hd:SetAttribute("fhLayout", (hd:GetAttribute("fhLayout") or 0) + 1)
+    end
+    -- Tamaño del contenedor (para el recuadro del modo mover)
+    -- (en grupo, una sola fila o columna de 5)
+    local groups = party and 1 or GroupsUsed(mode)
+    if rows then
+        holder:SetWidth(5 * w + 4 * gap)
+        holder:SetHeight(groups * h + (groups - 1) * gap)
+    else
+        holder:SetWidth(groups * w + (groups - 1) * gap)
+        holder:SetHeight(5 * h + 4 * gap)
+    end
+    BlizzParty(db.enabled and db.party and db.hideBlizz)
+    -- Refrescar todo
+    for _, btn in ipairs(buttons) do btn.guid = nil end
+    SyncUnits()
+    if preview then ShowPreview() else HidePreview() end
+end
+
+---------------------------------------------------------------------------
+-- Eventos
+---------------------------------------------------------------------------
+local function UpdateDispel()
+    wipe(myDispel)
+    local t = DISPEL[playerClass or ""]
+    if t then for k in pairs(t) do myDispel[k] = true end end
+end
+
+local HP_EVENTS = { UNIT_HEALTH = true, UNIT_MAXHEALTH = true, UNIT_NAME_UPDATE = true }
+local POWER_EVENTS = { UNIT_MANA = true, UNIT_RAGE = true, UNIT_ENERGY = true, UNIT_FOCUS = true,
+    UNIT_RUNIC_POWER = true, UNIT_MAXMANA = true, UNIT_MAXRAGE = true, UNIT_MAXENERGY = true, UNIT_MAXFOCUS = true,
+    UNIT_MAXRUNIC_POWER = true, UNIT_DISPLAYPOWER = true }
+
+local lastRole = nil
+
+function F:Create()
+    local _, class = UnitClass("player")
+    playerClass = class
+    UpdateDispel()
+    holder = CreateFrame("Frame", "ForeverHUDRaid", UIParent)
+    holder:SetWidth(200)
+    holder:SetHeight(100)
+    holder:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 24, -250)
+    H:RegisterMover("raid", "Marcos de banda", holder, nil, { protected = true })
+    H:ApplyMoverPosition("raid")
+
+    local ev = CreateFrame("Frame")
+    for e in pairs(HP_EVENTS) do ev:RegisterEvent(e) end
+    for e in pairs(POWER_EVENTS) do ev:RegisterEvent(e) end
+    for _, e in ipairs({ "UNIT_AURA", "UNIT_THREAT_SITUATION_UPDATE", "RAID_TARGET_UPDATE", "PLAYER_TARGET_CHANGED",
+        "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED",
+        "PARTY_MEMBER_ENABLE", "PARTY_MEMBER_DISABLE", "PLAYER_TALENT_UPDATE", "PARTY_LEADER_CHANGED",
+        "PLAYER_ROLES_ASSIGNED", "UNIT_PORTRAIT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED" }) do
+        pcall(ev.RegisterEvent, ev, e) -- alguno puede no existir en el cliente
+    end
+    ev:SetScript("OnEvent", function(_, event, unit)
+        if HP_EVENTS[event] then
+            ForGUIDOf(unit, function(btn, c, u) ReadHealth(c, u); DrawHealth(c) end)
+        elseif POWER_EVENTS[event] then
+            ForGUIDOf(unit, function(btn, c, u)
+                if ReadPower(c, u) then LayoutCell(btn, c.w, c.h, c.p); DrawAll(btn) else DrawPower(c) end
+            end)
+        elseif event == "UNIT_AURA" then
+            ForGUIDOf(unit, function(btn, c, u) ReadAura(c, u); DrawAura(c); DrawState(c, btn) end)
+        elseif event == "UNIT_THREAT_SITUATION_UPDATE" then
+            ForGUIDOf(unit, function(btn, c, u) ReadState(c, u); DrawState(c, btn) end)
+        elseif event == "PARTY_MEMBER_ENABLE" or event == "PARTY_MEMBER_DISABLE" or event == "UNIT_PORTRAIT_UPDATE" then
+            if unit then ForGUIDOf(unit, function(btn) FullUpdate(btn) end) end
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            if pending then Layout() end
+        elseif event == "PLAYER_TALENT_UPDATE" or event == "ACTIVE_TALENT_GROUP_CHANGED" then
+            local r = MyRole()
+            if r ~= lastRole then lastRole = r; Layout() end
+        elseif event == "PARTY_MEMBERS_CHANGED" or event == "RAID_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
+            F.lastMode = F.lastMode or "none"
+            local m = Mode() or "none"
+            -- El tamaño cambia al pasar de grupo a banda o de 10 a 25
+            if m ~= F.lastMode then F.lastMode = m; Layout() else ScanChildren() end
+            H:After(0.1, SyncUnits)
+            for _, btn in ipairs(buttons) do if btn.unit then btn.guid = nil end end
+        else
+            -- Objetivo, marcas, roles, lider: cosas de todos
+            for _, btn in ipairs(buttons) do
+                if btn.unit and btn.cell and btn:IsVisible() then
+                    if event == "PLAYER_ROLES_ASSIGNED" then btn.cell.s.role = Role(btn.unit) end
+                    ReadState(btn.cell, btn.unit)
+                    DrawState(btn.cell, btn)
+                end
+            end
+        end
+    end)
+
+    -- Integrantes nuevos, rango y amenaza se repasan seguido
+    local acc, accScan = 0, 0
+    ev:SetScript("OnUpdate", function(_, el)
+        acc = acc + el
+        accScan = accScan + el
+        if acc < 0.2 then return end
+        acc = 0
+        if accScan > 2 then
+            accScan = 0
+            if not InCombatLockdown() then ScanChildren() end
+        end
+        SyncUnits()
+        for _, btn in ipairs(buttons) do
+            local c = btn.cell
+            if btn.unit and c and btn:IsVisible() then
+                local s = c.s
+                local oor, aggro, tgt = s.oor, s.aggro, s.target
+                ReadState(c, btn.unit)
+                if s.oor ~= oor or s.aggro ~= aggro or s.target ~= tgt then DrawState(c, btn) end
+                -- La spec de los demas llega despues (inspeccion o canal del addon)
+                if not s.role then
+                    s.role = Role(btn.unit)
+                    if s.role then DrawState(c, btn) end
+                end
+            end
+        end
+    end)
+
+    -- Si se juega con /reload en combate, los encabezados se crean al salir
+    if InCombatLockdown() then pending = true else Layout() end
+    lastRole = MyRole()
+end
+
+function F:Refresh()
+    if not holder then return end
+    UpdateDispel()
+    Layout()
+    for _, btn in ipairs(buttons) do
+        if btn.unit and btn.cell then FullUpdate(btn) end
+    end
+end
+
+function F:SetPreview(mode)
+    preview = mode
+    if InCombatLockdown() then
+        if mode then ShowPreview() else HidePreview() end
+        return
+    end
+    Layout()
+end
+
+-- En el modo mover, sin grupo, se ve una banda de prueba para ubicarla
+function F:OnMoveMode(on)
+    if on and not Mode() and not preview then
+        F.moverPreview = true
+        F:SetPreview("r25")
+    elseif not on and F.moverPreview then
+        F.moverPreview = nil
+        F:SetPreview(nil)
+    end
+end
+
+---------------------------------------------------------------------------
+-- Comandos
+---------------------------------------------------------------------------
+local function Cmd(arg)
+    arg = arg or ""
+    local a, b = arg:match("^(%S*)%s*(.-)$")
+    if a == "prueba" or a == "test" then
+        local m = (b == "5" and "party") or (b == "10" and "r10") or (b == "40" and "r40") or (b == "25" and "r25")
+        if not m and preview then
+            F.moverPreview = nil
+            F:SetPreview(nil)
+            H:Print("vista previa de los marcos de banda cerrada.")
+            return
+        end
+        m = m or "r25"
+        F.moverPreview = nil
+        F:SetPreview(m)
+        H:Print("vista previa: " .. MODE_NAMES[m] .. ". |cff999999/fhud banda prueba|r otra vez la cierra.")
+    elseif a == "on" or a == "off" or a == "" then
+        local db = DB()
+        if a == "on" then db.enabled = true elseif a == "off" then db.enabled = false else db.enabled = not db.enabled end
+        F:Refresh()
+        H:Print("marcos de grupo y banda " .. (db.enabled and "|cff40ff40activados|r" or "|cffff4040desactivados|r") ..
+            (InCombatLockdown() and " (se aplica al salir de combate)" or ""))
+        if H.Config then H.Config:RefreshAll() end
+    else
+        H:Print("uso: /fhud banda [on|off] o /fhud banda prueba [5|10|25|40]")
+    end
+end
+H.commands["banda"] = Cmd
+H.commands["raid"] = Cmd
+H.commandHelp[#H.commandHelp + 1] = "  /fhud banda          - marcos de grupo y banda (on|off; prueba 5|10|25|40: vista previa)"
+
+---------------------------------------------------------------------------
+-- Pagina de configuracion
+---------------------------------------------------------------------------
+function F:ConfigPages()
+    return { { key = "raidframes", title = "Banda", build = function(C, p)
+        local db = DB
+        local function Set(k) return function(v) db()[k] = v; F:Refresh() end end
+        local editMode = "r25"
+        local sizeSliders = {}
+        local y = 0
+        C:Header(p, 0, y, "Marcos de grupo y banda")
+        y = y - 24
+        C:Check(p, 0, y, "Usar los marcos de ForeverHUD", function() return db().enabled end, Set("enabled"),
+            "Grilla con un grupo por columna, del color de cada clase, con la vida que le falta a cada uno, " ..
+            "el maná, aggro, rango y los debuffs que vos podés limpiar. Clic izquierdo: apuntar; derecho: menú.")
+        C:Check(p, 260, y, "También en grupo (5)", function() return db().party end, Set("party"))
+        y = y - 24
+        C:Check(p, 0, y, "Ocultar los marcos de grupo de Blizzard", function() return db().hideBlizz end,
+            Set("hideBlizz"), "Solo mientras se usan los de ForeverHUD en grupo.")
+        y = y - 34
+
+        C:Dropdown(p, 20, y, "Tamaño de", 120, {
+            { text = MODE_NAMES.party, value = "party" }, { text = MODE_NAMES.r10, value = "r10" },
+            { text = MODE_NAMES.r25, value = "r25" }, { text = MODE_NAMES.r40, value = "r40" },
+        }, function() return editMode end, function(v)
+            editMode = v
+            for _, s in ipairs(sizeSliders) do s:Refresh() end
+            if preview then F:SetPreview(v) end
+        end)
+        C:Button(p, 200, y - 14, 120, "Vista previa", function()
+            if preview == editMode then F:SetPreview(nil) else F.moverPreview = nil; F:SetPreview(editMode) end
+        end, "Muestra una grilla de prueba del tamaño elegido, para verla y ubicarla con el modo mover. " ..
+            "Otro clic la cierra. También: /fhud banda prueba 5|10|25|40.")
+        y = y - 46
+        local function SizeSet(k) return function(v) db().sizes[editMode][k] = v; F:Refresh() end end
+        sizeSliders[1] = C:Slider(p, 0, y, "Ancho", 40, 200, 1, function() return db().sizes[editMode].w end, SizeSet("w"), nil, 150)
+        sizeSliders[2] = C:Slider(p, 170, y, "Alto", 20, 80, 1, function() return db().sizes[editMode].h end, SizeSet("h"), nil, 150)
+        sizeSliders[3] = C:Slider(p, 340, y, "Barra de maná", 2, 16, 1, function() return db().sizes[editMode].p end,
+            SizeSet("p"), nil, 120, "Alto de la barra de recurso. Desde 7 se ven los números.")
+        y = y - 44
+        C:Check(p, 0, y, "Más grande si sos sanador", function() return db().healerBig end, Set("healerBig"),
+            "Según tu spec (el árbol con más puntos): sacerdote Disciplina o Sagrado, paladín Sagrado, " ..
+            "chamán y druida Restauración. Cambia solo al cambiar de spec (fuera de combate).")
+        C:Slider(p, 260, y + 6, "Cuánto", 1, 1.5, 0.05, function() return db().healerScale end, Set("healerScale"),
+            function(v) return floor(v * 100 + 0.5) .. "%" end, 150)
+        y = y - 40
+
+        C:Dropdown(p, 20, y, "En banda", 150, {
+            { text = "Un grupo por columna", value = "columns" }, { text = "Un grupo por fila", value = "rows" },
+        }, function() return db().groupsAs end, Set("groupsAs"))
+        C:Dropdown(p, 260, y, "En grupo", 150, {
+            { text = "En columna", value = "column" }, { text = "En fila", value = "row" },
+        }, function() return db().partyAs end, Set("partyAs"))
+        y = y - 46
+        C:Dropdown(p, 20, y, "Vida", 150, {
+            { text = "Lo que le falta (-3,2k)", value = "missing" }, { text = "Porcentaje", value = "pct" },
+            { text = "Valor", value = "value" }, { text = "Nada", value = "none" },
+        }, function() return db().hpText end, Set("hpText"))
+        C:Dropdown(p, 260, y, "Barra de recurso", 150, {
+            { text = "Solo maná", value = "mana" }, { text = "Todos los recursos", value = "all" },
+            { text = "Ninguna", value = "none" },
+        }, function() return db().power end, Set("power"))
+        y = y - 44
+        C:Check(p, 0, y, "Números sobre la barra de maná", function() return db().powerText end, Set("powerText"),
+            "En grupo, valor y % (8,2k 82%); en banda, solo el %.")
+        C:Check(p, 260, y, "Vida del color de la clase", function() return db().classColor end, Set("classColor"),
+            "Apagado: barra verde oscuro y el nombre del color de la clase.")
+        y = y - 24
+        C:Check(p, 0, y, "Borde rojo con aggro", function() return db().aggro end, Set("aggro"))
+        C:Check(p, 260, y, "Debuffs que podés limpiar", function() return db().dispel end, Set("dispel"),
+            "Ícono del debuff y borde del color del tipo (magia azul, maldición violeta, veneno verde, " ..
+            "enfermedad marrón), solo los que tu clase puede quitar.")
+        y = y - 24
+        C:Check(p, 0, y, "Atenuar fuera de rango", function() return db().range end, Set("range"),
+            "Más lejos que el alcance de las curaciones (unos 40 m) o fuera de vista.")
+        C:Check(p, 260, y, "Marcas de banda", function() return db().raidIcon end, Set("raidIcon"))
+        y = y - 30
+        C:Dropdown(p, 20, y, "Ícono de rol", 150, {
+            { text = "Tanques y sanadores", value = "noDps" }, { text = "Todos", value = "all" },
+            { text = "Ninguno", value = "none" },
+        }, function() return db().role end, Set("role"))
+        C:Text(p, 260, y - 6, "|cff999999El rol sale del buscador de mazmorras, del tanque principal de la banda " ..
+            "o de la spec que ForeverHUD ya conoce.|r", 230)
+    end } }
+end

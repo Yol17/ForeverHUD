@@ -1,4 +1,4 @@
-ForeverHUD v1.19.3 - WotLK 3.3.5a
+ForeverHUD v1.20.1 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -42,6 +42,7 @@ CONFIGURACION
 - Tooltips: nivel de objeto, GearScore de jugadores, a quien apunta.
 - BiS: BiS en el tooltip, tu spec, fase y marcas en el panel de jefes.
 - Marcos: estilo dorado de los marcos de jugador, objetivo y foco.
+- Banda: marcos de grupo y banda (tamaños, mana, aggro, rango, rol).
 - Perfiles: copiar la configuracion de otro personaje tuyo.
 
 BOTON DEL MINIMAPA
@@ -231,6 +232,35 @@ mover andan igual); solo cambia como se ven. Todo se apaga por separado.
   tus buffs, como Renovar o Rejuvenecimiento).
 - Objetivo del objetivo siempre visible.
 
+MARCOS DE GRUPO Y BANDA (pagina Banda, /fhud banda)
+Grilla al estilo Grid, con el mismo estilo que los marcos A: un grupo
+por columna (o por fila), cada uno del color de su clase.
+- Vida: lo que le falta a cada uno (-3,2k), o %, valor o nada.
+  Muerto, Fantasma y Desc. (desconectado) en gris.
+- Mana abajo con numeros: en grupo valor y % (8,2k 82%), en banda solo
+  el %. Se puede mostrar tambien energia, ira y poder runico, o nada.
+- Borde rojo (y una linea roja arriba) si tiene aggro.
+- Debuffs que VOS podes limpiar: icono del debuff con su tiempo y el
+  borde del color del tipo (magia azul, maldicion violeta, veneno
+  verde, enfermedad marron). Sacerdote: magia y enfermedad; paladin:
+  magia, veneno y enfermedad; chaman: veneno, enfermedad y maldicion;
+  druida: maldicion y veneno; mago: maldicion.
+- Borde blanco en tu objetivo. Atenuado si esta fuera de rango.
+- Icono de rol (tanques y sanadores, o todos) y marca de banda. El rol
+  sale del buscador de mazmorras, del tanque principal de la banda o de
+  la spec que ForeverHUD ya conoce de ese jugador.
+- Clic izquierdo: apuntar. Clic derecho: menu del jugador. Funciona con
+  Clique (el clic para curar propio llega en el paso 8b.2).
+- Tamaño propio para grupo, banda de 10, de 25 y de 40 (cambia solo
+  al pasar de uno a otro). Mas grande si sos sanador (segun tu spec).
+- Oculta los marcos de grupo de Blizzard mientras se usan (opcional).
+- Se ubica con el modo mover ("Marcos de banda"); sin grupo, el modo
+  mover muestra una banda de prueba para ubicarla.
+- /fhud banda prueba 5|10|25|40 muestra una grilla de prueba (otra vez
+  /fhud banda prueba la cierra). /fhud banda on|off los prende o apaga.
+- En combate el juego no deja cambiar el tamaño ni el orden: se acomoda
+  al salir de combate (los que entran en combate se ven igual).
+
 TOOLTIPS
 - Objetos: "Nivel de objeto 245" (el juego no lo muestra) y, opcional,
   cuanto suma al GearScore. Borde del color de la calidad.
@@ -416,6 +446,8 @@ COMANDOS
 /fhud marcar       corregir marcas del mapa (/fhud marcar ayuda)
 /fhud editor       arrastrar y borrar marcas del mapa
 /fhud exportar     ver las marcas corregidas y aprendidas
+/fhud banda        marcos de grupo y banda (on|off)
+/fhud banda prueba grilla de prueba (5, 10, 25 o 40)
 
 ERRORES
 Si algo falla, instalar BugGrabber + BugSack y pasar el texto del error.
