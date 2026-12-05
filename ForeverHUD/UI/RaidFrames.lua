@@ -45,6 +45,15 @@ H.defaults.raidframes = {
     classAuras = true,     -- auras de tu clase en cada integrante
     arrow = "auto",        -- flecha hacia el jugador: auto (fuera de rango o con el mouse) | always | never
     distance = true,       -- metros al lado de la flecha (LibRangeCheck-2.0)
+    nameAlign = "left",    -- left | center (nombre y vida)
+    nameScale = 1,         -- tamaño de letra del nombre (x el automatico)
+    hpScale = 1,           -- tamaño de letra de la vida
+    aggroText = false,     -- ">> Nombre <<" con aggro (como VuhDo)
+    dispelBg = true,       -- fondo de la barra del color del debuff que podes limpiar
+    dispelName = false,    -- nombre del color de ese debuff
+    timers = true,         -- segundos que le quedan, en grande, sobre los iconos
+    smart = { rez = true, cleanse = true, brez = true, item = true }, -- clic inteligente (automatico)
+    dispelShow = "auto",   -- auto | mine | all: que debuffs se muestran (auto: todos si tu clase no limpia nada)
     rangeSpell = "auto",   -- "auto" (unos 40 m) | "spell:<id>" | "name:<nombre>": fuera de rango segun ese hechizo
     -- Clic para curar: [modificador .. boton] = "target" | "menu" | "none" | "spell:<id>"
     clicks = { ["1"] = "target", ["2"] = "menu" },
@@ -123,6 +132,25 @@ local CLICK_PRESETS = {
         ["ctrl-2"] = 2893, ["alt-2"] = 18562, ["shift-3"] = 48438, ["ctrl-3"] = 50464 },
 }
 
+-- Clic inteligente (automatico, en todos los clics): resucitar fuera de combate,
+-- resucitar en combate y limpiar. cleanse: por tipo de debuff, el primero que conozcas.
+local SMART = {
+    PRIEST      = { rez = 2006, cleanse = { Magic = { 527 }, Disease = { 552, 528 } } },
+    PALADIN     = { rez = 7328, cleanse = { Magic = { 4987 }, Poison = { 4987, 1152 }, Disease = { 4987, 1152 } } },
+    SHAMAN      = { rez = 2008, cleanse = { Poison = { 51886, 526 }, Disease = { 51886, 526 }, Curse = { 51886 } } },
+    DRUID       = { rez = 50769, brez = 20484, cleanse = { Curse = { 2782 }, Poison = { 2893, 8946 } } },
+    DEATHKNIGHT = { brez = 61999 },
+    MAGE        = { cleanse = { Curse = { 475 } } },
+}
+-- Objetos de ingenieria que resucitan (cualquier clase): Navaja del ejercito gnomico,
+-- Cables de arranque goblin XL y Cables de arranque goblin
+local REZ_ITEMS = { 40772, 18587, 7148 }
+local function RezItem()
+    for _, id in ipairs(REZ_ITEMS) do
+        if GetItemCount(id) > 0 then return id end
+    end
+end
+
 local HealComm = LibStub and LibStub("LibHealComm-4.0", true)
 local RangeCheck = LibStub and LibStub("LibRangeCheck-2.0", true)
 local ARROW_TEX = "Interface\\AddOns\\ForeverHUD\\Media\\Arrow"
@@ -177,6 +205,63 @@ local function SpellOf(v)
 end
 F.SpellOf = SpellOf
 
+-- Datos del clic inteligente (se calculan una vez por cambio de configuracion)
+local smartCache
+local function Smart()
+    if smartCache then return smartCache end
+    local def = SMART[playerClass or ""] or {}
+    local opt = DB().smart
+    local known = F.KnownNames()
+    local function K(id) local n = GetSpellInfo(id); return n and known[n] and n end
+    local sc = { cleanse = {} }
+    sc.rez = opt.rez and def.rez and K(def.rez)
+    sc.brez = opt.brez and def.brez and K(def.brez)
+    sc.itemId = opt.item and RezItem()
+    sc.item = sc.itemId and ("item:" .. sc.itemId)
+    if opt.cleanse and def.cleanse then
+        for dtype, ids in pairs(def.cleanse) do
+            for _, id in ipairs(ids) do
+                local n = K(id)
+                if n then sc.cleanse[dtype] = n; break end
+            end
+        end
+    end
+    smartCache = sc
+    return sc
+end
+F.SmartData = Smart
+
+-- Un clic con hechizo (o el izquierdo, que apunta) pasa a ser una macro que primero
+-- mira si el jugador abajo del mouse esta muerto: fuera de combate lo resucita; en
+-- combate (solo en clics con hechizo) usa la resurreccion de combate. Si tu clase no
+-- tiene, usa la Navaja del ejercito gnomico o los Cables de arranque (si los tenes).
+local function SmartWrap(action, spellName)
+    local sc = Smart()
+    local lines, parts = {}, {}
+    -- Resucitar con objeto donde no haya hechizo
+    if sc.item then
+        local cond
+        local combatOK = spellName and not sc.brez
+        local outOK = not sc.rez
+        if combatOK and outOK then cond = "[target=mouseover,dead]"
+        elseif combatOK then cond = "[target=mouseover,dead,combat]"
+        elseif outOK then cond = "[target=mouseover,dead,nocombat]" end
+        if cond then lines[#lines + 1] = "/use " .. cond .. " " .. sc.item end
+    end
+    if spellName and sc.brez then parts[#parts + 1] = "[target=mouseover,dead,combat] " .. sc.brez end
+    if sc.rez then parts[#parts + 1] = "[target=mouseover,dead,nocombat] " .. sc.rez end
+    if #lines == 0 and #parts == 0 then return nil end
+    if spellName then
+        parts[#parts + 1] = "[target=mouseover,nodead] " .. spellName
+        lines[#lines + 1] = "/cast " .. table.concat(parts, "; ")
+        return table.concat(lines, "\n")
+    end
+    -- Clic que apunta: apunta igual y, si esta muerto y no hay combate, resucita
+    table.insert(lines, 1, "/target mouseover")
+    if #parts > 0 then lines[#lines + 1] = "/cast " .. table.concat(parts, "; ") end
+    return table.concat(lines, "\n")
+end
+
 -- Lista de { atributo, valor } segun la configuracion. Primero los comodines
 -- (cualquier tecla + izquierdo apunta, + derecho abre el menu), despues lo propio.
 function F.ClickAttributes()
@@ -185,8 +270,17 @@ function F.ClickAttributes()
     for _, m in ipairs(MODS) do
         for b = 1, 5 do
             local v = cl[m .. b]
-            if v == "target" or v == "menu" then
+            if v == "smart" then v = (m == "" and b == 1) and "target" or nil end -- de la v1.21.5
+            local wrap
+            if v == "target" and m == "" and b == 1 then wrap = SmartWrap("target") end
+            if wrap then
+                out[#out + 1] = { m .. "type" .. b, "macro" }
+                out[#out + 1] = { m .. "macrotext" .. b, wrap }
+            elseif v == "target" or v == "menu" then
                 out[#out + 1] = { m .. "type" .. b, v }
+            elseif v == "rezitem" then
+                out[#out + 1] = { m .. "type" .. b, "macro" }
+                out[#out + 1] = { m .. "macrotext" .. b, "/use [target=mouseover] item:" .. (RezItem() or 40772) }
             elseif v == "none" then
                 -- Una macro vacia: el clic no hace nada
                 out[#out + 1] = { m .. "type" .. b, "macro" }
@@ -194,8 +288,14 @@ function F.ClickAttributes()
             elseif type(v) == "string" and (v:match("^spell:") or v:match("^name:")) then
                 local name = SpellOf(v)
                 if name then
-                    out[#out + 1] = { m .. "type" .. b, "spell" }
-                    out[#out + 1] = { m .. "spell" .. b, name }
+                    local sw = SmartWrap("spell", name)
+                    if sw then
+                        out[#out + 1] = { m .. "type" .. b, "macro" }
+                        out[#out + 1] = { m .. "macrotext" .. b, sw }
+                    else
+                        out[#out + 1] = { m .. "type" .. b, "spell" }
+                        out[#out + 1] = { m .. "spell" .. b, name }
+                    end
                 end
             end
         end
@@ -210,9 +310,43 @@ function F.RangeSpell()
     return rangeName
 end
 
+-- Hechizos que conoces (por nombre, desde el libro)
+function F.KnownNames()
+    local t = {}
+    local book = BOOKTYPE_SPELL or "spell"
+    for tab = 1, (GetNumSpellTabs and GetNumSpellTabs() or 0) do
+        local _, _, offset, num = GetSpellTabInfo(tab)
+        for i = offset + 1, offset + num do
+            local n = GetSpellName(i, book)
+            if n then t[n] = true end
+        end
+    end
+    return t
+end
+
+-- Limpiar con el clic izquierdo: fuera de combate, si el jugador tiene un debuff que
+-- podes quitar, el clic izquierdo lo limpia. Al entrar en combate vuelve a lo normal
+-- (el juego no deja cambiarlo en combate).
+function F.SmartCleanse(btn)
+    if InCombatLockdown() or not btn.cell then return end
+    local dt = btn.cell.s.dType
+    local spell = dt and myDispel[dt] and Smart().cleanse[dt]
+    if spell and not btn.cell.s.dead then
+        if btn.fhCleanse ~= spell then
+            btn.fhCleanse = spell
+            btn:SetAttribute("type1", "spell")
+            btn:SetAttribute("spell1", spell)
+        end
+    elseif btn.fhCleanse then
+        btn.fhCleanse = nil
+        F.ApplyClicks(btn)
+    end
+end
+
 -- Solo fuera de combate
 function F.ApplyClicks(btn)
     if InCombatLockdown() then return end
+    btn.fhCleanse = nil
     for _, m in ipairs(MODS) do
         for b = 1, 5 do
             btn:SetAttribute(m .. "type" .. b, nil)
@@ -266,6 +400,7 @@ local function NewBar(parent)
     b.bg:SetTexture(H.BAR_TEX)
     b.SetColor = function(self, r, g, bl, dim)
         self:SetStatusBarColor(r, g, bl)
+        self.cr, self.cg, self.cb = r, g, bl
         dim = dim or 0.22
         self.bg:SetVertexColor(r * dim, g * dim, bl * dim, 0.95)
     end
@@ -295,6 +430,15 @@ local function BuildCell(btn)
     c.name = Font(over, 10)
     c.status = Font(over, 9)
     c.ptext = Font(over, 8)
+    -- Aggro: marco rojo grueso por fuera de la celda, que late
+    c.glow = CreateFrame("Frame", nil, c)
+    c.glow:SetPoint("TOPLEFT", c, "TOPLEFT", -2, 2)
+    c.glow:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 2, -2)
+    c.glow:SetFrameLevel(c:GetFrameLevel() + 6) -- encima del borde dorado (solo borde, sin fondo)
+    c.glow:SetBackdrop({ edgeFile = H.BORDER, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    c.glow:SetBackdropBorderColor(1, 0.1, 0.05, 1)
+    c.glow:EnableMouse(false)
+    c.glow:Hide()
     c.aggro = over:CreateTexture(nil, "ARTWORK")
     c.aggro:SetTexture(H.FLAT)
     c.aggro:SetVertexColor(1, 0.1, 0.1, 0.9)
@@ -327,6 +471,8 @@ local function BuildCell(btn)
     d.cd:SetReverse(true)
     d.cd.noCooldownCount = true -- que OmniCC y parecidos no le pongan numeros
     d.count = Font(d, 9, "RIGHT")
+    d.timer = Font(d, 11, "CENTER")
+    d.timer:SetPoint("CENTER", d, "CENTER", 0, 0)
     d.count:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", 1, 0)
     d:Hide()
     c.debuff = d
@@ -348,6 +494,8 @@ local function BuildCell(btn)
         a.cd:SetReverse(true)
         a.cd.noCooldownCount = true
         a.count = Font(a, 8, "RIGHT")
+        a.timer = Font(a, 9, "CENTER")
+        a.timer:SetPoint("CENTER", a, "CENTER", 1, 0)
         a.count:SetPoint("BOTTOMRIGHT", a, "BOTTOMRIGHT", 2, -1)
         a:Hide()
         c.ca[i] = a
@@ -375,18 +523,29 @@ local function LayoutCell(btn, w, h, p)
     local hb = c.health
     local hh = max(4, h - 6 - (showP and (ph + 1) or 0))
     -- Dos renglones alineados a la izquierda: nombre arriba, vida abajo (mas chica)
+    local db = DB()
     local fs = h >= 40 and 11 or (h >= 32 and 10 or 9)
+    local nfs = max(6, floor(fs * (db.nameScale or 1) + 0.5))
+    local hfs = max(6, floor(max(8, fs - 1) * (db.hpScale or 1) + 0.5))
     local ic = h >= 36 and 12 or 10
-    c.ic, c.fs = ic, fs
-    c.name:SetFont(H.FONT, fs, "OUTLINE")
-    c.status:SetFont(H.FONT, max(8, fs - 1), "OUTLINE")
-    c.name:SetJustifyH("LEFT")
-    c.status:SetJustifyH("LEFT")
+    local center = db.nameAlign == "center"
+    c.ic, c.fs, c.center = ic, fs, center
+    c.name:SetFont(H.FONT, nfs, "OUTLINE")
+    c.status:SetFont(H.FONT, hfs, "OUTLINE")
+    c.name:SetJustifyH(center and "CENTER" or "LEFT")
+    c.status:SetJustifyH(center and "CENTER" or "LEFT")
     c.name:ClearAllPoints(); c.status:ClearAllPoints()
-    c.name:SetHeight(fs + 2)
-    c.name:SetPoint("TOPLEFT", hb, "TOPLEFT", 3, -2)
-    c.name:SetWidth(max(20, w - 12))
-    c.status:SetPoint("BOTTOMLEFT", hb, "BOTTOMLEFT", 3, hh >= 24 and 3 or 1)
+    c.name:SetHeight(nfs + 2)
+    if center then
+        -- Centrados: el nombre un poco arriba del medio y la vida abajo
+        c.name:SetPoint("CENTER", hb, "CENTER", 0, hh >= 24 and floor(hfs / 2) + 1 or 3)
+        c.name:SetWidth(max(20, w - 2 * ic - 8))
+        c.status:SetPoint("TOP", c.name, "BOTTOM", 0, 0)
+    else
+        c.name:SetPoint("TOPLEFT", hb, "TOPLEFT", 3, -2)
+        c.name:SetWidth(max(20, w - 12))
+        c.status:SetPoint("BOTTOMLEFT", hb, "BOTTOMLEFT", 3, hh >= 24 and 3 or 1)
+    end
     c.nameOff = nil -- DrawState lo corre si se ve el rol
     c.ptext:ClearAllPoints()
     c.ptext:SetPoint("CENTER", c.power, "CENTER", 0, 0)
@@ -394,7 +553,7 @@ local function LayoutCell(btn, w, h, p)
     c.aggro:ClearAllPoints()
     c.aggro:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, 0)
     c.aggro:SetPoint("TOPRIGHT", hb, "TOPRIGHT", 0, 0)
-    c.aggro:SetHeight(2)
+    c.aggro:SetHeight(3)
     c.role:ClearAllPoints()
     c.role:SetPoint("TOPLEFT", hb, "TOPLEFT", 2, -2)
     c.role:SetWidth(ic); c.role:SetHeight(ic)
@@ -421,12 +580,14 @@ local function LayoutCell(btn, w, h, p)
             a:SetPoint("RIGHT", c.ca[i - 1], "LEFT", -1, 0)
         end
         a.count:SetFont(H.FONT, max(7, floor(as * 0.6)), "OUTLINE")
+        a.timer:SetFont(H.FONT, max(8, floor(as * 0.75)), "OUTLINE")
     end
     local ds = max(12, min(22, floor(hh * 0.6)))
     c.debuff:ClearAllPoints()
     c.debuff:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -1, 1)
     c.debuff:SetWidth(ds); c.debuff:SetHeight(ds)
     c.debuff.count:SetFont(H.FONT, max(7, floor(ds * 0.5)), "OUTLINE")
+    c.debuff.timer:SetFont(H.FONT, max(9, floor(ds * 0.7)), "OUTLINE")
 end
 
 ---------------------------------------------------------------------------
@@ -455,6 +616,38 @@ local function DrawHeal(c)
     c.heal:Show()
 end
 
+-- Nombre: con ">> <<" si tiene aggro (opcional) y del color del debuff que podes limpiar (opcional)
+function F.DrawName(c)
+    local s, db = c.s, DB()
+    local name = s.name or ""
+    if s.aggro and db.aggroText and not s.dead then name = ">>" .. name .. "<<" end
+    c.name:SetText(name)
+    local col = s.dType and db.dispel and db.dispelName and DEBUFF_COLOR[s.dType]
+    if s.off or s.dead then
+        c.name:SetTextColor(0.6, 0.6, 0.6)
+    elseif col then
+        c.name:SetTextColor(min(1, col[1] + 0.35), min(1, col[2] + 0.35), min(1, col[3] + 0.35))
+    elseif db.classColor then
+        c.name:SetTextColor(1, 1, 1)
+    else
+        c.name:SetTextColor(ClassRGB(s.class))
+    end
+end
+
+-- Fondo de la barra de vida del color del debuff que podes limpiar (como VuhDo)
+function F.DrawTint(c)
+    local s, db = c.s, DB()
+    local col = s.dType and db.dispel and db.dispelBg and DEBUFF_COLOR[s.dType]
+    if col and not s.dead and not s.off then
+        c.health.bg:SetVertexColor(col[1] * 0.75, col[2] * 0.75, col[3] * 0.75, 1)
+        c.tinted = true
+    elseif c.tinted then
+        c.tinted = nil
+        local r, g, b = c.health.cr or 0.5, c.health.cg or 0.5, c.health.cb or 0.5
+        c.health.bg:SetVertexColor(r * 0.22, g * 0.22, b * 0.22, 0.95)
+    end
+end
+
 local function DrawHealth(c)
     local s, db = c.s, DB()
     local hb = c.health
@@ -472,15 +665,7 @@ local function DrawHealth(c)
             hb:SetColor(0.15, 0.55, 0.2, 0.3)
         end
     end
-    -- Nombre
-    c.name:SetText(s.name or "")
-    if s.off or s.dead then
-        c.name:SetTextColor(0.6, 0.6, 0.6)
-    elseif db.classColor then
-        c.name:SetTextColor(1, 1, 1)
-    else
-        c.name:SetTextColor(ClassRGB(s.class))
-    end
+    F.DrawName(c)
     -- Estado o vida
     local txt = ""
     if s.off then
@@ -503,6 +688,8 @@ local function DrawHealth(c)
         end
     end
     c.status:SetText(txt)
+    c.tinted = true -- SetColor piso el fondo: se vuelve a calcular
+    F.DrawTint(c)
     DrawHeal(c)
 end
 
@@ -533,6 +720,24 @@ local function DrawPower(c)
     end
 end
 
+-- Segundos que le quedan a un icono, en grande (rojo en los ultimos 3)
+function F.Timer(ic)
+    local left = ic.exp and DB().timers and (ic.exp - GetTime())
+    if not left or left <= 0 then ic.timer:SetText(""); return end
+    if left >= 60 then
+        ic.timer:SetText(floor(left / 60 + 0.5) .. "m")
+        ic.timer:SetTextColor(1, 1, 1)
+    else
+        ic.timer:SetText(tostring(floor(left + 0.99)))
+        if left < 3 then ic.timer:SetTextColor(1, 0.3, 0.25) else ic.timer:SetTextColor(1, 1, 1) end
+    end
+end
+
+local function TickTimers(c)
+    if c.debuff:IsShown() and c.debuff.exp then F.Timer(c.debuff) end
+    for _, a in ipairs(c.ca) do if a:IsShown() and a.exp then F.Timer(a) end end
+end
+
 local function DrawAura(c)
     local s, d = c.s, c.debuff
     if s.dIcon and DB().dispel then
@@ -546,6 +751,8 @@ local function DrawAura(c)
             d.cd:Hide()
         end
         d.count:SetText((s.dCount and s.dCount > 1) and s.dCount or "")
+        d.exp = (s.dDur and s.dDur > 0) and s.dExp or nil
+        F.Timer(d)
         d:Show()
     else
         d:Hide()
@@ -563,6 +770,8 @@ local function DrawAura(c)
                 a.cd:Hide()
             end
             a.count:SetText((e.count and e.count > 1) and e.count or "")
+            a.exp = (e.dur and e.dur > 0) and e.exp or nil
+            F.Timer(a)
             -- Las que no son tuyas (Alma debilitada, Abstencion) con borde rojo
             if e.harm then a:SetBackdropBorderColor(0.9, 0.15, 0.1, 1) else a:SetBackdropBorderColor(0, 0, 0, 1) end
             a:Show()
@@ -585,7 +794,9 @@ local function DrawState(c, btn)
     else
         c:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.55)
     end
-    if s.aggro and db.aggro and not s.dead then c.aggro:Show() else c.aggro:Hide() end
+    if s.aggro and db.aggro and not s.dead then c.aggro:Show(); c.glow:Show() else c.aggro:Hide(); c.glow:Hide() end
+    F.DrawName(c)
+    F.DrawTint(c)
     -- Rol
     local r = s.role
     local mode = db.role
@@ -596,9 +807,9 @@ local function DrawState(c, btn)
     else
         c.role:Hide()
     end
-    -- El nombre empieza despues del icono de rol (si se ve)
+    -- El nombre empieza despues del icono de rol (si se ve; alineado a la izquierda)
     local off = c.role:IsShown() and ((c.ic or 10) + 4) or 3
-    if c.nameOff ~= off then
+    if not c.center and c.nameOff ~= off then
         c.nameOff = off
         c.name:ClearAllPoints()
         c.name:SetPoint("TOPLEFT", c.health, "TOPLEFT", off, -2)
@@ -757,11 +968,13 @@ local function ReadAura(c, unit)
     local s = c.s
     ReadClassAuras(c, unit)
     s.dIcon, s.dType, s.dCount, s.dDur, s.dExp = nil, nil, nil, nil, nil
-    if not DB().dispel or not next(myDispel) then return end
+    if not DB().dispel then return end
+    local mode = DB().dispelShow
+    local all = mode == "all" or (mode == "auto" and not next(myDispel))
     for i = 1, 40 do
         local name, _, icon, count, dtype, dur, exp = UnitDebuff(unit, i)
         if not name then break end
-        if dtype and myDispel[dtype] then
+        if dtype and DEBUFF_COLOR[dtype] and (all or myDispel[dtype]) then
             s.dIcon, s.dType, s.dCount, s.dDur, s.dExp = icon, dtype, count, dur, exp
             return
         end
@@ -938,6 +1151,7 @@ local function FullUpdate(btn)
     ReadHealth(c, unit)
     if ReadPower(c, unit) then LayoutCell(btn, c.w, c.h, c.p) end
     ReadAura(c, unit)
+    if DB().smart.cleanse then F.SmartCleanse(btn) end
     ReadHeal(c, unit)
     c.s.role = Role(unit)
     ReadState(c, unit)
@@ -1247,7 +1461,8 @@ function F:Create()
     for _, e in ipairs({ "UNIT_AURA", "UNIT_THREAT_SITUATION_UPDATE", "RAID_TARGET_UPDATE", "PLAYER_TARGET_CHANGED",
         "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED",
         "PARTY_MEMBER_ENABLE", "PARTY_MEMBER_DISABLE", "PLAYER_TALENT_UPDATE", "PARTY_LEADER_CHANGED",
-        "PLAYER_ROLES_ASSIGNED", "UNIT_PORTRAIT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED" }) do
+        "PLAYER_ROLES_ASSIGNED", "UNIT_PORTRAIT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED",
+        "PLAYER_REGEN_DISABLED", "LEARNED_SPELL_IN_TAB", "BAG_UPDATE" }) do
         pcall(ev.RegisterEvent, ev, e) -- alguno puede no existir en el cliente
     end
     ev:SetScript("OnEvent", function(_, event, unit)
@@ -1258,13 +1473,32 @@ function F:Create()
                 if ReadPower(c, u) then LayoutCell(btn, c.w, c.h, c.p); DrawAll(btn) else DrawPower(c) end
             end)
         elseif event == "UNIT_AURA" then
-            ForGUIDOf(unit, function(btn, c, u) ReadAura(c, u); DrawAura(c); DrawState(c, btn) end)
+            ForGUIDOf(unit, function(btn, c, u)
+                ReadAura(c, u); DrawAura(c); DrawState(c, btn)
+                if DB().smart.cleanse then F.SmartCleanse(btn) end
+            end)
         elseif event == "UNIT_THREAT_SITUATION_UPDATE" then
             ForGUIDOf(unit, function(btn, c, u) ReadState(c, u); DrawState(c, btn) end)
         elseif event == "PARTY_MEMBER_ENABLE" or event == "PARTY_MEMBER_DISABLE" or event == "UNIT_PORTRAIT_UPDATE" then
             if unit then ForGUIDOf(unit, function(btn) FullUpdate(btn) end) end
+        elseif event == "PLAYER_REGEN_DISABLED" then
+            -- Justo antes del combate todavia se pueden cambiar los botones: el clic
+            -- izquierdo que limpiaba vuelve a lo normal
+            for _, btn in ipairs(buttons) do
+                if btn.fhCleanse then btn.fhCleanse = nil; F.ApplyClicks(btn) end
+            end
+        elseif event == "BAG_UPDATE" then
+            -- Si conseguis (o sacas) la Navaja o los Cables, se rearman los clics
+            if DB().smart.item and (RezItem() or false) ~= (F.lastRezItem or false) then
+                F.lastRezItem = RezItem()
+                smartCache = nil
+                if InCombatLockdown() then pending = true else Layout() end
+            end
+        elseif event == "LEARNED_SPELL_IN_TAB" then
+            if InCombatLockdown() then pending = true else F:Refresh() end
         elseif event == "PLAYER_REGEN_ENABLED" then
-            if pending then Layout() end
+            if pending then smartCache = nil; Layout() end
+            for _, btn in ipairs(buttons) do if btn.unit and DB().smart.cleanse then F.SmartCleanse(btn) end end
         elseif event == "PLAYER_TALENT_UPDATE" or event == "ACTIVE_TALENT_GROUP_CHANGED" then
             local r = MyRole()
             if r ~= lastRole then lastRole = r; Layout() end
@@ -1309,7 +1543,18 @@ function F:Create()
 
     -- Integrantes nuevos, rango y amenaza se repasan seguido
     local acc, accScan, accArrow, accMap = 0, 0, 0, 0
+    local pulse = 0
     ev:SetScript("OnUpdate", function(_, el)
+        -- El marco de aggro late (entre 50% y 100%)
+        pulse = pulse + el
+        local pa = 0.75 + 0.25 * math.sin(pulse * 6)
+        for _, btn in ipairs(buttons) do
+            local c = btn.cell
+            if c and c.glow:IsShown() then c.glow:SetAlpha(pa) end
+        end
+        for _, b in ipairs(previewButtons) do
+            if b.cell and b.cell.glow:IsShown() then b.cell.glow:SetAlpha(pa) end
+        end
         acc = acc + el
         accScan = accScan + el
         accArrow = accArrow + el
@@ -1339,6 +1584,10 @@ function F:Create()
             if not InCombatLockdown() then ScanChildren() end
         end
         SyncUnits()
+        if DB().timers then
+            for _, btn in ipairs(buttons) do if btn.cell and btn:IsVisible() then TickTimers(btn.cell) end end
+            for _, b in ipairs(previewButtons) do if b.cell and b:IsVisible() then TickTimers(b.cell) end end
+        end
         for _, btn in ipairs(buttons) do
             local c = btn.cell
             if btn.unit and c and btn:IsVisible() then
@@ -1362,6 +1611,7 @@ end
 
 function F:Refresh()
     if not holder then return end
+    smartCache = nil
     UpdateDispel()
     Layout()
     for _, btn in ipairs(buttons) do
@@ -1473,6 +1723,11 @@ local function ActionText(v)
     if v == "target" then return "Apuntar" end
     if v == "menu" then return "Menú" end
     if v == "none" then return "Nada" end
+    if v == "smart" then return "Apuntar" end
+    if v == "rezitem" then
+        local _, _, _, _, _, _, _, _, _, icon = GetItemInfo(RezItem() or 40772)
+        return (icon and ("|T" .. icon .. ":14|t ") or "") .. "Navaja / Cables"
+    end
     if v == "auto" then return "Automático (40 m)" end
     local name = SpellOf(v)
     if not name then return "?" end
@@ -1590,7 +1845,8 @@ local function SpellDropdown(p, x, y, label, width, fixed, get, set)
     return dd
 end
 
-local CLICK_FIXED = { { "Apuntar", "target" }, { "Menú", "menu" }, { "Nada", "none" } }
+local CLICK_FIXED = { { "Apuntar", "target" }, { "Menú", "menu" }, { "Nada", "none" },
+    { "Resucitar con Navaja gnómica o Cables", "rezitem" } }
 local function ClickDropdown(C, p, x, y, key, label, onSet)
     return SpellDropdown(p, x, y, label, 110, CLICK_FIXED,
         function() return DB().clicks[key] end,
@@ -1614,12 +1870,12 @@ function BuildClicks(C, p)
             local label = (m == "" and "Clic " or (MOD_NAMES[m] .. " + ")) .. BTN_NAMES[b]
             dds[#dds + 1] = ClickDropdown(C, p, (b - 1) * 150 + 4, y, m .. b, label, Changed)
         end
-        y = y - 44
+        y = y - 40
     end
     for b = 4, 5 do
         dds[#dds + 1] = ClickDropdown(C, p, (b - 4) * 150 + 4, y, tostring(b), "Clic " .. BTN_NAMES[b], Changed)
     end
-    y = y - 50
+    y = y - 44
     C:Button(p, 0, y, 170, "Sugeridos para tu clase", function()
         local pre = CLICK_PRESETS[playerClass or ""]
         if not pre then H:Print("no hay clics sugeridos para tu clase.") return end
@@ -1641,7 +1897,34 @@ function BuildClicks(C, p)
     end, "Vuelve a: clic izquierdo apunta, derecho abre el menú.")
     y = y - 30
     C:Text(p, 0, y, "|cff999999Con Clique también andan: ForeverHUD le avisa cuáles son sus marcos.|r")
-    y = y - 26
+    y = y - 22
+    C:Header(p, 0, y, "Clic inteligente (automático, en todos los clics)")
+    y = y - 22
+    local function SmartSet(k) return function(v) DB().smart[k] = v; Changed() end end
+    C:Check(p, 0, y, "Resucitar", function() return DB().smart.rez end, SmartSet("rez"),
+        "Fuera de combate, cualquier clic sobre un muerto (también el izquierdo, que además lo apunta) " ..
+        "lanza tu resurrección.")
+    C:Check(p, 120, y, "Limpiar", function() return DB().smart.cleanse end, SmartSet("cleanse"),
+        "Fuera de combate, el clic izquierdo sobre alguien con un debuff que podés quitar lanza tu " ..
+        "disipación (Disipar magia, Limpiar, Limpiar espíritu, Remover maldición...). En combate el " ..
+        "juego no deja cambiar el clic: ahí usá un clic con tu disipación.")
+    C:Check(p, 230, y, "Resucitar en combate", function() return DB().smart.brez end, SmartSet("brez"),
+        "En combate, los clics con hechizo sobre un muerto lanzan Renacer (druida) o Reanimar aliado " ..
+        "(caballero de la muerte). El clic izquierdo solo no, para no gastarlo sin querer.")
+    C:Check(p, 390, y, "Navaja", function() return DB().smart.item end, SmartSet("item"),
+        "Si tenés la Navaja del ejército gnómico o los Cables de arranque goblin (ingeniería), resucita " ..
+        "con eso donde tu clase no tiene resurrección: fuera de combate con cualquier clic y en combate " ..
+        "con los clics con hechizo. También se puede poner en un clic: \"Resucitar con Navaja gnómica o Cables\".")
+    y = y - 22
+    C:Button(p, 0, y, 60, "Ver", function()
+        local sc = Smart()
+        local t = {}
+        for k, v in pairs(sc.cleanse) do t[#t + 1] = k .. ": " .. v end
+        local item = sc.itemId and (GetItemInfo(sc.itemId) or sc.item) or "no"
+        H:Print("clic inteligente: resucitar " .. (sc.rez or "no") .. ", en combate " .. (sc.brez or "no") ..
+            ", objeto " .. item .. ", limpiar " .. (#t > 0 and table.concat(t, ", ") or "no"))
+    end, "Muestra en el chat qué hechizos y objetos usa.")
+    y = y - 22
     C:Header(p, 0, y, "Alcance y flecha")
     y = y - 26
     SpellDropdown(p, 4, y, "Fuera de rango según", 160, { { "Automático (40 m)", "auto" } },
@@ -1649,7 +1932,7 @@ function BuildClicks(C, p)
     C:Text(p, 220, y - 4, "|cff999999El marco se atenúa (y la flecha se pone roja) cuando ese hechizo no " ..
         "llega. Elegí tu curación o, si no curás, uno que se lance sobre aliados (por ejemplo Secretos del " ..
         "oficio, 20 m).|r", 236)
-    y = y - 58
+    y = y - 50
     C:Dropdown(p, 20, y, "Flecha hacia el jugador", 160, {
         { text = "Fuera de rango o con el mouse", value = "auto" }, { text = "Siempre", value = "always" },
         { text = "Nunca", value = "never" },
@@ -1661,36 +1944,47 @@ function BuildClicks(C, p)
 end
 
 function F:ConfigPages()
+    local function Pct(v) return floor(v * 100 + 0.5) .. "%" end
     return { { key = "raidframes", title = "Banda", build = function(C, p)
         local db = DB
         local function Set(k) return function(v) db()[k] = v; F:Refresh() end end
-        local editMode = "r25"
+        local editMode = Mode() or "party"
         local sizeSliders = {}
         local y = 0
         C:Header(p, 0, y, "Marcos de grupo y banda")
         y = y - 24
         C:Check(p, 0, y, "Usar los marcos de ForeverHUD", function() return db().enabled end, Set("enabled"),
-            "Grilla con un grupo por columna, del color de cada clase, con la vida que le falta a cada uno, " ..
+            "Grilla con un grupo por columna, del color de cada clase, con la vida, " ..
             "el maná, aggro, rango y los debuffs que vos podés limpiar. Clic izquierdo: apuntar; derecho: menú.")
         C:Check(p, 260, y, "También en grupo (5)", function() return db().party end, Set("party"))
         y = y - 24
         C:Check(p, 0, y, "Ocultar los marcos de grupo de Blizzard", function() return db().hideBlizz end,
             Set("hideBlizz"), "Solo mientras se usan los de ForeverHUD en grupo.")
-        y = y - 34
-
-        C:Dropdown(p, 20, y, "Tamaño de", 120, {
+        y = y - 30
+        C:Header(p, 0, y, "Tamaño")
+        y = y - 24
+        local modeDD = C:Dropdown(p, 20, y, "Tamaño de", 120, {
             { text = MODE_NAMES.party, value = "party" }, { text = MODE_NAMES.r10, value = "r10" },
             { text = MODE_NAMES.r25, value = "r25" }, { text = MODE_NAMES.r40, value = "r40" },
         }, function() return editMode end, function(v)
             editMode = v
-            for _, s in ipairs(sizeSliders) do s:Refresh() end
+            for _, sl in ipairs(sizeSliders) do sl:Refresh() end
             if preview then F:SetPreview(v) end
         end)
-        C:Button(p, 200, y - 14, 120, "Vista previa", function()
+        local nowText = C:Text(p, 200, y - 2, "", 260)
+        C:Button(p, 200, y - 16, 120, "Vista previa", function()
             if preview == editMode then F:SetPreview(nil) else F.moverPreview = nil; F:SetPreview(editMode) end
         end, "Muestra una grilla de prueba del tamaño elegido, para verla y ubicarla con el modo mover. " ..
             "Otro clic la cierra. También: /fhud banda prueba 5|10|25|40.")
-        y = y - 46
+        -- Al abrir la pagina se edita el tamaño que estas viendo
+        p.onShow = function()
+            local m = Mode()
+            if m and not preview then editMode = m end
+            nowText:SetText("|cff999999Ahora estás en: |r" .. (m and MODE_NAMES[m] or "sin grupo"))
+            if modeDD.Refresh then modeDD.Refresh() end
+            for _, sl in ipairs(sizeSliders) do sl:Refresh() end
+        end
+        y = y - 48
         local function SizeSet(k) return function(v) db().sizes[editMode][k] = v; F:Refresh() end end
         sizeSliders[1] = C:Slider(p, 0, y, "Ancho", 40, 200, 1, function() return db().sizes[editMode].w end, SizeSet("w"), nil, 150)
         sizeSliders[2] = C:Slider(p, 170, y, "Alto", 20, 80, 1, function() return db().sizes[editMode].h end, SizeSet("h"), nil, 150)
@@ -1700,10 +1994,11 @@ function F:ConfigPages()
         C:Check(p, 0, y, "Más grande si sos sanador", function() return db().healerBig end, Set("healerBig"),
             "Según tu spec (el árbol con más puntos): sacerdote Disciplina o Sagrado, paladín Sagrado, " ..
             "chamán y druida Restauración. Cambia solo al cambiar de spec (fuera de combate).")
-        C:Slider(p, 260, y + 6, "Cuánto", 1, 1.5, 0.05, function() return db().healerScale end, Set("healerScale"),
-            function(v) return floor(v * 100 + 0.5) .. "%" end, 150)
+        C:Slider(p, 260, y + 6, "Escala", 1, 1.5, 0.05, function() return db().healerScale end, Set("healerScale"),
+            Pct, 150)
         y = y - 40
-
+        C:Header(p, 0, y, "Orden")
+        y = y - 24
         C:Dropdown(p, 20, y, "En banda", 150, {
             { text = "Un grupo por columna", value = "columns" }, { text = "Un grupo por fila", value = "rows" },
         }, function() return db().groupsAs end, Set("groupsAs"))
@@ -1711,42 +2006,76 @@ function F:ConfigPages()
             { text = "En columna", value = "column" }, { text = "En fila", value = "row" },
         }, function() return db().partyAs end, Set("partyAs"))
         y = y - 46
-        C:Dropdown(p, 20, y, "Vida", 150, {
+        C:Dropdown(p, 20, y, "Barra de recurso", 150, {
+            { text = "Solo maná", value = "mana" }, { text = "Todos los recursos", value = "all" },
+            { text = "Ninguna", value = "none" },
+        }, function() return db().power end, Set("power"))
+        C:Check(p, 260, y - 12, "Números sobre la barra de maná", function() return db().powerText end, Set("powerText"),
+            "En grupo, valor y % (8,2k 82%); en banda, solo el %.")
+        y = y - 50
+        C:Text(p, 0, y, "|cff999999Textos, colores e íconos: página Banda: estilo. Clics, rango y flecha: " ..
+            "página Clics y alcance. En combate el juego no deja cambiar tamaños: se aplican al salir.|r")
+    end }, { key = "raidstyle", title = "Banda: estilo", build = function(C, p)
+        local db = DB
+        local function Set(k) return function(v) db()[k] = v; F:Refresh() end end
+        local y = 0
+        C:Header(p, 0, y, "Textos")
+        y = y - 26
+        C:Dropdown(p, 20, y, "Nombre y vida", 150, {
+            { text = "A la izquierda", value = "left" }, { text = "Centrados", value = "center" },
+        }, function() return db().nameAlign end, Set("nameAlign"))
+        C:Dropdown(p, 260, y, "Vida", 150, {
             { text = "Lo que le falta (-3,2k)", value = "missing" }, { text = "Porcentaje", value = "pct" },
             { text = "Valor", value = "value" }, { text = "Actual / máxima (13000/15000)", value = "current" },
             { text = "Nada", value = "none" },
         }, function() return db().hpText end, Set("hpText"))
-        C:Dropdown(p, 260, y, "Barra de recurso", 150, {
-            { text = "Solo maná", value = "mana" }, { text = "Todos los recursos", value = "all" },
-            { text = "Ninguna", value = "none" },
-        }, function() return db().power end, Set("power"))
+        y = y - 48
+        C:Slider(p, 0, y, "Letra del nombre", 0.6, 1.6, 0.05, function() return db().nameScale end, Set("nameScale"),
+            Pct, 200, "Tamaño de la letra del nombre (100% = el que va con el tamaño del marco).")
+        C:Slider(p, 240, y, "Letra de la vida", 0.6, 1.6, 0.05, function() return db().hpScale end, Set("hpScale"),
+            Pct, 200)
         y = y - 44
-        C:Check(p, 0, y, "Números sobre la barra de maná", function() return db().powerText end, Set("powerText"),
-            "En grupo, valor y % (8,2k 82%); en banda, solo el %.")
-        C:Check(p, 260, y, "Vida del color de la clase", function() return db().classColor end, Set("classColor"),
-            "Apagado: barra verde oscuro y el nombre del color de la clase.")
-        y = y - 24
-        C:Check(p, 0, y, "Borde rojo con aggro", function() return db().aggro end, Set("aggro"))
-        C:Check(p, 260, y, "Debuffs que podés limpiar", function() return db().dispel end, Set("dispel"),
-            "Ícono del debuff y borde del color del tipo (magia azul, maldición violeta, veneno verde, " ..
-            "enfermedad marrón), solo los que tu clase puede quitar.")
-        y = y - 24
-        C:Check(p, 0, y, "Atenuar fuera de rango", function() return db().range end, Set("range"),
-            "Más lejos que el alcance de las curaciones (unos 40 m) o fuera de vista.")
-        C:Check(p, 260, y, "Marcas de banda", function() return db().raidIcon end, Set("raidIcon"))
+        C:Check(p, 0, y, ">> Nombre << con aggro", function() return db().aggroText end, Set("aggroText"),
+            "Como el texto de aggro de VuhDo.")
+        C:Check(p, 260, y, "Números de tiempo en los íconos", function() return db().timers end, Set("timers"),
+            "Segundos que le quedan a cada debuff y a cada aura de tu clase, en grande sobre el ícono " ..
+            "(en rojo los últimos 3).")
         y = y - 30
+        C:Header(p, 0, y, "Colores")
+        y = y - 24
+        C:Check(p, 0, y, "Vida del color de la clase", function() return db().classColor end, Set("classColor"),
+            "Apagado: barra verde oscuro y el nombre del color de la clase.")
+        C:Check(p, 260, y, "Borde rojo con aggro", function() return db().aggro end, Set("aggro"))
+        y = y - 24
+        C:Check(p, 0, y, "Debuffs que podés limpiar", function() return db().dispel end, Set("dispel"),
+            "Ícono del debuff y borde del color del tipo (magia azul, maldición violeta, veneno verde, " ..
+            "enfermedad marrón). Automático: los que tu clase puede quitar o, si no quita ninguno " ..
+            "(pícaro, guerrero...), todos.")
+        C:Check(p, 260, y, "Fondo del color del debuff", function() return db().dispelBg end, Set("dispelBg"),
+            "La parte vacía de la barra de vida toma el color del debuff, como en VuhDo.")
+        y = y - 26
+        C:Dropdown(p, 20, y, "Qué debuffs mostrar", 150, {
+            { text = "Automático", value = "auto" }, { text = "Los que podés limpiar", value = "mine" },
+            { text = "Todos (magia, maldición, veneno, enfermedad)", value = "all" },
+        }, function() return db().dispelShow end, Set("dispelShow"))
+        C:Check(p, 260, y - 12, "Nombre del color del debuff", function() return db().dispelName end, Set("dispelName"))
+        y = y - 22
+        y = y - 30
+        C:Header(p, 0, y, "Íconos y avisos")
+        y = y - 26
         C:Dropdown(p, 20, y, "Ícono de rol", 150, {
             { text = "Tanques y sanadores", value = "noDps" }, { text = "Todos", value = "all" },
             { text = "Ninguno", value = "none" },
         }, function() return db().role end, Set("role"))
-        C:Text(p, 260, y - 6, "|cff999999El rol sale del buscador de mazmorras, del tanque principal de la banda " ..
-            "o de la spec que ForeverHUD ya conoce.|r", 230)
-        y = y - 52
+        C:Check(p, 260, y - 12, "Marcas de banda", function() return db().raidIcon end, Set("raidIcon"))
+        y = y - 48
         C:Check(p, 0, y, "Curaciones entrantes", function() return db().heals end, Set("heals"),
             "Franja verde clara a continuación de la vida con lo que le van a curar en los próximos 3 s " ..
             "(tus curaciones y las de los demás que usen un addon con LibHealComm, como Grid, VuhDo o ForeverHUD).")
         C:Check(p, 260, y, "Auras de tu clase", function() return db().classAuras end, Set("classAuras"),
             AuraTip())
-
+        y = y - 24
+        C:Check(p, 0, y, "Atenuar fuera de rango", function() return db().range end, Set("range"),
+            "El rango se elige en la página Clics y alcance (40 m o el de un hechizo tuyo).")
     end }, { key = "clicks", title = "Clics y alcance", build = BuildClicks } }
 end

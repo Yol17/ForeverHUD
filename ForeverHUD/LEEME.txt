@@ -1,4 +1,4 @@
-ForeverHUD v1.21.4 - WotLK 3.3.5a
+ForeverHUD v1.21.7 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -42,8 +42,8 @@ CONFIGURACION
 - Tooltips: nivel de objeto, GearScore de jugadores, a quien apunta.
 - BiS: BiS en el tooltip, tu spec, fase y marcas en el panel de jefes.
 - Marcos: estilo dorado de los marcos de jugador, objetivo y foco.
-- Banda: marcos de grupo y banda (tamaños, mana, aggro, rango, rol,
-  curaciones entrantes y auras de tu clase).
+- Banda: marcos de grupo y banda (prender, tamaños, orden, recurso).
+- Banda: estilo: textos (alineacion, tamaño de letra), colores e iconos.
 - Clics y alcance: clic para curar sobre los marcos de grupo y banda,
   con que hechizo se mide el rango y la flecha.
 - Perfiles: copiar la configuracion de otro personaje tuyo.
@@ -257,7 +257,26 @@ por columna (o por fila), cada uno del color de su clase.
   la spec que ForeverHUD ya conoce de ese jugador.
 - Clic izquierdo: apuntar. Clic derecho: menu del jugador.
 - Nombre arriba a la izquierda (despues del icono de rol) y la vida
-  abajo a la izquierda, mas chica.
+  abajo, mas chica; o los dos centrados. Tamaño de letra del nombre y
+  de la vida aparte (pagina Banda: estilo).
+- Como VuhDo (opcional): ">>Nombre<<" con aggro, fondo de la barra y
+  nombre del color del debuff que podes limpiar, y los segundos que le
+  quedan a cada debuff y aura en grande sobre el icono.
+- CLIC INTELIGENTE (automatico, no ocupa ningun clic): fuera de
+  combate, cualquier clic sobre un muerto lo resucita; en combate, los
+  clics con hechizo sobre un muerto usan Renacer o Reanimar aliado;
+  fuera de combate, el clic izquierdo sobre alguien con un debuff que
+  podes quitar lo limpia (en combate el juego no deja cambiar el clic).
+  Cada parte se apaga en Clics y alcance.
+- Navaja del ejercito gnomico o Cables de arranque goblin (ingenieria,
+  cualquier clase): si los tenes, el clic inteligente resucita con eso
+  donde tu clase no tiene resurreccion (fuera de combate con cualquier
+  clic; en combate con los clics con hechizo). Tambien se pueden poner
+  en un clic: "Resucitar con Navaja gnomica o Cables".
+- Aggro: marco rojo grueso que late alrededor del marco, mas la linea
+  roja arriba.
+- Que debuffs se ven: automatico (los que tu clase quita o, si no
+  quita ninguno, como el picaro, todos), solo los tuyos o todos.
 - CLIC PARA CURAR (pagina Clics y alcance): que hace cada clic (izquierdo,
   derecho, medio, botones 4 y 5) solo o con Shift, Ctrl o Alt: apuntar,
   menu, nada o un hechizo de tu libro (por pestaña, el rango mas alto),
@@ -276,7 +295,7 @@ por columna (o por fila), cada uno del color de su clase.
   vivas; druida: Rejuvenecimiento, Recrecimiento, Flor de vida (con
   cargas) y Crecimiento salvaje.
 - Tamaño propio para grupo, banda de 10, de 25 y de 40 (cambia solo
-  al pasar de uno a otro). Mas grande si sos sanador (segun tu spec).
+  al pasar de uno a otro). La pagina abre en el tamaño que estas viendo. Mas grande si sos sanador (segun tu spec).
 - Oculta los marcos de grupo de Blizzard mientras se usan (opcional).
 - Se ubica con el modo mover ("Marcos de banda"); sin grupo, el modo
   mover muestra una banda de prueba para ubicarla.
