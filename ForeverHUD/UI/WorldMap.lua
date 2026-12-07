@@ -30,6 +30,7 @@ H.defaults.worldmap = {
     coords = true,
     fade = false,       -- transparente al moverte
     fadeAlpha = 0.55,
+    bigScale = 0.9,     -- tamaño del mapa grande
     pins = {},          -- proveedores apagados (clave = false)
     notes = {},         -- tus notas: ["mapa:piso"] = { { x, y, texto }, ... }
 }
@@ -190,9 +191,11 @@ local function Reanchor()
     local key = floor(l) .. ":" .. floor(r) .. ":" .. floor(t) .. ":" .. floor(b) .. (small and "s" or "")
     if key == panel.key then return end
     panel.key = key
+    -- Bounds da posiciones de pantalla: se pasan a posiciones dentro del mapa
+    local ml, mb = WorldMapFrame:GetLeft() or 0, WorldMapFrame:GetBottom() or 0
     panel:ClearAllPoints()
-    panel:SetPoint("TOPLEFT", WorldMapFrame, "BOTTOMLEFT", l - 14, t + top)
-    panel:SetPoint("BOTTOMRIGHT", WorldMapFrame, "BOTTOMLEFT", r + 14, b - bottom)
+    panel:SetPoint("TOPLEFT", WorldMapFrame, "BOTTOMLEFT", l - ml - 14, t - mb + top)
+    panel:SetPoint("BOTTOMRIGHT", WorldMapFrame, "BOTTOMLEFT", r - ml + 14, b - mb - bottom)
 end
 
 local function Skin()
@@ -202,7 +205,14 @@ local function Skin()
     panel = CreateFrame("Frame", nil, WorldMapFrame)
     if WorldMapFrame:GetFrameLevel() < 1 then WorldMapFrame:SetFrameLevel(1) end
     panel:SetFrameLevel(WorldMapFrame:GetFrameLevel() - 1)
-    S.Backdrop(panel, 14)
+    S.Backdrop(panel, 14, nil, H.db.skins and H.db.skins.border == "ornate")
+    local c = H.GOLD
+    local band = panel:CreateTexture(nil, "BORDER")
+    band:SetTexture(H.FLAT)
+    band:SetPoint("TOPLEFT", panel, "TOPLEFT", 7, -7)
+    band:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -7, -7)
+    band:SetHeight(22)
+    band:SetGradientAlpha("VERTICAL", c[1], c[2], c[3], 0.02, c[1], c[2], c[3], 0.22)
     -- borde fino alrededor del mapa
     local edge = S.Thin(WorldMapDetailFrame, 1, 0)
     edge:SetBackdropColor(0, 0, 0, 0)
@@ -271,6 +281,27 @@ local function OnUpdate(_, el)
     end
 end
 
+-- Mapa grande un poco más chico y centrado (el chico queda como está)
+local function IsSmall()
+    return WORLDMAP_SETTINGS and WORLDMAP_WINDOWED_SIZE and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE
+end
+
+local function ApplyScale()
+    if not WorldMapFrame or InCombatLockdown() then return end
+    if IsSmall() then
+        if WorldMapFrame.fhudBig then WorldMapFrame:SetScale(1); WorldMapFrame.fhudBig = nil end
+        return
+    end
+    local s = DB().bigScale or 1
+    WorldMapFrame:SetScale(s)
+    WorldMapFrame.fhudBig = true
+    if s < 1 then
+        WorldMapFrame:ClearAllPoints()
+        WorldMapFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+    if panel then panel.key = nil end
+end
+
 function F:Create()
     if not WorldMapFrame then return end
     layer = CreateFrame("Frame", nil, WorldMapButton)
@@ -283,10 +314,10 @@ function F:Create()
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("WORLD_MAP_UPDATE")
     ev:SetScript("OnEvent", function() M:Refresh() end)
-    WorldMapFrame:HookScript("OnShow", function() M:Refresh() end)
+    WorldMapFrame:HookScript("OnShow", function() ApplyScale(); M:Refresh() end)
     for _, fn in ipairs({ "WorldMapFrame_SetFullMapView", "WorldMapFrame_SetQuestMapView", "WorldMap_ToggleSizeDown",
         "WorldMap_ToggleSizeUp" }) do
-        if _G[fn] then hooksecurefunc(fn, function() if panel then panel.key = nil end; M:Refresh() end) end
+        if _G[fn] then hooksecurefunc(fn, function() ApplyScale(); if panel then panel.key = nil end; M:Refresh() end) end
     end
     H.commands["nota"] = AddNote
     H.commands["notas"] = function()
@@ -299,6 +330,7 @@ end
 
 function F:Refresh()
     if DB().enabled then Skin() elseif panel then H:Print("el mapa vuelve al aspecto de Blizzard con /reload.") end
+    if WorldMapFrame and WorldMapFrame:IsShown() then ApplyScale() end
     M:Refresh()
 end
 
@@ -322,6 +354,9 @@ function F:ConfigPages()
         y = y - 30
         C:Slider(p, 20, y, "Transparencia al caminar", 0.2, 0.9, 0.05, function() return db().fadeAlpha end,
             Set("fadeAlpha"), function(v) return floor(v * 100 + 0.5) .. "%" end, 180)
+        y = y - 48
+        C:Slider(p, 20, y, "Tamaño del mapa grande", 0.6, 1, 0.05, function() return db().bigScale end,
+            Set("bigScale"), function(v) return floor(v * 100 + 0.5) .. "%" end, 180)
         y = y - 52
         C:Header(p, 0, y, "Marcas sobre el mapa")
         y = y - 24

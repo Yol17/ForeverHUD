@@ -57,16 +57,12 @@ local function TextTab(b)
     local hl = b:GetHighlightTexture()
     if hl then hl:SetAlpha(0) end
     local fs = b:GetFontString()
-    local p = CreateFrame("Frame", nil, b)
+    local p = S.ButtonPanel(b)
     if fs then
-        p:SetPoint("TOPLEFT", fs, "TOPLEFT", -12, 6)
-        p:SetPoint("BOTTOMRIGHT", fs, "BOTTOMRIGHT", 12, -6)
-    else
-        p:SetAllPoints(b)
+        p:ClearAllPoints()
+        p:SetPoint("TOPLEFT", fs, "TOPLEFT", -12, 7)
+        p:SetPoint("BOTTOMRIGHT", fs, "BOTTOMRIGHT", 12, -7)
     end
-    p:SetFrameLevel(math.max(0, b:GetFrameLevel() - 1))
-    S.Backdrop(p, 10, 0.95)
-    b.fhudPanel = p
     b.fhudClean = Clean
 end
 
@@ -104,12 +100,19 @@ S:Add("character", "character", nil, function()
     Slots("Character")
     for _, n in ipairs({ "ReputationDetailFrame", "TokenFramePopup" }) do Dialog(n) end
     Each("CompanionButton%d", 12, function(b, n) S:Icon(b, _G[n .. "IconTexture"] or b:GetNormalTexture(), true) end)
+    -- Monturas y mascotas: fondo para el modelo y nombre más grande
+    if CompanionModelFrame then
+        local m = S.Thin(CompanionModelFrame, 2, 0.45)
+        S.Below(m, CompanionModelFrame)
+    end
+    if CompanionSelectedName then CompanionSelectedName:SetFont(H.FONT, 15, "OUTLINE") end
+    if PetModelFrame then local m = S.Thin(PetModelFrame, 0, 0.35); S.Below(m, PetModelFrame) end
     -- Texto de las estadísticas en blanco (algunas vienen en negro)
     S:Light("ReputationDetailFactionDescription")
     S:Light("TokenFramePopupText")
     if CharacterModelFrame then
         local m = S.Thin(CharacterModelFrame, 0, 0.35)
-        m:SetFrameLevel(math.max(0, CharacterModelFrame:GetFrameLevel() - 1))
+        S.Below(m, CharacterModelFrame)
     end
 end)
 
@@ -128,10 +131,7 @@ S:Add("spellbook", "spells", nil, function()
         Each("SpellBookFrameTabButton%d", 3, function(b)
             if b.fhudClean then b:fhudClean() end
             local sel = (b.GetButtonState and b:GetButtonState() == "DISABLED") or (not b:IsEnabled() or b:IsEnabled() == 0)
-            if b.fhudPanel then
-                if sel then b.fhudPanel:SetBackdropBorderColor(1, 0.92, 0.6, 1)
-                else local c = H.GOLD; b.fhudPanel:SetBackdropBorderColor(c[1] * 0.6, c[2] * 0.6, c[3] * 0.6, 1) end
-            end
+            if b.fhudPanel then S.Lit(b.fhudPanel, false, sel) end
         end)
         Each("SpellButton%d", 12, function(b, n)
             local sub = _G[n .. "SubSpellName"]
@@ -312,11 +312,6 @@ S:Add("lfg", "lfg", nil, function()
     W("LFRParentFrame", STD, { "LFRQueueFrame", "LFRBrowseFrame", "LFRQueueFrameSpecificListScrollFrame",
         "LFRQueueFrameCommentScrollFrame", "LFRBrowseFrameListScrollFrame" })
     S:Kill("LFDQueueFrameBackground")
-    -- caja de la recompensa y de la lista con fondo propio
-    for _, n in ipairs({ "LFDQueueFrameRandomScrollFrame", "LFDQueueFrameSpecificListScrollFrame",
-        "LFRQueueFrameSpecificListScrollFrame", "LFRBrowseFrameListScrollFrame" }) do
-        if _G[n] then S.Thin(_G[n], 4, 0.45) end
-    end
     Each("LFDQueueFrameRandomScrollFrameChildFrameItem%d", 6, function(b, n)
         S:Kill(_G[n .. "NameFrame"])
         S:Icon(b, _G[n .. "IconTexture"])
@@ -329,10 +324,14 @@ end)
 S:Add("pvp", "lfg", nil, function()
     W("PVPParentFrame", STD, { "PVPFrame", "PVPBattlegroundFrame", "PVPBattlegroundFrameZoneDescription" })
     -- recuadros de los equipos de arena
-    Each("PVPTeam%d", 3, function(f, n)
+    local function Deep(f, d)
         S:Strip(f)
-        for _, part in ipairs({ "Background", "Standard", "Border", "Highlight" }) do S:Kill(_G[n .. part]) end
-        S.Thin(f, -2, 0.55)
+        if d < 3 then for _, c in ipairs({ f:GetChildren() }) do Deep(c, d + 1) end end
+    end
+    Each("PVPTeam%d", 3, function(f)
+        Deep(f, 0)
+        local p = S.Thin(f, -4, 0.55)
+        S.Below(p, f)
     end)
     W("BattlefieldFrame", STD)
     Dialog("PVPTeamDetails")

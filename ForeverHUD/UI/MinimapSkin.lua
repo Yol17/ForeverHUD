@@ -18,6 +18,7 @@ H.defaults.minimapskin = {
     enabled = true,
     square = true,
     wheel = true,
+    zoomButtons = true,
     zone = true,
     clock = true,
     coords = true,
@@ -83,7 +84,18 @@ local function UpdateLayout()
     end
     if coordText then if db.coords then coordText:Show() else coordText:Hide() end end
     if MinimapZoomIn and MinimapZoomOut then
-        if db.wheel then MinimapZoomIn:Hide(); MinimapZoomOut:Hide() else MinimapZoomIn:Show(); MinimapZoomOut:Show() end
+        if db.zoomButtons then
+            -- abajo a la derecha, uno arriba del otro (el calendario va arriba a la derecha)
+            MinimapZoomOut:ClearAllPoints()
+            MinimapZoomOut:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 3, -3)
+            MinimapZoomIn:ClearAllPoints()
+            MinimapZoomIn:SetPoint("BOTTOM", MinimapZoomOut, "TOP", 0, -4)
+            MinimapZoomIn:SetScale(0.8)
+            MinimapZoomOut:SetScale(0.8)
+            MinimapZoomIn:Show(); MinimapZoomOut:Show()
+        else
+            MinimapZoomIn:Hide(); MinimapZoomOut:Hide()
+        end
     end
     if H.features.minimap and H.features.minimap.Place and H.features.minimap.btn then H.features.minimap:Place() end
 end
@@ -162,14 +174,16 @@ local function Apply()
     end
 
     -- Íconos en las esquinas
+    -- arriba izquierda: rastreo y correo; arriba derecha: calendario y dificultad;
+    -- abajo izquierda: JcJ y buscador; abajo derecha: acercar y alejar
     Place(MiniMapTracking, "TOPLEFT", -2, 2, 0.85)
-    Place(MiniMapMailFrame, "TOPRIGHT", 2, 2, 0.85)
-    Place(GameTimeFrame, "BOTTOMRIGHT", 2, -2, 0.75)
+    Place(MiniMapMailFrame, "TOPLEFT", -2, -24, 0.85)
+    Place(GameTimeFrame, "TOPRIGHT", 2, 2, 0.75)
     Place(MiniMapBattlefieldFrame, "BOTTOMLEFT", -2, -2, 0.85)
-    Place(MiniMapLFGFrame, "BOTTOMLEFT", 22, -2, 0.85)
+    Place(MiniMapLFGFrame, "BOTTOMLEFT", -2, 22, 0.85)
     if MiniMapInstanceDifficulty then
         MiniMapInstanceDifficulty:ClearAllPoints()
-        MiniMapInstanceDifficulty:SetPoint("TOPRIGHT", Minimap, "TOPRIGHT", 4, -18)
+        MiniMapInstanceDifficulty:SetPoint("TOPRIGHT", Minimap, "TOPRIGHT", 4, -26)
         MiniMapInstanceDifficulty:SetScale(0.8)
     end
 
@@ -244,7 +258,9 @@ function F:ConfigPages()
             H:Print("la forma del minimapa cambia con /reload.")
         end, "Los botones de otros addons se acomodan alrededor del cuadrado. Se aplica con /reload.")
         y = y - 26
-        C:Check(p, 20, y, "Zoom con la rueda del mouse (sin botones + y -)", function() return db().wheel end, Set("wheel"))
+        C:Check(p, 20, y, "Acercar y alejar con la rueda del mouse", function() return db().wheel end, Set("wheel"))
+        y = y - 26
+        C:Check(p, 20, y, "Botones + y - (abajo a la derecha)", function() return db().zoomButtons end, Set("zoomButtons"))
         y = y - 26
         C:Check(p, 20, y, "Nombre de la zona arriba", function() return db().zone end, Set("zone"))
         y = y - 26

@@ -25,6 +25,8 @@ H.defaults.skins = {
     enabled = true,
     off = {},          -- grupos apagados (clave = true)
     alpha = 0.92,      -- opacidad del fondo de las ventanas
+    border = "ornate", -- ornate (dorado labrado) | thin (fino)
+    scale = 1.1,       -- tamaño de las ventanas
     lightText = true,  -- texto claro en misiones, diálogos y cartas
 }
 
@@ -86,8 +88,20 @@ function S:Strip(f, keep)
     return f
 end
 
-local function Backdrop(f, edge, a)
+local ORNATE = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border"
+
+local function Backdrop(f, edge, a, ornate)
     edge = edge or 12
+    if ornate then
+        f:SetBackdrop({
+            bgFile = H.FLAT, edgeFile = ORNATE, tile = false, edgeSize = 26,
+            insets = { left = 7, right = 7, top = 7, bottom = 7 },
+        })
+        f:SetBackdropColor(0.04, 0.04, 0.06, a or DB().alpha)
+        f:SetBackdropBorderColor(1, 1, 1, 1)
+        f.fhudOrnate = true
+        return
+    end
     local inset = floor(edge / 4 + 0.5)
     f:SetBackdrop({
         bgFile = H.FLAT, edgeFile = H.BORDER, tile = false, edgeSize = edge,
@@ -99,6 +113,58 @@ local function Backdrop(f, edge, a)
 end
 S.Backdrop = Backdrop
 
+-- Un marco de fondo va un nivel por debajo del suyo. Si el suyo está en el
+-- nivel 0, se lo sube a 1: si no, el fondo quedaría encima (oscureciendo íconos).
+local function Below(p, f)
+    local lv = f:GetFrameLevel()
+    if lv < 1 then f:SetFrameLevel(1); lv = 1 end
+    p:SetFrameLevel(lv - 1)
+end
+S.Below = Below
+
+-- Panel de botón: esquinas redondeadas y relieve (degradé de bronce a oscuro)
+local function Lit(p, on, sel)
+    if not p or not p.grad then return end
+    local c = H.GOLD
+    if sel then
+        p.grad:SetGradientAlpha("VERTICAL", 0.12, 0.09, 0.03, 0.97, 0.55, 0.42, 0.14, 0.97)
+        p:SetBackdropBorderColor(1, 0.92, 0.6, 1)
+    elseif on then
+        p.grad:SetGradientAlpha("VERTICAL", 0.10, 0.08, 0.04, 0.97, 0.42, 0.32, 0.12, 0.97)
+        p:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+    else
+        p.grad:SetGradientAlpha("VERTICAL", 0.05, 0.045, 0.035, 0.95, 0.24, 0.19, 0.08, 0.95)
+        p:SetBackdropBorderColor(c[1] * 0.8, c[2] * 0.8, c[3] * 0.8, 1)
+    end
+end
+S.Lit = Lit
+
+local function ButtonPanel(b, l, t, r, bt)
+    if b.fhudPanel then return b.fhudPanel end
+    local p = CreateFrame("Frame", nil, b)
+    p:SetPoint("TOPLEFT", b, "TOPLEFT", l or 0, -(t or 0))
+    p:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -(r or 0), bt or 0)
+    Below(p, b)
+    p:SetBackdrop({ edgeFile = H.BORDER, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    local g = p:CreateTexture(nil, "BACKGROUND")
+    g:SetTexture(H.FLAT)
+    g:SetPoint("TOPLEFT", p, "TOPLEFT", 3, -3)
+    g:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -3, 3)
+    p.grad = g
+    -- brillo fino arriba
+    local sh = p:CreateTexture(nil, "BORDER")
+    sh:SetTexture(H.FLAT)
+    sh:SetPoint("TOPLEFT", g, "TOPLEFT", 0, 0)
+    sh:SetPoint("TOPRIGHT", g, "TOPRIGHT", 0, 0)
+    sh:SetHeight(1)
+    sh:SetVertexColor(1, 0.9, 0.6, 0.25)
+    p:EnableMouse(false)
+    b.fhudPanel = p
+    Lit(p, false)
+    return p
+end
+S.ButtonPanel = ButtonPanel
+
 -- Panel dorado detrás de un marco. l, t, r, b: cuánto se mete hacia adentro
 -- desde cada borde (las ventanas de 3.3.5a tienen márgenes transparentes).
 function S:Panel(f, l, t, r, b, edge, a)
@@ -108,15 +174,17 @@ function S:Panel(f, l, t, r, b, edge, a)
     local p = CreateFrame("Frame", nil, f)
     p:SetPoint("TOPLEFT", f, "TOPLEFT", l or 0, -(t or 0))
     p:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -(r or 0), b or 0)
-    p:SetFrameLevel(max(0, f:GetFrameLevel() - 1))
-    Backdrop(p, edge, a)
+    Below(p, f)
+    local orn = DB().border == "ornate" and not edge
+    Backdrop(p, edge, a, orn)
     p:EnableMouse(false)
     -- franja de título: degradé dorado arriba y una línea fina debajo
     local c = H.GOLD
+    local o = orn and 7 or 4
     local band = p:CreateTexture(nil, "BORDER")
     band:SetTexture(H.FLAT)
-    band:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -4)
-    band:SetPoint("TOPRIGHT", p, "TOPRIGHT", -4, -4)
+    band:SetPoint("TOPLEFT", p, "TOPLEFT", o, -o)
+    band:SetPoint("TOPRIGHT", p, "TOPRIGHT", -o, -o)
     band:SetHeight(22)
     band:SetGradientAlpha("VERTICAL", c[1], c[2], c[3], 0.02, c[1], c[2], c[3], 0.22)
     local line = p:CreateTexture(nil, "BORDER")
@@ -144,7 +212,7 @@ local function Thin(f, pad, a)
     local p = CreateFrame("Frame", nil, f)
     p:SetPoint("TOPLEFT", f, "TOPLEFT", -pad, pad)
     p:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", pad, -pad)
-    p:SetFrameLevel(max(0, f:GetFrameLevel() - 1))
+    Below(p, f)
     p:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.FLAT, edgeSize = 1,
         insets = { left = 1, right = 1, top = 1, bottom = 1 } })
     p:SetBackdropColor(0.06, 0.06, 0.08, a or 0.9)
@@ -161,11 +229,13 @@ local function Hover(f)
     f.fhudHover = true
     f:HookScript("OnEnter", function(self)
         local p = self.fhudPanel
-        if p then local c = H.GOLD; p:SetBackdropBorderColor(c[1], c[2], c[3], 1) end
+        if p and p.grad then Lit(p, true, self.fhudSelected)
+        elseif p then local c = H.GOLD; p:SetBackdropBorderColor(c[1], c[2], c[3], 1) end
     end)
     f:HookScript("OnLeave", function(self)
         local p = self.fhudPanel
-        if p and not self.fhudSelected then
+        if p and p.grad then Lit(p, false, self.fhudSelected)
+        elseif p and not self.fhudSelected then
             local c = H.GOLD
             p:SetBackdropBorderColor(c[1] * 0.6, c[2] * 0.6, c[3] * 0.6, 1)
         end
@@ -189,7 +259,8 @@ function S:Button(b)
     local n = b:GetName()
     if n then for _, part in ipairs({ "Left", "Middle", "Right" }) do S:Kill(_G[n .. part]) end end
     NoTex(b)
-    Thin(b, 0)
+    ButtonPanel(b, -1, -1, -1, -1)
+    b.fhudKind = "button"
     Hover(b)
 end
 
@@ -198,7 +269,7 @@ function S:Close(b)
     if not b or b.fhudSkinned then return end
     b.fhudSkinned = true
     NoTex(b)
-    local p = Thin(b, -7)
+    local p = ButtonPanel(b, 6, 6, 6, 6)
     local t = b:CreateFontString(nil, "OVERLAY")
     t:SetFont(H.FONT, 11, "OUTLINE")
     t:SetPoint("CENTER", b, "CENTER", 1, 0)
@@ -217,8 +288,9 @@ function S:Check(b)
     b:SetPushedTexture("")
     local hl = b:GetHighlightTexture()
     if hl then hl:SetTexture(H.FLAT); hl:SetVertexColor(1, 1, 1, 0.12) end
-    Thin(b, -5)
-    if hl then hl:ClearAllPoints(); hl:SetAllPoints(b.fhudPanel) end
+    local p = ButtonPanel(b, 4, 4, 4, 4)
+    Lit(p, false)
+    if hl then hl:ClearAllPoints(); hl:SetPoint("TOPLEFT", p, "TOPLEFT", 3, -3); hl:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -3, 3) end
 end
 
 function S:Tab(b)
@@ -237,10 +309,9 @@ function S:Tab(b)
     local bottom = b:GetHeight() and b:GetHeight() > 28
     p:SetPoint("TOPLEFT", b, "TOPLEFT", 10, bottom and -3 or -2)
     p:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -10, bottom and 3 or 2)
-    p:SetFrameLevel(max(0, b:GetFrameLevel() - 1))
-    Backdrop(p, 10)
-    p:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
-    b.fhudPanel = p
+    p:Hide()
+    b.fhudPanel = nil
+    p = ButtonPanel(b, 10, bottom and 3 or 2, 10, bottom and 3 or 2)
     Hover(b)
     S:TabState(b)
 end
@@ -253,14 +324,7 @@ function S:TabState(b)
     local sel = n and _G[n .. "LeftDisabled"] and _G[n .. "LeftDisabled"]:IsShown()
     if b.GetChecked and b:GetChecked() then sel = true end
     b.fhudSelected = sel
-    local c = H.GOLD
-    if sel then
-        p:SetBackdropBorderColor(1, 0.92, 0.6, 1)
-        p:SetBackdropColor(0.14, 0.11, 0.05, 0.95)
-    else
-        p:SetBackdropBorderColor(c[1] * 0.6, c[2] * 0.6, c[3] * 0.6, 1)
-        p:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
-    end
+    Lit(p, false, sel)
 end
 
 function S:Scroll(sb)
@@ -281,7 +345,7 @@ function S:Scroll(sb)
     local track = CreateFrame("Frame", nil, sb)
     track:SetPoint("TOPLEFT", sb, "TOPLEFT", 3, 0)
     track:SetPoint("BOTTOMRIGHT", sb, "BOTTOMRIGHT", -3, 0)
-    track:SetFrameLevel(max(0, sb:GetFrameLevel() - 1))
+    Below(track, sb)
     track:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.FLAT, edgeSize = 1,
         insets = { left = 1, right = 1, top = 1, bottom = 1 } })
     track:SetBackdropColor(0, 0, 0, 0.5)
@@ -297,7 +361,7 @@ function S:Edit(e)
     local p = CreateFrame("Frame", nil, e)
     p:SetPoint("TOPLEFT", e, "TOPLEFT", -5, -1)
     p:SetPoint("BOTTOMRIGHT", e, "BOTTOMRIGHT", 0, 1)
-    p:SetFrameLevel(max(0, e:GetFrameLevel() - 1))
+    Below(p, e)
     p:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.FLAT, edgeSize = 1,
         insets = { left = 1, right = 1, top = 1, bottom = 1 } })
     p:SetBackdropColor(0, 0, 0, 0.6)
@@ -357,20 +421,25 @@ function S:Icon(b, icon, keepNormal)
         hl:SetTexture(H.FLAT); hl:SetVertexColor(1, 1, 1, 0.15)
         if icon then hl:ClearAllPoints(); hl:SetAllPoints(icon) end
     end
-    local p = CreateFrame("Frame", nil, b)
-    if icon then
-        p:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
-        p:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
-    else
-        p:SetPoint("TOPLEFT", b, "TOPLEFT", -1, 1)
-        p:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 1, -1)
+    -- Fondo oscuro detrás del ícono (se ve en los huecos vacíos) y borde
+    -- dorado ENCIMA: así nunca tapa ni oscurece el ícono.
+    local anchor = icon or b
+    if not b.fhudIconBg and b.CreateTexture then
+        local bg = b:CreateTexture(nil, "BACKGROUND", nil, -8)
+        bg:SetTexture(H.FLAT)
+        bg:SetVertexColor(0, 0, 0, 0.7)
+        bg:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, 0)
+        bg:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", 0, 0)
+        b.fhudIconBg = bg
     end
-    p:SetFrameLevel(max(0, b:GetFrameLevel() - 1))
-    p:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.FLAT, edgeSize = 1,
-        insets = { left = 1, right = 1, top = 1, bottom = 1 } })
-    p:SetBackdropColor(0, 0, 0, 0.8)
+    local p = CreateFrame("Frame", nil, b)
+    p:SetPoint("TOPLEFT", anchor, "TOPLEFT", -3, 3)
+    p:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", 3, -3)
+    p:SetFrameLevel(b:GetFrameLevel() + 1)
+    p:SetBackdrop({ edgeFile = H.BORDER, edgeSize = 9, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
     local c = H.GOLD
-    p:SetBackdropBorderColor(c[1] * 0.7, c[2] * 0.7, c[3] * 0.7, 1)
+    p:SetBackdropBorderColor(c[1] * 0.85, c[2] * 0.85, c[3] * 0.85, 1)
+    p:EnableMouse(false)
     b.fhudIconPanel = p
     return p
 end
@@ -398,7 +467,7 @@ function S:SideTab(b)
     if ct then ct:SetTexture(H.FLAT); ct:SetVertexColor(1, 0.85, 0.3, 0.25); ct:SetAllPoints(nt or b) end
     local hl = b:GetHighlightTexture()
     if hl then hl:SetTexture(H.FLAT); hl:SetVertexColor(1, 1, 1, 0.15); hl:SetAllPoints(nt or b) end
-    Thin(b, 0, 0.9)
+    ButtonPanel(b, -2, -2, -2, -2)
     Hover(b)
 end
 
@@ -483,11 +552,56 @@ end
 
 -- Ventana completa: ocultar arte, panel, controles y repasar al mostrarse
 -- inner: marcos de adentro cuyo arte también se oculta.
+-- El panel crece para abarcar los botones de abajo que Blizzard pone fuera
+-- del arte (por ejemplo "Encontrar grupo" en el buscador).
+function S:Fit(f)
+    local p = f and f.fhudPanel
+    local ins = f and f.fhudInsets
+    if not p or not ins or not f:GetLeft() then return end
+    local fl, fr, ft, fb = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
+    local es = f:GetEffectiveScale()
+    local l, t, r, b = ins[1], ins[2], ins[3], ins[4]
+    local function Scan(x, d)
+        local kids = { x:GetChildren() }
+        for i = 1, #kids do
+            local c = kids[i]
+            if c:IsShown() then
+                if c.fhudKind == "button" and c:GetLeft() then
+                    local k = c:GetEffectiveScale() / es
+                    local cl, cr, ct, cb = c:GetLeft() * k, c:GetRight() * k, c:GetTop() * k, c:GetBottom() * k
+                    l = math.min(l, cl - fl - 6)
+                    r = math.min(r, fr - cr - 6)
+                    b = math.min(b, cb - fb - 6)
+                    t = math.min(t, ft - ct - 6)
+                end
+                if d < 4 then Scan(c, d + 1) end
+            end
+        end
+    end
+    Scan(f, 0)
+    local key = floor(l) .. ":" .. floor(t) .. ":" .. floor(r) .. ":" .. floor(b)
+    if p.fitKey == key then return end
+    p.fitKey = key
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
+    p:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -r, b)
+end
+
+S.scaled = {}
+function S:Scale(f)
+    if not f or f == WorldMapFrame then return end
+    if not f.fhudScaled then f.fhudScaled = true; S.scaled[#S.scaled + 1] = f end
+    if f.IsProtected and f:IsProtected() and InCombatLockdown() then return end
+    f:SetScale(DB().scale or 1)
+end
+
 function S:Window(f, l, t, r, b, inner, keep)
     if type(f) == "string" then f = _G[f] end
     if not f then return end
     S:Strip(f, keep)
     S:Panel(f, l, t, r, b)
+    f.fhudInsets = { l or 0, t or 0, r or 0, b or 0 }
+    S:Scale(f)
     if inner then for _, x in ipairs(inner) do S:Strip(x, keep) end end
     -- retratos y "ojos" de la esquina (son marcos aparte en algunas ventanas)
     local kids = { f:GetChildren() }
@@ -498,7 +612,10 @@ function S:Window(f, l, t, r, b, inner, keep)
     S:Auto(f)
     if not f.fhudShowHook then
         f.fhudShowHook = true
-        f:HookScript("OnShow", function(self) S:Auto(self) end)
+        f:HookScript("OnShow", function(self)
+            S:Auto(self)
+            H:After(0.05, function() S:Fit(self) end)
+        end)
     end
     return f
 end
@@ -547,8 +664,9 @@ function S:Recolor()
     local c = H.GOLD
     for _, p in ipairs(panels) do
         p:SetBackdropColor(0.04, 0.04, 0.06, DB().alpha)
-        p:SetBackdropBorderColor(c[1], c[2], c[3], 0.95)
+        if p.fhudOrnate then p:SetBackdropBorderColor(1, 1, 1, 1) else p:SetBackdropBorderColor(c[1], c[2], c[3], 0.95) end
     end
+    for _, f in ipairs(S.scaled) do S:Scale(f) end
 end
 
 ---------------------------------------------------------------------------
@@ -609,6 +727,17 @@ function F:ConfigPages()
             db().lightText = v
         end, "Blizzard escribe en negro sobre pergamino; sobre el fondo oscuro se pasa a blanco y dorado.")
         y = y - 50
+        C:Slider(p, 0, y, "Tamaño de las ventanas", 0.8, 1.4, 0.05, function() return db().scale end, function(v)
+            db().scale = v; S:Recolor()
+        end, function(v) return floor(v * 100 + 0.5) .. "%" end, 180)
+        C:Dropdown(p, 250, y, "Borde de las ventanas", 180, {
+            { text = "Dorado labrado", value = "ornate" },
+            { text = "Fino", value = "thin" },
+        }, function() return db().border end, function(v)
+            db().border = v
+            H:Print("el borde de las ventanas cambia con /reload.")
+        end)
+        y = y - 54
         C:Text(p, 0, y, "|cff999999Grupos (apagá el que se vea mal y avisá):|r")
         y = y - 18
         local col = 0
