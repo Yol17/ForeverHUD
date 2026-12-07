@@ -292,13 +292,13 @@ local function ApplyScale()
         if WorldMapFrame.fhudBig then WorldMapFrame:SetScale(1); WorldMapFrame.fhudBig = nil end
         return
     end
+    -- Solo la escala: el mapa grande ocupa toda la pantalla con dos anclas y
+    -- se achica hacia el centro. Moverle las anclas lo deja sin tamaño (error
+    -- de Blizzard en WorldMapFrame.lua con centerX nil), así que no se tocan.
+    if (WorldMapFrame:GetNumPoints() or 0) < 2 then return end
     local s = DB().bigScale or 1
     WorldMapFrame:SetScale(s)
     WorldMapFrame.fhudBig = true
-    if s < 1 then
-        WorldMapFrame:ClearAllPoints()
-        WorldMapFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-    end
     if panel then panel.key = nil end
 end
 

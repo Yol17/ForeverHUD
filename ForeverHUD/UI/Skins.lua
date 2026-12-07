@@ -580,11 +580,51 @@ function S:Fit(f)
     end
     Scan(f, 0)
     local key = floor(l) .. ":" .. floor(t) .. ":" .. floor(r) .. ":" .. floor(b)
+    S:Title(f)
     if p.fitKey == key then return end
     p.fitKey = key
     p:ClearAllPoints()
     p:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
     p:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -r, b)
+end
+
+-- Título de la ventana: Blizzard lo pone pensando en su arte y queda pegado
+-- al borde. Se centra en la franja de título del panel.
+function S:Title(f)
+    local p = f.fhudPanel
+    if not p or f.fhudTitleDone or not p:GetTop() then return end
+    local pt, pl, pr = p:GetTop(), p:GetLeft(), p:GetRight()
+    local mid = (pl + pr) / 2
+    local cands = {}
+    for i = 1, f:GetNumRegions() do
+        local r = select(i, f:GetRegions())
+        if r and r:GetObjectType() == "FontString" then cands[#cands + 1] = r end
+    end
+    local n = f:GetName()
+    if n then
+        for _, suf in ipairs({ "TitleText", "Title", "HeaderText", "NameText" }) do
+            local r = _G[n .. suf]
+            if r and r.GetObjectType and r:GetObjectType() == "FontString" then cands[#cands + 1] = r end
+        end
+    end
+    local o = (p.fhudOrnate and 7 or 4)
+    local best, bestTop
+    for _, r in ipairs(cands) do
+        local top, l, rr = r:GetTop(), r:GetLeft(), r:GetRight()
+        if top and l and r:IsShown() and (r:GetText() or "") ~= "" then
+            local cx = (l + rr) / 2
+            -- arriba de todo (sobre el borde o la franja) y centrado: es el título
+            if top > pt - 30 and math.abs(cx - mid) < 70 and (not bestTop or top > bestTop) then
+                best, bestTop = r, top
+            end
+        end
+    end
+    -- solo si está mal puesto (más arriba de la mitad de la franja)
+    if best and bestTop > pt - o - 6 then
+        best:ClearAllPoints()
+        best:SetPoint("TOP", p, "TOP", 0, -(o + 5))
+    end
+    if best then f.fhudTitleDone = true end
 end
 
 S.scaled = {}

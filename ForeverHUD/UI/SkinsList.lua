@@ -172,6 +172,89 @@ local function CropNormal(b)
     if not b.fhudPanel then S.Thin(b, 1, 0.8) end
 end
 
+-- Profesiones anchas (como retail/DragonUI): la lista de recetas a la
+-- izquierda, más larga, y el detalle de la receta a la derecha con el ícono
+-- de la profesión de fondo. Se usan los mismos botones de Blizzard, así que
+-- filtros, búsqueda y "Crear todo" siguen funcionando igual.
+local TS_ROWS, TS_W = 19, 714
+local function WideTradeSkill()
+    local f = TradeSkillFrame
+    local first = TradeSkillSkill1
+    if not f or not first or f.fhudWide then return end
+    f.fhudWide = true
+    local rowH = tonumber(TRADE_SKILL_HEIGHT) or 16
+    f:SetWidth(TS_W)
+    if type(UIPanelWindows) == "table" and type(UIPanelWindows.TradeSkillFrame) == "table" then UIPanelWindows.TradeSkillFrame.width = TS_W - 24 end
+    -- filas extra de la lista
+    local prev = first
+    for i = 2, TS_ROWS do
+        local b = _G["TradeSkillSkill" .. i]
+        if not b then b = CreateFrame("Button", "TradeSkillSkill" .. i, f, "TradeSkillSkillButtonTemplate") end
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, 0)
+        prev = b
+    end
+    TRADE_SKILLS_DISPLAYED = TS_ROWS
+    local listH = TS_ROWS * rowH
+    local function Box(x, w)
+        local box = CreateFrame("Frame", nil, f)
+        box:SetFrameLevel(f:GetFrameLevel())
+        box:SetPoint("TOPLEFT", first, "TOPLEFT", x - 4, 4)
+        box:SetWidth(w)
+        box:SetHeight(listH + 8)
+        box:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.FLAT, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
+        box:SetBackdropColor(0, 0, 0, 0.35)
+        local c = H.GOLD
+        box:SetBackdropBorderColor(c[1] * 0.5, c[2] * 0.5, c[3] * 0.5, 1)
+        return box
+    end
+    Box(0, 326)
+    local detail = Box(330, 336)
+    if TradeSkillListScrollFrame then
+        TradeSkillListScrollFrame:ClearAllPoints()
+        TradeSkillListScrollFrame:SetPoint("TOPLEFT", first, "TOPLEFT", 0, 0)
+        TradeSkillListScrollFrame:SetWidth(296)
+        TradeSkillListScrollFrame:SetHeight(listH)
+    end
+    if TradeSkillDetailScrollFrame then
+        TradeSkillDetailScrollFrame:ClearAllPoints()
+        TradeSkillDetailScrollFrame:SetPoint("TOPLEFT", first, "TOPLEFT", 334, -2)
+        TradeSkillDetailScrollFrame:SetWidth(297)
+        TradeSkillDetailScrollFrame:SetHeight(listH - 4)
+    end
+    -- marca de agua: el ícono de la profesión
+    local wm = detail:CreateTexture(nil, "BORDER")
+    wm:SetWidth(200)
+    wm:SetHeight(200)
+    wm:SetPoint("CENTER", detail, "CENTER", 0, -10)
+    wm:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    wm:SetAlpha(0.07)
+    local function Mark()
+        local name = GetTradeSkillLine and GetTradeSkillLine()
+        local icon = name and select(3, GetSpellInfo(name))
+        wm:SetTexture(icon)
+        if wm.SetDesaturated then wm:SetDesaturated(true) end
+    end
+    f:HookScript("OnShow", Mark)
+    if TradeSkillFrame_Update then hooksecurefunc("TradeSkillFrame_Update", Mark) end
+    Mark()
+    -- botones de abajo, alineados bajo cada columna
+    local bottom = 82
+    if TradeSkillCancelButton then
+        TradeSkillCancelButton:ClearAllPoints()
+        TradeSkillCancelButton:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -40, bottom)
+    end
+    if TradeSkillCreateButton and TradeSkillCancelButton then
+        TradeSkillCreateButton:ClearAllPoints()
+        TradeSkillCreateButton:SetPoint("RIGHT", TradeSkillCancelButton, "LEFT", -4, 0)
+    end
+    if TradeSkillCreateAllButton then
+        TradeSkillCreateAllButton:ClearAllPoints()
+        TradeSkillCreateAllButton:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 352, bottom)
+    end
+    if TradeSkillFrame_Update and f:IsShown() then TradeSkillFrame_Update() end
+end
+
 S:Add("tradeskill", "professions", "Blizzard_TradeSkillUI", function()
     W("TradeSkillFrame", STD, { "TradeSkillDetailScrollChildFrame" })
     Each("TradeSkillReagent%d", 8, function(b, n)
@@ -182,6 +265,7 @@ S:Add("tradeskill", "professions", "Blizzard_TradeSkillUI", function()
     if TradeSkillFrame_SetSelection then
         hooksecurefunc("TradeSkillFrame_SetSelection", function() CropNormal(TradeSkillSkillIcon) end)
     end
+    WideTradeSkill()
 end)
 
 S:Add("trainer", "professions", "Blizzard_TrainerUI", function()
