@@ -1,4 +1,4 @@
-ForeverHUD v1.21.7 - WotLK 3.3.5a
+ForeverHUD v1.23.2 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -44,6 +44,9 @@ CONFIGURACION
 - Marcos: estilo dorado de los marcos de jugador, objetivo y foco.
 - Banda: marcos de grupo y banda (prender, tamaños, orden, recurso).
 - Banda: estilo: textos (alineacion, tamaño de letra), colores e iconos.
+- Banda: pelea: ventana de pelea (jefes, mana de los sanadores,
+  amenaza del jefe).
+- Banda: cooldowns: ventana de cooldowns de la banda y cuales mostrar.
 - Clics y alcance: clic para curar sobre los marcos de grupo y banda,
   con que hechizo se mide el rango y la flecha.
 - Perfiles: copiar la configuracion de otro personaje tuyo.
@@ -311,6 +314,39 @@ por columna (o por fila), cada uno del color de su clase.
 - En combate el juego no deja cambiar el tamaño ni el orden: se acomoda
   al salir de combate (los que entran en combate se ven igual).
 
+COOLDOWNS DE BANDA (pagina Banda: cooldowns, /fhud cds)
+Ventana con quien tiene listo y quien ya uso cada cooldown importante,
+leido del registro de combate (sin otros addons):
+- Banda: Heroismo / Ansia de sangre, Marea de mana, Himno divino,
+  Himno de esperanza, Dominio de auras, Sacrificio divino, Tranquilidad.
+- Resurreccion: Renacer, Reanimar aliado, Piedra de alma.
+- Externos: Supresion de dolor, Espiritu guardian, Mano de sacrificio,
+  Mano de proteccion, Innervacion.
+- Tanques: Muro de escudo, Ultimo recurso, Entereza ligada al hielo,
+  Sangre vampirica, Proteccion divina, Instintos de supervivencia,
+  Piel de corteza.
+- Utilidad (apagada por defecto): Secretos del oficio, Redireccion.
+Una fila por jugador y cooldown: icono, nombre del color de la clase y
+"Listo" en verde o el tiempo que le falta con la barra. Primero los
+listos. Shift+clic en una fila: avisa al grupo ("Renacer (Malfurion):
+en 1:35"). Los de talento (Supresion de dolor, Marea de mana...)
+aparecen cuando ForeverHUD conoce la spec de ese jugador o lo ve
+usarlo. Los tiempos son los de base. Sobreviven a /reload.
+Se muestra en banda (y en grupo si queres). Se ubica con el modo mover.
+/fhud cds prueba: datos de prueba. /fhud cds reset: borrar recargas.
+
+VENTANA DE PELEA (pagina Banda: pelea, /fhud pelea)
+Aparece al entrar en combate en banda (y en grupo si queres) y se va
+5 s despues de salir:
+- Vida de los jefes (marcos de jefe del juego o tu objetivo si es un
+  jefe).
+- Mana de los sanadores (el mas bajo arriba): siempre, solo si sos
+  sanador o nunca.
+- Amenaza del jefe (top 5, ">" el que lo tiene): siempre, solo si sos
+  tanque o nunca.
+/fhud pelea prueba: la ventana con datos de prueba. Se ubica con el
+modo mover.
+
 TOOLTIPS
 - Objetos: "Nivel de objeto 245" (el juego no lo muestra) y, opcional,
   cuanto suma al GearScore. Borde del color de la calidad.
@@ -498,6 +534,8 @@ COMANDOS
 /fhud exportar     ver las marcas corregidas y aprendidas
 /fhud banda        marcos de grupo y banda (on|off)
 /fhud banda prueba grilla de prueba (5, 10, 25 o 40)
+/fhud cds          cooldowns de banda (prueba: datos de prueba)
+/fhud pelea        ventana de pelea (prueba: datos de prueba)
 
 ERRORES
 Si algo falla, instalar BugGrabber + BugSack y pasar el texto del error.

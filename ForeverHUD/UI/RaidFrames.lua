@@ -193,6 +193,9 @@ local function Role(unit)
     end
 end
 
+F.Role = Role   -- lo usan los cooldowns y la ventana de pelea
+F.MyRole = MyRole
+
 ---------------------------------------------------------------------------
 -- Clic para curar: atributos de los botones seguros
 ---------------------------------------------------------------------------
