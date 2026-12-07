@@ -1,0 +1,326 @@
+-- ForeverHUD - UI\WorldMap.lua
+-- Mapa del mundo (tecla M) con el estilo de ForeverHUD (etapa 9):
+--   - panel dorado en lugar del arte de Blizzard, en el mapa grande y en el chico;
+--   - coordenadas tuyas y del cursor;
+--   - transparente mientras caminás (opcional);
+--   - sistema de marcas (H.Map) para que otros módulos o addons pongan íconos
+--     sobre el mapa: está pensado para sumar más adelante una base de misiones
+--     al estilo Questie, rutas de profesiones (guía de profesiones), rares, etc.
+--   - primer uso del sistema: tus notas en el mapa (/fhud nota texto).
+--
+-- Uso del sistema de marcas (desde otro archivo o addon):
+--   ForeverHUD.Map:Register("clave", "Nombre en la página Mapa del mundo", function(mapFile, level, continent, zone)
+--       return { { x = 0.45, y = 0.62, icon = "Interface\\...", size = 16, title = "Texto",
+--                  lines = { "línea 1", ... }, color = { r, g, b }, onClick = function(pin, button) end }, ... }
+--   end)
+--   ForeverHUD.Map:Refresh()   -- volver a pedir las marcas (por ejemplo, al aceptar una misión)
+-- x, y van de 0 a 1 sobre el mapa que se está viendo (como GetPlayerMapPosition).
+
+local H = ForeverHUD
+local S = H.Skin
+local M = {}
+H.Map = M
+local F = {}
+H:RegisterFeature("worldmap", F)
+
+local floor, format, max, min, ipairs, pairs = math.floor, string.format, math.max, math.min, ipairs, pairs
+
+H.defaults.worldmap = {
+    enabled = true,     -- estilo dorado
+    coords = true,
+    fade = false,       -- transparente al moverte
+    fadeAlpha = 0.55,
+    pins = {},          -- proveedores apagados (clave = false)
+    notes = {},         -- tus notas: ["mapa:piso"] = { { x, y, texto }, ... }
+}
+
+local function DB() return H.db.worldmap end
+
+---------------------------------------------------------------------------
+-- Sistema de marcas
+---------------------------------------------------------------------------
+M.providers = {}
+M.order = {}
+local pool, used = {}, 0
+local layer
+
+function M:Register(key, label, fn)
+    if not M.providers[key] then M.order[#M.order + 1] = key end
+    M.providers[key] = { label = label, fn = fn }
+    if WorldMapFrame and WorldMapFrame:IsShown() then M:Refresh() end
+end
+
+function M:Enabled(key) return DB().pins[key] ~= false end
+
+local function Tooltip()
+    return WorldMapTooltip or GameTooltip
+end
+
+local function NewPin()
+    local b = CreateFrame("Button", nil, layer)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b.tex = b:CreateTexture(nil, "ARTWORK")
+    b.tex:SetAllPoints(b)
+    b:SetScript("OnEnter", function(self)
+        local d = self.data
+        if not d or not d.title then return end
+        local tt = Tooltip()
+        tt:SetOwner(self, "ANCHOR_RIGHT")
+        tt:SetText(d.title, 1, 0.82, 0.3)
+        if d.lines then for _, l in ipairs(d.lines) do tt:AddLine(l, 1, 1, 1, true) end end
+        if d.hint then tt:AddLine(d.hint, 0.6, 0.6, 0.6) end
+        tt:Show()
+    end)
+    b:SetScript("OnLeave", function() Tooltip():Hide() end)
+    b:SetScript("OnClick", function(self, button)
+        local d = self.data
+        if d and d.onClick then d.onClick(self, button) end
+    end)
+    return b
+end
+
+function M:Refresh()
+    if not layer or not WorldMapFrame or not WorldMapFrame:IsShown() then return end
+    for i = 1, used do pool[i]:Hide() end
+    used = 0
+    local mapFile = GetMapInfo and GetMapInfo() or ""
+    local level = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 0
+    local cont, zone = GetCurrentMapContinent(), GetCurrentMapZone()
+    local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
+    local k = 1 / max(0.3, WorldMapDetailFrame:GetScale())
+    for _, key in ipairs(M.order) do
+        local p = M.providers[key]
+        if M:Enabled(key) then
+            local ok, pins = pcall(p.fn, mapFile, level, cont, zone)
+            if ok and type(pins) == "table" then
+                for _, d in ipairs(pins) do
+                    if d.x and d.y and d.x >= 0 and d.x <= 1 and d.y >= 0 and d.y <= 1 then
+                        used = used + 1
+                        local b = pool[used]
+                        if not b then b = NewPin(); pool[used] = b end
+                        local size = (d.size or 16) * k
+                        b:SetWidth(size)
+                        b:SetHeight(size)
+                        b:ClearAllPoints()
+                        b:SetPoint("CENTER", WorldMapButton, "TOPLEFT", d.x * w, -d.y * h)
+                        b.tex:SetTexture(d.icon or "Interface\\Minimap\\ObjectIcons")
+                        if d.coords then b.tex:SetTexCoord(unpack(d.coords)) else b.tex:SetTexCoord(0, 1, 0, 1) end
+                        local c = d.color
+                        if c then b.tex:SetVertexColor(c[1], c[2], c[3]) else b.tex:SetVertexColor(1, 1, 1) end
+                        b.data = d
+                        b:Show()
+                    end
+                end
+            elseif not ok then
+                H:Print("|cffff8040marcas \"" .. key .. "\" con error:|r " .. tostring(pins))
+            end
+        end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Tus notas en el mapa
+---------------------------------------------------------------------------
+local function NoteKey()
+    local f = GetMapInfo and GetMapInfo() or "?"
+    local l = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 0
+    return f .. ":" .. l
+end
+
+local function AddNote(text)
+    if WorldMapFrame and not WorldMapFrame:IsShown() and SetMapToCurrentZone then SetMapToCurrentZone() end
+    local x, y = GetPlayerMapPosition("player")
+    if not x or (x == 0 and y == 0) then H:Print("no se puede saber tu posición acá (en algunas instancias no hay mapa).") return end
+    local key = NoteKey()
+    local list = DB().notes[key] or {}
+    DB().notes[key] = list
+    list[#list + 1] = { floor(x * 1000 + 0.5) / 1000, floor(y * 1000 + 0.5) / 1000, text ~= "" and text or "Nota" }
+    H:Print(format("nota guardada en %.1f, %.1f: %s  (clic derecho sobre ella en el mapa para borrarla)", x * 100, y * 100,
+        list[#list][3]))
+    M:Refresh()
+end
+
+M:Register("notes", "Tus notas (/fhud nota)", function()
+    local key = NoteKey()
+    local list = DB().notes[key]
+    if not list then return end
+    local out = {}
+    for i, n in ipairs(list) do
+        out[#out + 1] = {
+            x = n[1], y = n[2], size = 18, icon = "Interface\\Icons\\INV_Misc_Note_01", title = n[3],
+            lines = { format("%.1f, %.1f", n[1] * 100, n[2] * 100) }, hint = "Clic derecho: borrar",
+            onClick = function(_, button)
+                if button == "RightButton" then
+                    table.remove(list, i)
+                    if #list == 0 then DB().notes[key] = nil end
+                    M:Refresh()
+                end
+            end,
+        }
+    end
+    return out
+end)
+
+---------------------------------------------------------------------------
+-- Estilo
+---------------------------------------------------------------------------
+local panel, coordFrame, playerText, cursorText
+
+local function Bounds(f)
+    if not f or not f:IsShown() or not f:GetLeft() then return end
+    local s = f:GetEffectiveScale() / WorldMapFrame:GetEffectiveScale()
+    return f:GetLeft() * s, f:GetRight() * s, f:GetTop() * s, f:GetBottom() * s
+end
+
+-- El panel abarca el mapa y, si están, la lista y el detalle de misiones
+local function Reanchor()
+    if not panel then return end
+    local l, r, t, b = Bounds(WorldMapDetailFrame)
+    if not l then return end
+    for _, n in ipairs({ "WorldMapQuestScrollFrame", "WorldMapQuestDetailScrollFrame", "WorldMapQuestRewardScrollFrame" }) do
+        local fl, fr, ft, fb = Bounds(_G[n])
+        if fl then l, r, t, b = min(l, fl), max(r, fr), max(t, ft), min(b, fb) end
+    end
+    local key = floor(l) .. ":" .. floor(r) .. ":" .. floor(t) .. ":" .. floor(b)
+    if key == panel.key then return end
+    panel.key = key
+    panel:ClearAllPoints()
+    panel:SetPoint("TOPLEFT", WorldMapFrame, "BOTTOMLEFT", l - 14, t + 64)
+    panel:SetPoint("BOTTOMRIGHT", WorldMapFrame, "BOTTOMLEFT", r + 14, b - 34)
+end
+
+local function Skin()
+    if panel or not WorldMapFrame then return end
+    S:Strip(WorldMapFrame)
+    for _, n in ipairs({ "WorldMapFrameMiniBorderLeft", "WorldMapFrameMiniBorderRight" }) do S:Kill(n) end
+    panel = CreateFrame("Frame", nil, WorldMapFrame)
+    if WorldMapFrame:GetFrameLevel() < 1 then WorldMapFrame:SetFrameLevel(1) end
+    panel:SetFrameLevel(WorldMapFrame:GetFrameLevel() - 1)
+    S.Backdrop(panel, 14)
+    -- borde fino alrededor del mapa
+    local edge = S.Thin(WorldMapDetailFrame, 1, 0)
+    edge:SetBackdropColor(0, 0, 0, 0)
+    S:Auto(WorldMapFrame)
+    WorldMapFrame:HookScript("OnShow", function(self) S:Auto(self) end)
+end
+
+local function MakeCoords()
+    if coordFrame then return end
+    coordFrame = CreateFrame("Frame", nil, WorldMapFrame)
+    coordFrame:SetFrameLevel(WorldMapButton:GetFrameLevel() + 6)
+    coordFrame:SetAllPoints(WorldMapDetailFrame)
+    playerText = coordFrame:CreateFontString(nil, "OVERLAY")
+    playerText:SetFont(H.FONT, 11, "OUTLINE")
+    playerText:SetPoint("TOPLEFT", WorldMapDetailFrame, "BOTTOMLEFT", 4, -6)
+    cursorText = coordFrame:CreateFontString(nil, "OVERLAY")
+    cursorText:SetFont(H.FONT, 11, "OUTLINE")
+    cursorText:SetPoint("TOPRIGHT", WorldMapDetailFrame, "BOTTOMRIGHT", -4, -6)
+end
+
+local function CursorPos()
+    local d = WorldMapButton
+    local l, t = d:GetLeft(), d:GetTop()
+    if not l then return end
+    local s = d:GetEffectiveScale()
+    local x, y = GetCursorPosition()
+    x = (x / s - l) / d:GetWidth()
+    y = (t - y / s) / d:GetHeight()
+    if x < 0 or x > 1 or y < 0 or y > 1 then return end
+    return x, y
+end
+
+local acc = 0
+local function OnUpdate(_, el)
+    acc = acc + el
+    if acc < 0.08 then return end
+    acc = 0
+    local db = DB()
+    if db.enabled then Reanchor() end
+    if coordFrame then
+        if db.coords then
+            coordFrame:Show()
+            local px, py = GetPlayerMapPosition("player")
+            if px and (px > 0 or py > 0) then
+                playerText:SetText(format("|cffe6c34cVos:|r %.1f, %.1f", px * 100, py * 100))
+            else
+                playerText:SetText("")
+            end
+            local cx, cy = CursorPos()
+            cursorText:SetText(cx and format("|cffe6c34cCursor:|r %.1f, %.1f", cx * 100, cy * 100) or "")
+        else
+            coordFrame:Hide()
+        end
+    end
+    if db.fade and GetUnitSpeed and GetUnitSpeed("player") > 0 and not WorldMapFrame:IsMouseOver() then
+        WorldMapFrame:SetAlpha(db.fadeAlpha)
+    elseif WorldMapFrame:GetAlpha() < 1 then
+        WorldMapFrame:SetAlpha(1)
+    end
+end
+
+function F:Create()
+    if not WorldMapFrame then return end
+    layer = CreateFrame("Frame", nil, WorldMapButton)
+    layer:SetAllPoints(WorldMapButton)
+    layer:SetFrameLevel(WorldMapButton:GetFrameLevel() + 5)
+    MakeCoords()
+    if DB().enabled and not (H.db.skins and H.db.skins.enabled == false) then Skin() end
+    local drv = CreateFrame("Frame", nil, WorldMapFrame)
+    drv:SetScript("OnUpdate", OnUpdate)
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("WORLD_MAP_UPDATE")
+    ev:SetScript("OnEvent", function() M:Refresh() end)
+    WorldMapFrame:HookScript("OnShow", function() M:Refresh() end)
+    for _, fn in ipairs({ "WorldMapFrame_SetFullMapView", "WorldMapFrame_SetQuestMapView", "WorldMap_ToggleSizeDown",
+        "WorldMap_ToggleSizeUp" }) do
+        if _G[fn] then hooksecurefunc(fn, function() if panel then panel.key = nil end; M:Refresh() end) end
+    end
+    H.commands["nota"] = AddNote
+    H.commands["notas"] = function()
+        local n = 0
+        for _, l in pairs(DB().notes) do n = n + #l end
+        H:Print(n .. " notas en el mapa. /fhud nota texto guarda una donde estás parado.")
+    end
+    H.commandHelp[#H.commandHelp + 1] = "  /fhud nota [texto]   - nota en el mapa del mundo donde estás parado"
+end
+
+function F:Refresh()
+    if DB().enabled then Skin() elseif panel then H:Print("el mapa vuelve al aspecto de Blizzard con /reload.") end
+    M:Refresh()
+end
+
+---------------------------------------------------------------------------
+-- Pagina de configuracion
+---------------------------------------------------------------------------
+function F:ConfigPages()
+    return { { key = "worldmap", title = "Mapa del mundo", build = function(C, p)
+        local db = DB
+        local function Set(k) return function(v) db()[k] = v; F:Refresh() end end
+        local y = 0
+        C:Header(p, 0, y, "Mapa del mundo (tecla M)")
+        y = y - 24
+        C:Check(p, 0, y, "Estilo dorado", function() return db().enabled end, Set("enabled"),
+            "Panel oscuro con borde dorado en el mapa grande y en el chico. Apagado, vuelve el de Blizzard con /reload.")
+        y = y - 26
+        C:Check(p, 0, y, "Coordenadas (tuyas y del cursor)", function() return db().coords end, Set("coords"))
+        y = y - 26
+        C:Check(p, 0, y, "Transparente mientras caminás", function() return db().fade end, Set("fade"),
+            "Con el mouse encima del mapa vuelve a verse entero.")
+        y = y - 30
+        C:Slider(p, 20, y, "Transparencia al caminar", 0.2, 0.9, 0.05, function() return db().fadeAlpha end,
+            Set("fadeAlpha"), function(v) return floor(v * 100 + 0.5) .. "%" end, 180)
+        y = y - 52
+        C:Header(p, 0, y, "Marcas sobre el mapa")
+        y = y - 24
+        for _, key in ipairs(M.order) do
+            C:Check(p, 0, y, M.providers[key].label, function() return M:Enabled(key) end, function(v)
+                db().pins[key] = (not v) and false or nil
+                M:Refresh()
+            end)
+            y = y - 26
+        end
+        y = y - 6
+        C:Text(p, 0, y, "|cff999999/fhud nota texto guarda una nota donde estás parado; clic derecho sobre la nota la borra. " ..
+            "Acá van a aparecer las próximas capas de marcas (misiones al estilo Questie, rutas de profesiones, etc.).|r")
+    end } }
+end

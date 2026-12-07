@@ -1,0 +1,461 @@
+-- ForeverHUD - UI\SkinsList.lua
+-- Las ventanas de Blizzard que cambian de aspecto (etapa 9), agrupadas para
+-- poder apagarlas por grupo en Interfaz > Ventanas. Cada ventana se arma con
+-- las piezas de UI\Skins.lua; si una falla, las demás siguen (y /fhud skins
+-- muestra el error).
+--
+-- Márgenes: las ventanas de 3.3.5a son de 384x512 con el arte metido hacia
+-- adentro; STD es el recorte de la parte visible.
+
+local H = ForeverHUD
+local S = H.Skin
+local _G, ipairs, select, type, gsub = _G, ipairs, select, type, string.gsub
+
+local STD = { 11, 12, 32, 76 }
+local NPC = { 15, 19, 30, 67 }   -- ventanas de PNJ con retrato (misión, charla)
+
+local function W(name, m, inner, keep)
+    m = m or STD
+    return S:Window(name, m[1], m[2], m[3], m[4], inner, keep)
+end
+
+local function Each(fmt, n, fn)
+    for i = 1, n do
+        local f = _G[fmt:format(i)]
+        if f then fn(f, fmt:format(i), i) end
+    end
+end
+
+local function Dialog(name)
+    local f = _G[name]
+    if not f then return end
+    S:Strip(f)
+    S:Panel(f, 0, 0, 0, 0)
+    S:Auto(f)
+    return f
+end
+
+-- Marco interno con fondo propio (cajas de opciones, texto de macro...)
+local function Inset(name)
+    local f = type(name) == "string" and _G[name] or name
+    if not f then return end
+    S:Strip(f)
+    S.Thin(f, 0, 0.5)
+    return f
+end
+
+-- Botón con texto, sin arte: panel alrededor del texto
+local function TextTab(b)
+    if not b or b.fhudSkinned then return end
+    b.fhudSkinned = true
+    local function Clean()
+        for _, t in ipairs({ b:GetNormalTexture(), b:GetPushedTexture(), b:GetDisabledTexture() }) do
+            if t then t:SetAlpha(0) end
+        end
+    end
+    Clean()
+    local hl = b:GetHighlightTexture()
+    if hl then hl:SetAlpha(0) end
+    local fs = b:GetFontString()
+    local p = CreateFrame("Frame", nil, b)
+    if fs then
+        p:SetPoint("TOPLEFT", fs, "TOPLEFT", -12, 6)
+        p:SetPoint("BOTTOMRIGHT", fs, "BOTTOMRIGHT", 12, -6)
+    else
+        p:SetAllPoints(b)
+    end
+    p:SetFrameLevel(math.max(0, b:GetFrameLevel() - 1))
+    S.Backdrop(p, 10, 0.95)
+    b.fhudPanel = p
+    b.fhudClean = Clean
+end
+
+local SLOTS = { "Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard", "Wrist", "Hands", "Waist", "Legs",
+    "Feet", "Finger0", "Finger1", "Trinket0", "Trinket1", "MainHand", "SecondaryHand", "Ranged", "Ammo" }
+
+local function Slots(prefix)
+    for _, s in ipairs(SLOTS) do
+        local n = prefix .. s .. "Slot"
+        local b = _G[n]
+        if b then S:Icon(b, _G[n .. "IconTexture"]) end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Grupos
+---------------------------------------------------------------------------
+S:Group("character", "Personaje (equipo, reputación, monedas)")
+S:Group("spells", "Hechizos, talentos y glifos")
+S:Group("professions", "Profesiones e instructores")
+S:Group("quests", "Misiones, diálogos y cartas")
+S:Group("social", "Social (amigos, hermandad, banda)")
+S:Group("lfg", "Buscador de grupo y JcJ")
+S:Group("trade", "Vendedor, correo, subasta y comercio")
+S:Group("achievements", "Logros e inspeccionar")
+S:Group("system", "Menú, opciones, atajos, macros y avisos")
+S:Group("misc", "Probador, vuelos, estable y otras")
+
+---------------------------------------------------------------------------
+-- Personaje
+---------------------------------------------------------------------------
+S:Add("character", "character", nil, function()
+    W("CharacterFrame", STD, { "PaperDollFrame", "PetPaperDollFrame", "ReputationFrame", "SkillFrame", "TokenFrame",
+        "PetPaperDollFrameCompanionFrame", "PetPaperDollFramePetFrame" })
+    Slots("Character")
+    for _, n in ipairs({ "ReputationDetailFrame", "TokenFramePopup" }) do Dialog(n) end
+    Each("CompanionButton%d", 12, function(b, n) S:Icon(b, _G[n .. "IconTexture"] or b:GetNormalTexture(), true) end)
+    -- Texto de las estadísticas en blanco (algunas vienen en negro)
+    S:Light("ReputationDetailFactionDescription")
+    S:Light("TokenFramePopupText")
+    if CharacterModelFrame then
+        local m = S.Thin(CharacterModelFrame, 0, 0.35)
+        m:SetFrameLevel(math.max(0, CharacterModelFrame:GetFrameLevel() - 1))
+    end
+end)
+
+---------------------------------------------------------------------------
+-- Hechizos, talentos y glifos
+---------------------------------------------------------------------------
+S:Add("spellbook", "spells", nil, function()
+    W("SpellBookFrame")
+    Each("SpellButton%d", 12, function(b, n)
+        S:Strip(b, { pattern = "AutoCast" })
+        S:Icon(b, _G[n .. "IconTexture"])
+    end)
+    Each("SpellBookSkillLineTab%d", 8, function(b) S:SideTab(b) end)
+    Each("SpellBookFrameTabButton%d", 3, function(b) TextTab(b) end)
+    local function Fix()
+        Each("SpellBookFrameTabButton%d", 3, function(b)
+            if b.fhudClean then b:fhudClean() end
+            local sel = (b.GetButtonState and b:GetButtonState() == "DISABLED") or (not b:IsEnabled() or b:IsEnabled() == 0)
+            if b.fhudPanel then
+                if sel then b.fhudPanel:SetBackdropBorderColor(1, 0.92, 0.6, 1)
+                else local c = H.GOLD; b.fhudPanel:SetBackdropBorderColor(c[1] * 0.6, c[2] * 0.6, c[3] * 0.6, 1) end
+            end
+        end)
+        Each("SpellButton%d", 12, function(b, n)
+            local sub = _G[n .. "SubSpellName"]
+            if sub then S:Light(sub, 0.75, 0.75, 0.75) end
+        end)
+        S:Light("SpellBookPageText", 1, 0.82, 0.3)
+    end
+    if SpellBookFrame_Update then hooksecurefunc("SpellBookFrame_Update", Fix) end
+    if SpellButton_UpdateButton then hooksecurefunc("SpellButton_UpdateButton", Fix) end
+    Fix()
+end)
+
+S:Add("talents", "spells", "Blizzard_TalentUI", function()
+    local keep = { pattern = "Background" }
+    W("PlayerTalentFrame", STD, { "PlayerTalentFramePointsBar", "PlayerTalentFrameStatusFrame",
+        "PlayerTalentFrameScrollChildFrame", "PlayerTalentFramePreviewBar" }, keep)
+    for i = 1, (MAX_NUM_TALENTS or 40) do
+        local n = "PlayerTalentFrameTalent" .. i
+        local b = _G[n]
+        if b then S:Icon(b, _G[n .. "IconTexture"], true) end
+    end
+    Each("PlayerSpecTab%d", 3, function(b) S:SideTab(b) end)
+    if PlayerTalentFrameScrollFrame then S:Strip(PlayerTalentFrameScrollFrame, keep) end
+end)
+
+S:Add("glyphs", "spells", "Blizzard_GlyphUI", function()
+    -- El fondo de glifos es el que dibuja los huecos: se deja
+    if GlyphFrame then S:Auto(GlyphFrame) end
+end)
+
+---------------------------------------------------------------------------
+-- Profesiones e instructores
+---------------------------------------------------------------------------
+local function CropNormal(b)
+    if not b then return end
+    local nt = b:GetNormalTexture()
+    if nt then nt:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if not b.fhudPanel then S.Thin(b, 1, 0.8) end
+end
+
+S:Add("tradeskill", "professions", "Blizzard_TradeSkillUI", function()
+    W("TradeSkillFrame", STD, { "TradeSkillDetailScrollChildFrame" })
+    Each("TradeSkillReagent%d", 8, function(b, n)
+        S:Kill(_G[n .. "NameFrame"])
+        S:Icon(b, _G[n .. "IconTexture"])
+    end)
+    CropNormal(TradeSkillSkillIcon)
+    if TradeSkillFrame_SetSelection then
+        hooksecurefunc("TradeSkillFrame_SetSelection", function() CropNormal(TradeSkillSkillIcon) end)
+    end
+end)
+
+S:Add("trainer", "professions", "Blizzard_TrainerUI", function()
+    W("ClassTrainerFrame", STD, { "ClassTrainerDetailScrollChildFrame" })
+    CropNormal(ClassTrainerSkillIcon)
+    if ClassTrainer_SetSelection then
+        hooksecurefunc("ClassTrainer_SetSelection", function() CropNormal(ClassTrainerSkillIcon) end)
+    end
+end)
+
+---------------------------------------------------------------------------
+-- Misiones, diálogos y cartas
+---------------------------------------------------------------------------
+local QUEST_GOLD = { "QuestInfoTitleHeader", "QuestInfoDescriptionHeader", "QuestInfoObjectivesHeader",
+    "QuestInfoRewardsHeader", "QuestProgressTitleText", "QuestProgressRequiredItemsText", "CurrentQuestsText",
+    "AvailableQuestsText", "QuestTitleText", "QuestDescriptionHeader", "QuestObjectiveHeader" }
+local QUEST_WHITE = { "QuestInfoDescriptionText", "QuestInfoObjectivesText", "QuestInfoGroupSize",
+    "QuestInfoRewardText", "QuestInfoItemChooseText", "QuestInfoItemReceiveText", "QuestInfoSpellLearnText",
+    "QuestInfoXPFrameReceiveText", "QuestInfoTalentFrameReceiveText", "QuestProgressText",
+    "QuestProgressRequiredMoneyText", "GreetingText", "QuestDescription", "QuestObjectiveText",
+    "GossipGreetingText", "QuestInfoTimerText", "QuestInfoRequiredMoneyText" }
+
+local function LightQuest()
+    S:LightAll(QUEST_GOLD, 1, 0.82, 0.3)
+    S:LightAll(QUEST_WHITE, 1, 1, 1)
+    for i = 1, 10 do
+        local o = _G["QuestInfoObjective" .. i]
+        if o and o:IsShown() then
+            local r = o:GetTextColor()
+            if r and r > 0.1 then S:Light(o, 0.6, 0.6, 0.6) else S:Light(o, 1, 1, 1) end
+        end
+    end
+end
+
+-- Los títulos de misión en las listas de los PNJ vienen en negro con código de color
+local function FixQuestStrings()
+    if not H.db.skins.lightText then return end
+    for _, k in ipairs({ "NORMAL_QUEST_DISPLAY", "TRIVIAL_QUEST_DISPLAY" }) do
+        local v = _G[k]
+        if type(v) == "string" then
+            _G[k] = gsub(v, "|cff000000", k == "TRIVIAL_QUEST_DISPLAY" and "|cff9a9a9a" or "|cffffffff")
+        end
+    end
+end
+
+local function RewardIcons()
+    for _, fmt in ipairs({ "QuestInfoItem%d", "QuestProgressItem%d", "QuestLogItem%d", "QuestRewardItem%d",
+        "QuestDetailItem%d" }) do
+        Each(fmt, 10, function(b, n)
+            S:Kill(_G[n .. "NameFrame"])
+            S:Icon(b, _G[n .. "IconTexture"])
+        end)
+    end
+end
+
+S:Add("questlog", "quests", nil, function()
+    W("QuestLogFrame", { 10, 12, 1, 8 }, { "QuestLogCount", "QuestLogDetailScrollChildFrame" })
+    if QuestLogCount then S.Thin(QuestLogCount, 0, 0.8) end
+    W("QuestLogDetailFrame", { 10, 12, 1, 4 })
+    RewardIcons()
+    if QuestInfo_Display then hooksecurefunc("QuestInfo_Display", function() LightQuest(); RewardIcons() end) end
+    if QuestLog_UpdateQuestDetails then hooksecurefunc("QuestLog_UpdateQuestDetails", LightQuest) end
+    FixQuestStrings()
+end)
+
+S:Add("questnpc", "quests", nil, function()
+    W("QuestFrame", NPC, { "QuestFrameGreetingPanel", "QuestFrameDetailPanel", "QuestFrameProgressPanel",
+        "QuestFrameRewardPanel", "QuestGreetingScrollChildFrame", "QuestDetailScrollChildFrame",
+        "QuestRewardScrollChildFrame", "QuestProgressScrollChildFrame" })
+    for _, n in ipairs({ "QuestFrameGreetingPanel", "QuestFrameDetailPanel", "QuestFrameProgressPanel",
+        "QuestFrameRewardPanel" }) do
+        local f = _G[n]
+        if f then f:HookScript("OnShow", function() LightQuest(); RewardIcons() end) end
+    end
+    FixQuestStrings()
+end)
+
+S:Add("gossip", "quests", nil, function()
+    W("GossipFrame", NPC, { "GossipFrameGreetingPanel", "GossipGreetingScrollChildFrame" })
+    local function Fix()
+        LightQuest()
+        if not H.db.skins.lightText then return end
+        for i = 1, (NUMGOSSIPBUTTONS or 32) do
+            local b = _G["GossipTitleButton" .. i]
+            if b and b:IsShown() then
+                local t = b:GetText()
+                if t and t:find("|cff000000", 1, true) then b:SetText((gsub(t, "|cff000000", "|cffffffff"))) end
+                local fs = b:GetFontString()
+                if fs then fs:SetTextColor(1, 1, 1) end
+            end
+        end
+    end
+    if GossipFrameUpdate then hooksecurefunc("GossipFrameUpdate", Fix) end
+    if GossipFrame then GossipFrame:HookScript("OnShow", Fix) end
+    FixQuestStrings()
+end)
+
+S:Add("itemtext", "quests", nil, function()
+    W("ItemTextFrame", NPC)
+    if ItemTextFrame then
+        ItemTextFrame:HookScript("OnEvent", function()
+            if H.db.skins.lightText and ItemTextPageText then pcall(ItemTextPageText.SetTextColor, ItemTextPageText, 1, 1, 1) end
+        end)
+    end
+end)
+
+---------------------------------------------------------------------------
+-- Social
+---------------------------------------------------------------------------
+S:Add("friends", "social", nil, function()
+    W("FriendsFrame", STD, { "FriendsListFrame", "IgnoreListFrame", "PendingListFrame", "WhoFrame", "GuildFrame",
+        "ChannelFrame", "RaidFrame", "FriendsTabHeader", "WhoListScrollFrame", "ChannelListScrollFrame" })
+    for _, n in ipairs({ "AddFriendFrame", "FriendsFriendsFrame", "GuildInfoFrame", "GuildMemberDetailFrame",
+        "GuildControlPopupFrame", "GuildEventLogFrame", "ChannelFrameDaughterFrame", "RaidInfoFrame",
+        "GuildInfoTextBackground", "GuildMOTDEditButton" }) do
+        if _G[n] and n ~= "GuildMOTDEditButton" then Dialog(n) end
+    end
+    S:Light("GuildMOTD")
+end)
+
+---------------------------------------------------------------------------
+-- Buscador de grupo y JcJ
+---------------------------------------------------------------------------
+S:Add("lfg", "lfg", nil, function()
+    local keep = { pattern = "Background" }
+    W("LFDParentFrame", STD, { "LFDQueueFrame", "LFDQueueFrameRandom", "LFDQueueFrameSpecific" }, keep)
+    W("LFRParentFrame", STD, { "LFRQueueFrame", "LFRBrowseFrame" }, keep)
+    for _, n in ipairs({ "LFDRoleCheckPopup", "LFDDungeonReadyDialog", "LFDDungeonReadyStatus", "LFGDungeonReadyDialog" }) do
+        Dialog(n)
+    end
+end)
+
+S:Add("pvp", "lfg", nil, function()
+    W("PVPParentFrame", STD, { "PVPFrame", "PVPBattlegroundFrame" })
+    W("BattlefieldFrame", STD)
+    Dialog("PVPTeamDetails")
+end)
+
+---------------------------------------------------------------------------
+-- Vendedor, correo, subasta y comercio
+---------------------------------------------------------------------------
+S:Add("merchant", "trade", nil, function()
+    W("MerchantFrame", { 10, 11, 34, 58 })
+    local function Item(n)
+        S:Kill(_G[n .. "SlotTexture"])
+        S:Kill(_G[n .. "NameFrame"])
+        local b = _G[n .. "ItemButton"]
+        if b then S:Icon(b, _G[n .. "ItemButtonIconTexture"]) end
+    end
+    for i = 1, 12 do if _G["MerchantItem" .. i] then Item("MerchantItem" .. i) end end
+    if MerchantBuyBackItem then Item("MerchantBuyBackItem") end
+end)
+
+S:Add("mail", "trade", nil, function()
+    W("MailFrame", STD, { "InboxFrame", "SendMailFrame", "SendMailScrollFrame" })
+    Each("MailItem%d", 7, function(f, n)
+        S:Strip(f)
+        local b = _G[n .. "Button"]
+        if b then S:Kill(_G[n .. "ButtonSlot"]); S:Icon(b, _G[n .. "ButtonIcon"]) end
+    end)
+    W("OpenMailFrame", STD, { "OpenMailScrollFrame", "OpenMailScrollChildFrame" })
+    S:Light("OpenMailBodyText")
+    S:Light("SendMailBodyEditBox")
+    S:Light("OpenMailInvoiceItemLabel")
+end)
+
+S:Add("auction", "trade", "Blizzard_AuctionUI", function()
+    W("AuctionFrame", { 11, 10, 0, 10 }, { "AuctionFrameBrowse", "AuctionFrameBid", "AuctionFrameAuction" })
+    for _, fmt in ipairs({ "BrowseButton%d", "BidButton%d", "AuctionsButton%d" }) do
+        Each(fmt, 9, function(b, n)
+            S:Kill(_G[n .. "Left"]); S:Kill(_G[n .. "Right"])
+            local it = _G[n .. "Item"]
+            if it then S:Icon(it, _G[n .. "ItemIconTexture"]) end
+        end)
+    end
+    if AuctionsItemButton then S:Strip(AuctionsItemButton); S.Thin(AuctionsItemButton, 1, 0.8) end
+end)
+
+S:Add("tradeframe", "trade", nil, function()
+    W("TradeFrame", { 10, 12, 30, 50 })
+    for _, who in ipairs({ "Player", "Recipient" }) do
+        Each("Trade" .. who .. "Item%d", 7, function(f, n)
+            S:Kill(_G[n .. "SlotTexture"])
+            S:Kill(_G[n .. "NameFrame"])
+            local b = _G[n .. "ItemButton"]
+            if b then S:Icon(b, _G[n .. "ItemButtonIconTexture"]) end
+        end)
+    end
+end)
+
+---------------------------------------------------------------------------
+-- Logros e inspeccionar
+---------------------------------------------------------------------------
+S:Add("achievements", "achievements", "Blizzard_AchievementUI", function()
+    local f = AchievementFrame
+    if not f then return end
+    S:Strip(f)
+    S:Panel(f, 0, 0, 0, 0)
+    for _, n in ipairs({ "AchievementFrameCategories", "AchievementFrameAchievements", "AchievementFrameStats",
+        "AchievementFrameSummary", "AchievementFrameComparison" }) do
+        local x = _G[n]
+        if x and x.GetBackdrop and x:GetBackdrop() then x:SetBackdrop(nil); S.Thin(x, 0, 0.35) end
+    end
+    S:Auto(f)
+    f:HookScript("OnShow", function(self) S:Auto(self) end)
+end)
+
+S:Add("inspect", "achievements", "Blizzard_InspectUI", function()
+    W("InspectFrame", STD, { "InspectPaperDollFrame", "InspectPVPFrame", "InspectTalentFrame" }, { pattern = "Background" })
+    Slots("Inspect")
+    for i = 1, (MAX_NUM_TALENTS or 40) do
+        local n = "InspectTalentFrameTalent" .. i
+        if _G[n] then S:Icon(_G[n], _G[n .. "IconTexture"], true) end
+    end
+end)
+
+---------------------------------------------------------------------------
+-- Menú, opciones, atajos, macros y avisos
+---------------------------------------------------------------------------
+S:Add("gamemenu", "system", nil, function()
+    Dialog("GameMenuFrame")
+    for i = 1, 4 do Dialog("StaticPopup" .. i) end
+    -- Menús desplegables (clic derecho, listas de opciones)
+    for i = 1, 3 do
+        for _, part in ipairs({ "Backdrop", "MenuBackdrop" }) do
+            local b = _G["DropDownList" .. i .. part]
+            if b then S.Backdrop(b, 12, 0.95) end
+        end
+    end
+end)
+
+S:Add("options", "system", nil, function()
+    for _, w in ipairs({
+        { "InterfaceOptionsFrame", { "InterfaceOptionsFrameCategories", "InterfaceOptionsFrameAddOns",
+            "InterfaceOptionsFramePanelContainer" } },
+        { "VideoOptionsFrame", { "VideoOptionsFrameCategoryFrame", "VideoOptionsFramePanelContainer" } },
+        { "AudioOptionsFrame", { "AudioOptionsFrameCategoryFrame", "AudioOptionsFramePanelContainer" } },
+    }) do
+        local f = Dialog(w[1])
+        if f then
+            for _, n in ipairs(w[2]) do Inset(n) end
+            f:HookScript("OnShow", function(self) S:Auto(self) end)
+        end
+    end
+    local function Panel(p) if p and type(p) == "table" and p.GetChildren then S:Auto(p) end end
+    if InterfaceOptionsList_DisplayPanel then hooksecurefunc("InterfaceOptionsList_DisplayPanel", Panel) end
+    if OptionsList_DisplayPanel then hooksecurefunc("OptionsList_DisplayPanel", Panel) end
+end)
+
+S:Add("keybinding", "system", "Blizzard_BindingUI", function()
+    Dialog("KeyBindingFrame")
+    if KeyBindingFrame then KeyBindingFrame:HookScript("OnShow", function(self) S:Auto(self) end) end
+end)
+
+S:Add("macro", "system", "Blizzard_MacroUI", function()
+    W("MacroFrame")
+    Inset("MacroFrameTextBackground")
+    Each("MacroButton%d", 36, function(b, n) S:Icon(b, _G[n .. "Icon"]) end)
+    if MacroFrameSelectedMacroButton then S:Icon(MacroFrameSelectedMacroButton, MacroFrameSelectedMacroButtonIcon) end
+    Dialog("MacroPopupFrame")
+    Each("MacroPopupButton%d", 20, function(b, n) S:Icon(b, _G[n .. "Icon"]) end)
+end)
+
+---------------------------------------------------------------------------
+-- Otras
+---------------------------------------------------------------------------
+S:Add("dressup", "misc", nil, function() W("DressUpFrame") end)
+S:Add("taxi", "misc", nil, function() W("TaxiFrame", STD, nil, { pattern = "TaxiMap" }) end)
+S:Add("tabard", "misc", nil, function() W("TabardFrame") end)
+S:Add("petition", "misc", nil, function()
+    W("PetitionFrame", NPC)
+    W("GuildRegistrarFrame", NPC, { "GuildRegistrarGreetingFrame" })
+    S:LightAll({ "PetitionFrameCharterTitle", "PetitionFrameCharterName", "PetitionFrameMasterTitle",
+        "PetitionFrameMasterName", "PetitionFrameMemberTitle", "PetitionFrameInstructions",
+        "GuildRegistrarText", "GuildRegistrarPurchaseText", "AvailableServicesText" })
+end)
+S:Add("stable", "misc", nil, function() W("PetStableFrame") end)

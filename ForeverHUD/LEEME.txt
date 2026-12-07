@@ -1,4 +1,4 @@
-ForeverHUD v1.26.0 - WotLK 3.3.5a
+ForeverHUD v1.27.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -48,6 +48,17 @@ INTERFAZ
 - Tooltips: nivel de objeto, GearScore de jugadores, a quien apunta.
 - Nameplates: estilo dorado, vida en numero y %, combos encima de tu
   objetivo, borde por amenaza (modo tanque), casteo chico. /fhud placas
+- Ventanas: el estilo dorado en las ventanas de Blizzard (personaje,
+  hechizos, talentos, glifos, profesiones, misiones, social, buscador,
+  vendedor, correo, subasta, logros, menu, opciones, macros...). Se
+  apaga por grupo. /fhud skins muestra si alguna tuvo un error.
+- Mapa del mundo: estilo dorado, coordenadas, transparente al caminar,
+  notas (/fhud nota texto) y lugar para mas capas de marcas.
+- Botones de accion: borde dorado, color por rango y recurso, atajos
+  cortos (S1, C2, A3) y numeros de cooldown.
+- Minimapa: cuadrado, borde dorado, zona, reloj, coordenadas, rueda.
+- Chat: borde dorado, canales cortos ([2], [H], [G]), colores de clase,
+  links web para copiar y copiar el chat (/fhud copiar).
 BANDA
 - Marcos de banda: prender, tamaños, orden y barra de recurso.
 - Estilo: textos (alineacion, tamaño de letra), colores e iconos.

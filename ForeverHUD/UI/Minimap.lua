@@ -16,6 +16,15 @@ local function DB() return H.db.minimap end
 function F:Place()
     local a = rad(DB().angle or 200)
     self.btn:ClearAllPoints()
+    local ms = H.features.minimapskin
+    if ms and ms.IsSquare and ms:IsSquare() then
+        -- minimapa cuadrado: el boton va por el borde del cuadrado
+        local dx, dy = cos(a), sin(a)
+        local m = math.max(math.abs(dx), math.abs(dy))
+        local hw, hh = Minimap:GetWidth() / 2 + 4, Minimap:GetHeight() / 2 + 4
+        self.btn:SetPoint("CENTER", Minimap, "CENTER", dx / m * hw, dy / m * hh)
+        return
+    end
     self.btn:SetPoint("CENTER", Minimap, "CENTER", cos(a) * RADIUS, sin(a) * RADIUS)
 end
 
