@@ -7,8 +7,9 @@ local C = {}
 H.Config = C
 
 local floor, format = math.floor, string.format
-local WIN_W, WIN_H = 640, 600
-local NAV_W = 140
+local WIN_W, WIN_H = 700, 630
+local NAV_W = 150
+local TOP_Y = -76 -- donde empiezan la lista de paginas y el contenido (abajo de las secciones)
 local CONTENT_W = WIN_W - NAV_W - 44
 local GOLD_HEX = "|cffe6c34c"
 
@@ -222,6 +223,30 @@ function C:Confirm(text, fn)
     StaticPopup_Show("FOREVERHUD_CONFIRM", text, nil, fn)
 end
 
+-- Los textos de cada control quedan guardados en la pagina para el buscador
+do
+    local function Rec(page, ...)
+        if not page or not page.kw then return end
+        for i = 1, select("#", ...) do
+            local v = select(i, ...)
+            if type(v) == "string" and v ~= "" then page.kw[#page.kw + 1] = v end
+        end
+    end
+    local pos = { Header = { 4 }, Text = { 4 }, Check = { 4, 7 }, Slider = { 4, 12 }, Color = { 4, 7 },
+        Dropdown = { 4 }, Button = { 5, 7 } }
+    for name, idx in pairs(pos) do
+        local orig = C[name]
+        C[name] = function(self, page, ...)
+            local args = { ... }
+            for _, k in ipairs(idx) do Rec(page, args[k - 1]) end
+            if name == "Dropdown" and type(args[5]) == "table" then
+                for _, o in ipairs(args[5]) do Rec(page, o.text) end
+            end
+            return orig(self, page, ...)
+        end
+    end
+end
+
 ---------------------------------------------------------------------------
 -- Paginas generales
 ---------------------------------------------------------------------------
@@ -258,7 +283,7 @@ local function BuildGeneral(_, p)
     y = y - 24
     C:Check(p, 0, y, "Sonidos de ForeverHUD",
         function() return db().sound end, function(v) db().sound = v end,
-        "Usa los sonidos del juego: la ventana de configuración y las alertas. Apagado, no suena nada de ForeverHUD. El sonido de cada alerta se elige en la página Alertas.")
+        "Usa los sonidos del juego: la ventana de configuración y las alertas. Apagado, no suena nada de ForeverHUD. El sonido de cada alerta se elige en HUD > Alertas.")
     y = y - 40
 
     C:Header(p, 0, y, "Posición")
@@ -385,30 +410,85 @@ end
 ---------------------------------------------------------------------------
 local win
 
-function C:AddPage(key, title, build)
+-- Secciones (pestañas de arriba) y en cual va cada pagina, con su nombre corto.
+-- Una pagina nueva puede decir su seccion con section = "..." en ConfigPages.
+local SECTIONS = {
+    { key = "general", name = "General" },
+    { key = "hud",     name = "HUD" },
+    { key = "combat",  name = "Combate" },
+    { key = "ui",      name = "Interfaz" },
+    { key = "raid",    name = "Banda" },
+    { key = "maps",    name = "Mapas y equipo" },
+    { key = "qol",     name = "Utilidades" },
+}
+local PAGE_MAP = {
+    general = { "general", "General", 1 },        screen = { "general", "Pantalla y modo mover", 2 },
+    profiles = { "general", "Perfiles", 3 },
+    bars = { "hud", "Vida y recurso", 1 },         rogue = { "hud", "Pícaro", 2 },
+    cooldowns = { "hud", "Cooldowns del HUD", 3 }, alerts = { "hud", "Alertas", 4 },
+    procs = { "hud", "Procs", 5 },
+    castbar = { "combat", "Casteo y Patada", 1 },  castlist = { "combat", "Casteos peligrosos", 2 },
+    threat = { "combat", "Amenaza", 3 },           meter = { "combat", "Medidor de daño", 4 },
+    unitframes = { "ui", "Marcos", 1 },            interface = { "ui", "Barras y minimapa", 2 },
+    tooltips = { "ui", "Tooltips", 3 },
+    raidframes = { "raid", "Marcos de banda", 1 }, raidstyle = { "raid", "Estilo", 2 },
+    clicks = { "raid", "Clics y alcance", 3 },     raidcds = { "raid", "Cooldowns de banda", 4 },
+    raidfight = { "raid", "Pelea", 5 },
+    dungeons = { "maps", "Mapas", 1 },             gear = { "maps", "Equipo y GearScore", 2 },
+    bis = { "maps", "BiS", 3 },
+    vendor = { "qol", "Vendedor", 1 },             reminders = { "qol", "Recordatorios", 2 },
+    gold = { "qol", "Oro", 3 },
+}
+local SECTION_NAME = {}
+for _, sc in ipairs(SECTIONS) do SECTION_NAME[sc.key] = sc.name end
+
+-- Para buscar: minusculas, sin tildes, sin colores
+local ACC = { ["á"] = "a", ["é"] = "e", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["ü"] = "u", ["ñ"] = "n",
+    ["Á"] = "a", ["É"] = "e", ["Í"] = "i", ["Ó"] = "o", ["Ú"] = "u", ["Ü"] = "u", ["Ñ"] = "n" }
+local function Norm(t)
+    t = tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")
+    t = t:gsub("[\195][\128-\191]", function(ch) return ACC[ch] or ch end)
+    return (t:lower())
+end
+
+function C:AddPage(key, title, build, section, short)
     local i = #self.pages + 1
+    local map = PAGE_MAP[key]
+    section = section or (map and map[1]) or "general"
+    short = short or (map and map[2]) or title
     local btn = CreateFrame("Button", nil, win)
     btn:SetWidth(NAV_W - 16)
     btn:SetHeight(24)
-    btn:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -46 - (i - 1) * 28)
+    btn:SetPoint("TOPLEFT", win, "TOPLEFT", 14, TOP_Y - (i - 1) * 28)
     btn:SetBackdrop({
         bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10,
         insets = { left = 2, right = 2, top = 2, bottom = 2 },
     })
     local t = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     t:SetPoint("LEFT", btn, "LEFT", 10, 0)
-    t:SetText(title)
+    t:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
+    t:SetJustifyH("LEFT")
+    t:SetText(short)
     btn.text = t
     btn:SetScript("OnClick", function() H:Sound("igMainMenuOptionCheckBoxOn"); C:Select(key) end)
+    btn:SetScript("OnEnter", function(self)
+        if not C.searching then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(SECTION_NAME[section] .. " > " .. short, 1, 0.82, 0)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     local page = CreateFrame("Frame", nil, win)
-    page:SetPoint("TOPLEFT", win, "TOPLEFT", NAV_W + 24, -48)
+    page:SetPoint("TOPLEFT", win, "TOPLEFT", NAV_W + 24, TOP_Y - 2)
     page:SetWidth(CONTENT_W)
-    page:SetHeight(WIN_H - 70)
+    page:SetHeight(WIN_H + TOP_Y - 24)
     page:Hide()
     page.widgets = {}
+    page.kw = { title, short, SECTION_NAME[section] or "" }
 
-    local entry = { key = key, title = title, build = build, btn = btn, page = page }
+    local entry = { key = key, title = title, short = short, section = section,
+        order = (map and map[3]) or (100 + i), build = build, btn = btn, page = page }
     self.pages[i] = entry
     self.byKey[key] = entry
 end
@@ -421,8 +501,83 @@ local function RefreshPage(entry)
     end
 end
 
+-- Ubica los botones de las paginas: las de la seccion elegida o, buscando, las que coinciden
+function C:LayoutNav()
+    local list = {}
+    if self.searching then
+        for _, e in ipairs(self.pages) do if e.match then list[#list + 1] = e end end
+    else
+        for _, e in ipairs(self.pages) do if e.section == self.section then list[#list + 1] = e end end
+        table.sort(list, function(a, b) return a.order < b.order end)
+    end
+    for _, e in ipairs(self.pages) do e.btn:Hide() end
+    for i, e in ipairs(list) do
+        e.btn:ClearAllPoints()
+        e.btn:SetPoint("TOPLEFT", win, "TOPLEFT", 14, TOP_Y - (i - 1) * 28)
+        e.btn:SetHeight(24)
+        e.btn:Show()
+    end
+    if self.noResults then
+        if self.searching and #list == 0 then self.noResults:Show() else self.noResults:Hide() end
+    end
+    for _, tb in ipairs(self.tabs or {}) do
+        local on = (not self.searching) and tb.key == self.section
+        tb:SetBackdropColor(on and 0.30 or 0.10, on and 0.22 or 0.10, on and 0.06 or 0.12, 0.95)
+        tb:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], on and 1 or 0.35)
+        tb.text:SetTextColor(on and 1 or 0.85, on and 0.85 or 0.85, on and 0.3 or 0.85)
+    end
+    return list
+end
+
+function C:SelectSection(sec)
+    self.section = sec
+    if self.search and self.searching then
+        self.search:SetText("")
+        self.search:ClearFocus()
+    end
+    local list = self:LayoutNav()
+    -- La ultima pagina abierta de esa seccion, o la primera
+    local last = self.lastIn and self.lastIn[sec]
+    self:Select((last and self.byKey[last] and last) or (list[1] and list[1].key))
+end
+
+-- Buscar en los titulos y en los textos de todas las paginas
+function C:Search(text)
+    local q = Norm(text):gsub("^%s+", ""):gsub("%s+$", "")
+    if q == "" then
+        self.searching = false
+        self:LayoutNav()
+        return
+    end
+    self.searching = true
+    -- Las paginas se arman la primera vez que se busca, para conocer sus textos
+    for _, e in ipairs(self.pages) do
+        if not e.built then
+            local ok, err = pcall(e.build, C, e.page)
+            if not ok then H:Print("|cffff4040ERROR en la página " .. e.title .. ":|r " .. tostring(err)) end
+            e.built = true
+            if e.key ~= self.current then e.page:Hide() end
+        end
+        local hay = e.hay
+        if not hay or e.hayN ~= #e.page.kw then
+            local t = {}
+            for _, k in ipairs(e.page.kw) do t[#t + 1] = Norm(k) end
+            hay = table.concat(t, " | ")
+            e.hay, e.hayN = hay, #e.page.kw
+        end
+        e.match = hay:find(q, 1, true) and true or false
+    end
+    self:LayoutNav()
+end
+
 function C:Select(key)
     local entry = self.byKey[key] or self.pages[1]
+    if not self.searching and entry.section ~= self.section then
+        self.section = entry.section
+        self:LayoutNav()
+    end
+    self.lastIn = self.lastIn or {}
+    self.lastIn[entry.section] = entry.key
     for _, e in ipairs(self.pages) do
         e.page:Hide()
         e.btn:SetBackdropColor(0.10, 0.10, 0.12, 0.9)
@@ -482,30 +637,76 @@ function C:Build()
     local sep = win:CreateTexture(nil, "ARTWORK")
     sep:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.3)
     sep:SetWidth(1)
-    sep:SetPoint("TOPLEFT", win, "TOPLEFT", NAV_W + 10, -44)
+    sep:SetPoint("TOPLEFT", win, "TOPLEFT", NAV_W + 10, TOP_Y + 2)
     sep:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", NAV_W + 10, 14)
+
+    -- Pestañas de secciones
+    self.tabs = {}
+    local tx = 14
+    for _, sc in ipairs(SECTIONS) do
+        local tb = CreateFrame("Button", nil, win)
+        tb:SetHeight(22)
+        tb:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10,
+            insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+        local t = tb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        t:SetPoint("CENTER", tb, "CENTER", 0, 0)
+        t:SetText(sc.name)
+        tb.text = t
+        tb:SetWidth(floor(t:GetStringWidth() + 22))
+        tb:SetPoint("TOPLEFT", win, "TOPLEFT", tx, -44)
+        tx = tx + tb:GetWidth() + 4
+        tb.key = sc.key
+        tb:SetScript("OnClick", function() H:Sound("igMainMenuOptionCheckBoxOn"); C:SelectSection(sc.key) end)
+        self.tabs[#self.tabs + 1] = tb
+    end
+    local line = win:CreateTexture(nil, "ARTWORK")
+    line:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.3)
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", win, "TOPLEFT", 10, TOP_Y + 6)
+    line:SetPoint("TOPRIGHT", win, "TOPRIGHT", -10, TOP_Y + 6)
+
+    -- Buscador (arriba a la derecha)
+    local sb = CreateFrame("EditBox", "ForeverHUDConfigSearch", win, "InputBoxTemplate")
+    sb:SetWidth(150)
+    sb:SetHeight(20)
+    sb:SetPoint("TOPRIGHT", win, "TOPRIGHT", -40, -14)
+    sb:SetAutoFocus(false)
+    sb:SetMaxLetters(40)
+    local hint = sb:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("LEFT", sb, "LEFT", 2, 0)
+    hint:SetText("Buscar...")
+    sb:SetScript("OnTextChanged", function(self)
+        local t = self:GetText()
+        if t == "" then hint:Show() else hint:Hide() end
+        C:Search(t)
+    end)
+    sb:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
+    sb:SetScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+        local list = C:LayoutNav()
+        if list[1] then C:Select(list[1].key) end
+    end)
+    self.search = sb
+    self.noResults = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    self.noResults:SetPoint("TOPLEFT", win, "TOPLEFT", 18, TOP_Y - 4)
+    self.noResults:SetWidth(NAV_W - 20)
+    self.noResults:SetJustifyH("LEFT")
+    self.noResults:SetText("Nada con ese texto")
+    self.noResults:Hide()
 
     self.pages, self.byKey = {}, {}
     self:AddPage("general", "General", BuildGeneral)
     self:AddPage("bars", "Barras", BuildBars)
     if H.module and H.module.ConfigPages then
-        for _, pg in ipairs(H.module:ConfigPages()) do self:AddPage(pg.key, pg.title, pg.build) end
+        for _, pg in ipairs(H.module:ConfigPages()) do self:AddPage(pg.key, pg.title, pg.build, pg.section, pg.short) end
     end
     H:EachFeature(function(f)
         if f.ConfigPages then
-            for _, pg in ipairs(f:ConfigPages()) do self:AddPage(pg.key, pg.title, pg.build) end
+            for _, pg in ipairs(f:ConfigPages()) do self:AddPage(pg.key, pg.title, pg.build, pg.section, pg.short) end
         end
     end)
     self:AddPage("profiles", "Perfiles", BuildProfiles)
 
-    -- Si hay muchas paginas, los botones se juntan para que entren todos
-    local n = #self.pages
-    local step = math.min(28, floor((WIN_H - 46 - 52) / n))
-    for i, e in ipairs(self.pages) do
-        e.btn:ClearAllPoints()
-        e.btn:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -46 - (i - 1) * step)
-        e.btn:SetHeight(math.min(24, step - 3))
-    end
 
     local move = CreateFrame("Button", "ForeverHUDConfigMove", win, "UIPanelButtonTemplate")
     move:SetWidth(NAV_W - 16)
@@ -516,7 +717,9 @@ function C:Build()
         H:SetMoveMode(not H.moveMode)
     end)
 
+    self.section = "general"
     self:Select("general")
+    self:LayoutNav()
 end
 
 function C:Open(key)

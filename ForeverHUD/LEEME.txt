@@ -1,4 +1,4 @@
-ForeverHUD v1.23.2 - WotLK 3.3.5a
+ForeverHUD v1.24.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -15,41 +15,54 @@ INSTALACION
 
 CONFIGURACION
 /fhud abre la ventana (tambien: Esc > Interfaz > AddOns > ForeverHUD).
+Arriba estan las secciones; a la izquierda, las paginas de la seccion
+elegida. El buscador (arriba a la derecha) encuentra cualquier opcion
+por su nombre o su explicacion (por ejemplo "aggro", "veneno",
+"navaja") en todas las paginas; Enter abre la primera.
+
+GENERAL
 - General: escala, transparencia, opacidad del fondo, color del borde,
   atenuado fuera de combate, sonidos, posiciones.
-- Barras: alto de la vida y del recurso, tamaño del numero de energia,
-  texto de la vida, color de clase, color del recurso, swing timer.
-- Cooldowns: una sola fila (se achican para entrar), tamaño de los
-  iconos, cuales mostrar, y separarlos del HUD para ubicarlos aparte.
+- Pantalla y modo mover: mover todo lo de la pantalla, escalas,
+  ocultar, copiar posiciones de otro personaje.
+- Perfiles: copiar la configuracion de otro personaje tuyo.
+HUD
+- Vida y recurso: alto de la vida y del recurso, tamaño del numero de
+  energia, texto de la vida, color de clase y del recurso, swing timer.
 - Picaro: colores de los combos, aviso de venenos (y desde cuantos
   minutos avisa), cuales barras de auras mostrar y su color.
-- Interfaz: boton del minimapa y barras de accion apiladas.
+- Cooldowns del HUD: una sola fila, tamaño de los iconos, cuales
+  mostrar, y separarlos del HUD para ubicarlos aparte.
 - Alertas: activar, destello, brillo a 5 combos, tamaño, duracion,
   que avisar y el sonido de cada alerta, umbrales.
 - Procs: tu lista de procs / buffs a vigilar.
-- Casteo: barra de casteo del objetivo y del foco, tamaños, colores,
-  aviso de interrupcion (Patada) y su sonido.
-- Peligrosos: tu lista de casteos peligrosos.
-- Amenaza: medidor de amenaza, umbrales, colores, avisos y lista
-  del grupo.
-- Daño: medidor de daño propio, filas, ancho, escala, mascota y
-  cuantas habilidades manda el resumen al chat.
+COMBATE
+- Casteo y Patada: barra de casteo del objetivo y del foco, tamaños,
+  colores, aviso de interrupcion (Patada) y su sonido.
+- Casteos peligrosos: tu lista de casteos peligrosos.
+- Amenaza: medidor de amenaza, umbrales, colores, avisos y lista.
+- Medidor de daño: filas, ancho, escala, mascota y el resumen al chat.
+INTERFAZ
+- Marcos: estilo dorado de los marcos de jugador, objetivo y foco.
+- Barras y minimapa: boton del minimapa y barras de accion apiladas.
+- Tooltips: nivel de objeto, GearScore de jugadores, a quien apunta.
+BANDA
+- Marcos de banda: prender, tamaños, orden y barra de recurso.
+- Estilo: textos (alineacion, tamaño de letra), colores e iconos.
+- Clics y alcance: clic para curar, clic inteligente, con que hechizo
+  se mide el rango y la flecha.
+- Cooldowns de banda: ventana de cooldowns y cuales mostrar.
+- Pelea: ventana de pelea (jefes, mana de los sanadores, amenaza).
+MAPAS Y EQUIPO
+- Mapas: mapas de instancia, marcas, panel de jefes, tips, editor.
+- Equipo y GearScore: nivel de objeto y GearScore en tu panel y al
+  inspeccionar, faltantes, compartir con el grupo.
+- BiS: BiS en el tooltip, tu spec, fase y marcas en el panel de jefes.
+UTILIDADES
 - Vendedor: reparar y vender grises solos, banco de la hermandad,
   grises que no se venden.
 - Recordatorios: que revisar antes de pelear, cuando y como avisar.
 - Oro: contador de oro y farmeo de la sesion.
-- Equipo: nivel de objeto y GearScore en tu panel y al inspeccionar.
-- Tooltips: nivel de objeto, GearScore de jugadores, a quien apunta.
-- BiS: BiS en el tooltip, tu spec, fase y marcas en el panel de jefes.
-- Marcos: estilo dorado de los marcos de jugador, objetivo y foco.
-- Banda: marcos de grupo y banda (prender, tamaños, orden, recurso).
-- Banda: estilo: textos (alineacion, tamaño de letra), colores e iconos.
-- Banda: pelea: ventana de pelea (jefes, mana de los sanadores,
-  amenaza del jefe).
-- Banda: cooldowns: ventana de cooldowns de la banda y cuales mostrar.
-- Clics y alcance: clic para curar sobre los marcos de grupo y banda,
-  con que hechizo se mide el rango y la flecha.
-- Perfiles: copiar la configuracion de otro personaje tuyo.
 
 BOTON DEL MINIMAPA
 Clic izquierdo: configuracion. Clic derecho: modo mover.

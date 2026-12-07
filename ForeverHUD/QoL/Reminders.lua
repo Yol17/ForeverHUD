@@ -540,7 +540,7 @@ function F:BuildPage(C, p)
         "Lo que falta se va quitando solo al resolverlo. Clic para cerrarla; se cierra sola al entrar en combate. Se ubica con el modo mover.")
     C:Check(p, 160, y, "Alerta en el centro",
         function() return db().alert end, function(v) db().alert = v end,
-        "Usa las alertas en pantalla (tamaño y destello de la página Alertas).")
+        "Usa las alertas en pantalla (tamaño y destello de HUD > Alertas).")
     SoundButton(C, p, 310, y - 1)
     y = y - 34
 
@@ -579,7 +579,7 @@ function F:BuildPage(C, p)
         "Venenos, comida, frasco y buffs a los que les queda poco aparecen en amarillo.")
     y = y - 44
     C:Text(p, 0, y, "|cff999999Para un buff que no esté acá (un abalorio, una runa, otro consumible), " ..
-        "agregalo en la página Procs con el modo \"Si falta al pelear\".|r")
+        "agregalo en HUD > Procs con el modo \"Si falta al pelear\".|r")
 end
 
 function F:ConfigPages()

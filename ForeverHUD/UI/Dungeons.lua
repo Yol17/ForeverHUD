@@ -90,7 +90,7 @@ function F:Create()
 
     local function Cmd(arg)
         if not DB().enabled then
-            H:Print("los mapas están desactivados (página Mapas).")
+            H:Print("los mapas están desactivados (Mapas y equipo > Mapas).")
             return
         end
         F:Toggle(arg ~= "" and arg or nil)
@@ -166,7 +166,7 @@ function F:BuildPage(C, p)
             local D = ForeverHUDDungeons
             if D and D.ApplyDanger then D:ApplyDanger(D.here) end
         end,
-        "Al entrar a una instancia de WotLK, lo que hay que interrumpir ahí (jefes y trash) se ve en rojo en la barra de casteo del objetivo y del foco y avisa con la alerta de Patada. No cambia tu lista de la página Peligrosos.")
+        "Al entrar a una instancia de WotLK, lo que hay que interrumpir ahí (jefes y trash) se ve en rojo en la barra de casteo del objetivo y del foco y avisa con la alerta de Patada. No cambia tu lista de Combate > Casteos peligrosos.")
     y = y - 25
     C:Check(p, 0, y, "Marcas también en el mapa del mundo (tecla M)",
         function() return db().worldMapMarks end, function(v) db().worldMapMarks = v; if ForeverHUDDungeons and ForeverHUDDungeons.DrawWorldMap then ForeverHUDDungeons:DrawWorldMap() end end,

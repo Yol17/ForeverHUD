@@ -427,7 +427,7 @@ end
 
 function F:Test()
     if not DB().enabled then
-        H:Print("el medidor de amenaza está apagado (página Amenaza).")
+        H:Print("el medidor de amenaza está apagado (Combate > Amenaza).")
         return
     end
     self.test = GetTime()
@@ -496,7 +496,7 @@ local function SoundButton(C, p, x, y, key)
         return sounds[1], 1
     end
     local b = C:Button(p, x, y, 150, "", function() end,
-        "Clic: siguiente sonido (y lo escuchás). Clic derecho: el anterior. Es el mismo de la página Alertas.")
+        "Clic: siguiente sonido (y lo escuchás). Clic derecho: el anterior. Es el mismo de HUD > Alertas.")
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b.Refresh = function(self) self:SetText("Sonido: " .. Cur().text) end
     b:SetScript("OnClick", function(self, button)
@@ -578,7 +578,7 @@ function F:BuildPage(C, p)
             "En el aviso, el primero de estos que conozcas y tengas listo.")
         y = y - 24
     end
-    C:Text(p, 0, y - 2, "|cff999999Los avisos usan el tamaño y el destello de la página Alertas (y se apagan si apagás las alertas).|r")
+    C:Text(p, 0, y - 2, "|cff999999Los avisos usan el tamaño y el destello de HUD > Alertas (y se apagan si apagás las alertas).|r")
     y = y - 26
 
     C:Header(p, 0, y, "Lista de amenaza")

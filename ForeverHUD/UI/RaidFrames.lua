@@ -2016,8 +2016,8 @@ function F:ConfigPages()
         C:Check(p, 260, y - 12, "Números sobre la barra de maná", function() return db().powerText end, Set("powerText"),
             "En grupo, valor y % (8,2k 82%); en banda, solo el %.")
         y = y - 50
-        C:Text(p, 0, y, "|cff999999Textos, colores e íconos: página Banda: estilo. Clics, rango y flecha: " ..
-            "página Clics y alcance. En combate el juego no deja cambiar tamaños: se aplican al salir.|r")
+        C:Text(p, 0, y, "|cff999999Textos, colores e íconos: Banda > Estilo. Clics, rango y flecha: " ..
+            "Banda > Clics y alcance. En combate el juego no deja cambiar tamaños: se aplican al salir.|r")
     end }, { key = "raidstyle", title = "Banda: estilo", build = function(C, p)
         local db = DB
         local function Set(k) return function(v) db()[k] = v; F:Refresh() end end
@@ -2079,6 +2079,6 @@ function F:ConfigPages()
             AuraTip())
         y = y - 24
         C:Check(p, 0, y, "Atenuar fuera de rango", function() return db().range end, Set("range"),
-            "El rango se elige en la página Clics y alcance (40 m o el de un hechizo tuyo).")
+            "El rango se elige en Banda > Clics y alcance (40 m o el de un hechizo tuyo).")
     end }, { key = "clicks", title = "Clics y alcance", build = BuildClicks } }
 end

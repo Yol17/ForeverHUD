@@ -599,7 +599,7 @@ local function BuildWindow()
     local close = SmallButton(win, 16, "x", function()
         DB().shown = false
         F:Layout()
-        H:Print("medidor de daño oculto. Para verlo: /fhud daño, Shift+clic en el botón del minimapa o la página Daño.")
+        H:Print("medidor de daño oculto. Para verlo: /fhud daño, Shift+clic en el botón del minimapa o Combate > Medidor de daño.")
         if H.Config then H.Config:RefreshAll() end
     end, "Ocultar la ventana (sigue midiendo).")
     close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -6, -6)

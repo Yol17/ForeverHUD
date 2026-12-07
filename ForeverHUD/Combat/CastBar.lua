@@ -491,7 +491,7 @@ function F:Test()
     local b = bars.target
     if not b then return end
     if not Shown(b) then
-        H:Print("la barra del objetivo está apagada (página Casteo).")
+        H:Print("la barra del objetivo está apagada (Combate > Casteo y Patada).")
         return
     end
     local name, _, icon = GetSpellInfo(133) -- Bola de Fuego
@@ -635,7 +635,7 @@ end
 ---------------------------------------------------------------------------
 local function SoundButton(C, p, x, y, field)
     local b = C:Button(p, x, y, 150, "", function() end,
-        "Clic: siguiente sonido (y lo escuchás). Clic derecho: el anterior. Respeta la casilla de sonidos de la página General.")
+        "Clic: siguiente sonido (y lo escuchás). Clic derecho: el anterior. Respeta la casilla de sonidos de General > General.")
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b.Refresh = function(self)
         self:SetText("Sonido: " .. SoundByKey(DB()[field]).text)
@@ -708,7 +708,7 @@ function F:BuildPage(C, p)
     SoundButton(C, p, 280, y - 1, "kickSound")
     y = y - 24
     C:Check(p, 0, y, "Texto grande en el centro", function() return db().kickText end,
-        function(v) db().kickText = v end, "Además, una alerta de pantalla (usa el tamaño y el destello de la página Alertas).")
+        function(v) db().kickText = v end, "Además, una alerta de pantalla (usa el tamaño y el destello de HUD > Alertas).")
     C:Check(p, 220, y, "También con el foco", function() return db().kickFocus end,
         function(v) db().kickFocus = v end)
     y = y - 24

@@ -68,7 +68,7 @@ local ALERTS = {
     { key = "lowhp",    label = "Vida baja",                                          sound = "raid",  color = { 1.00, 0.15, 0.15 } },
     { key = "threat",   label = "Amenaza alta: ¡Vas a sacar aggro!",                  sound = "raid",  color = { 1.00, 0.30, 0.15 } },
     { key = "aggro",    label = "Sacaste aggro (en grupo o a tu mascota)",          sound = "alarm", color = { 1.00, 0.15, 0.15 } },
-    { key = "procs",    label = "Procs de tu lista (página Procs)",                   sound = "bell",  color = { 0.45, 1.00, 0.35 } },
+    { key = "procs",    label = "Procs de tu lista (HUD > Procs)",                   sound = "bell",  color = { 0.45, 1.00, 0.35 } },
     { key = "missing",  label = "Falta un buff de tu lista al pelear",                sound = "alarm", color = { 1.00, 0.60, 0.15 } },
     { key = "reminder", label = "Recordatorios antes de pelear", noPage = true, sound = "tell", color = { 1.00, 0.75, 0.30 } },
 }
@@ -593,7 +593,7 @@ end
 ---------------------------------------------------------------------------
 local function SoundButton(C, p, x, y, key)
     local b = C:Button(p, x, y, 150, "", function() end,
-        "Clic: siguiente sonido (y lo escuchás). Clic derecho: el anterior. Respeta la casilla de sonidos de la página General.")
+        "Clic: siguiente sonido (y lo escuchás). Clic derecho: el anterior. Respeta la casilla de sonidos de General > General.")
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b.Refresh = function(self)
         local s = SOUND_BY_KEY[SoundFor(key)] or SOUNDS[1]
