@@ -174,9 +174,12 @@ local function MyRole()
     return tab and m and m[tab]
 end
 
--- Rol de un integrante: el que eligio en el buscador de mazmorras, tanque
+-- Rol de un integrante: el del chequeo de roles o puesto a mano, el que eligio en el buscador de mazmorras, tanque
 -- principal de la banda o, si no, su spec (si ForeverHUD ya la conoce)
 local function Role(unit)
+    -- Primero el que salio del chequeo de roles o se puso a mano (panel de lider)
+    local manual = H.RaidRoles and H.RaidRoles[UnitName(unit) or ""]
+    if manual then return manual end
     if UnitGroupRolesAssigned then
         local a, b, c = UnitGroupRolesAssigned(unit)
         if type(a) == "string" then

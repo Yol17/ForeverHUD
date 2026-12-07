@@ -1,4 +1,4 @@
-ForeverHUD v1.24.0 - WotLK 3.3.5a
+ForeverHUD v1.25.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -53,6 +53,7 @@ BANDA
   se mide el rango y la flecha.
 - Cooldowns de banda: ventana de cooldowns y cuales mostrar.
 - Pelea: ventana de pelea (jefes, mana de los sanadores, amenaza).
+- Panel de lider: mostrarlo, solo si sos lider, segundos del pull.
 MAPAS Y EQUIPO
 - Mapas: mapas de instancia, marcas, panel de jefes, tips, editor.
 - Equipo y GearScore: nivel de objeto y GearScore en tu panel y al
@@ -360,6 +361,29 @@ Aparece al entrar en combate en banda (y en grupo si queres) y se va
 /fhud pelea prueba: la ventana con datos de prueba. Se ubica con el
 modo mover.
 
+PANEL DE LIDER (Banda > Panel de lider, /fhud lider)
+Ventanita dorada que aparece en grupo o banda. Clic en el titulo la
+pliega; pasando el mouse por el titulo: tanques, sanadores, DPS, las
+clases, la dificultad y el botin.
+- Marcas de banda: los 8 iconos y quitar. Clic: a tu objetivo; clic
+  derecho: a lo que tenes abajo del mouse.
+- Chequeo de roles: el 3.3.5a no lo trae. Pregunta por el canal de
+  ForeverHUD: a los que lo usan les aparece una ventanita con tanque,
+  sanador y DPS (se responde sola a los 20 s con su spec). Boton Roles:
+  lista de todos con su rol; clic en un icono para ponerselo a mano a
+  los que no usan ForeverHUD. Los marcos de banda, los cooldowns y la
+  ventana de pelea usan esos roles.
+- Pull: cuenta regresiva en el chat (aviso de banda si sos lider o
+  asistente): "Pull en 10 s", 5, 4, 3, 2, 1, "Pull!". Otro clic la
+  cancela. Tambien /fhud pull 15.
+- Convertir a banda (el juego no deja volver a grupo).
+- Dificultad (10/25, normal o heroico) y metodo de botin con calidad
+  minima.
+- Tanque principal y asistente: a tu objetivo (otro clic lo saca).
+- Ocultar o mostrar los marcos de banda.
+Lo que pide ser lider o asistente queda gris si no lo sos.
+No tiene ready check ni marcas en el piso (no existen en el 3.3.5a).
+
 TOOLTIPS
 - Objetos: "Nivel de objeto 245" (el juego no lo muestra) y, opcional,
   cuanto suma al GearScore. Borde del color de la calidad.
@@ -549,6 +573,9 @@ COMANDOS
 /fhud banda prueba grilla de prueba (5, 10, 25 o 40)
 /fhud cds          cooldowns de banda (prueba: datos de prueba)
 /fhud pelea        ventana de pelea (prueba: datos de prueba)
+/fhud lider        panel de lider (prueba: verlo sin grupo)
+/fhud pull [s]     pull timer en el chat (otra vez lo cancela)
+/fhud roles [ver]  chequeo de roles (ver: lista para ponerlos a mano)
 
 ERRORES
 Si algo falla, instalar BugGrabber + BugSack y pasar el texto del error.
