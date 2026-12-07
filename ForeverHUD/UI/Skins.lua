@@ -60,11 +60,13 @@ local function IsKeeper(r, keep)
     if keep and keep[r] then return true end
     if r.fhudKeep then return true end
     local n = r.GetName and r:GetName()
+    local p = Path(r)
+    -- el retrato o ícono grande de la esquina de cada ventana se oculta
+    if (n and find(n, "Portrait")) or find(p, "portrait", 1, true) or find(p, "spellbook-icon", 1, true) then return false end
     if n then
         if find(n, "Icon") or find(n, "Highlight") then return true end
         if keep and keep.pattern and find(n, keep.pattern) then return true end
     end
-    local p = Path(r)
     if find(p, "interface\\icons\\", 1, true) then return true end
     return false
 end
@@ -109,9 +111,30 @@ function S:Panel(f, l, t, r, b, edge, a)
     p:SetFrameLevel(max(0, f:GetFrameLevel() - 1))
     Backdrop(p, edge, a)
     p:EnableMouse(false)
+    -- franja de título: degradé dorado arriba y una línea fina debajo
+    local c = H.GOLD
+    local band = p:CreateTexture(nil, "BORDER")
+    band:SetTexture(H.FLAT)
+    band:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -4)
+    band:SetPoint("TOPRIGHT", p, "TOPRIGHT", -4, -4)
+    band:SetHeight(22)
+    band:SetGradientAlpha("VERTICAL", c[1], c[2], c[3], 0.02, c[1], c[2], c[3], 0.22)
+    local line = p:CreateTexture(nil, "BORDER")
+    line:SetTexture(H.FLAT)
+    line:SetVertexColor(c[1], c[2], c[3], 0.45)
+    line:SetPoint("TOPLEFT", band, "BOTTOMLEFT", 0, 0)
+    line:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT", 0, 0)
+    line:SetHeight(1)
+    p.band, p.line = band, line
     f.fhudPanel = p
     panels[#panels + 1] = p
     return p
+end
+
+-- Sin franja de título (para paneles que no son ventanas con título arriba)
+function S:NoBand(f)
+    local p = f and f.fhudPanel
+    if p and p.band then p.band:Hide(); p.line:Hide() end
 end
 
 -- Panel chico (1 px) para controles y para íconos
@@ -466,6 +489,12 @@ function S:Window(f, l, t, r, b, inner, keep)
     S:Strip(f, keep)
     S:Panel(f, l, t, r, b)
     if inner then for _, x in ipairs(inner) do S:Strip(x, keep) end end
+    -- retratos y "ojos" de la esquina (son marcos aparte en algunas ventanas)
+    local kids = { f:GetChildren() }
+    for i = 1, #kids do
+        local n = kids[i]:GetName()
+        if n and (find(n, "Portrait") or find(n, "EyeFrame$")) then kids[i]:SetAlpha(0) end
+    end
     S:Auto(f)
     if not f.fhudShowHook then
         f.fhudShowHook = true

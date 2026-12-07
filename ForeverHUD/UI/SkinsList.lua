@@ -306,16 +306,34 @@ end)
 -- Buscador de grupo y JcJ
 ---------------------------------------------------------------------------
 S:Add("lfg", "lfg", nil, function()
-    local keep = { pattern = "Background" }
-    W("LFDParentFrame", STD, { "LFDQueueFrame", "LFDQueueFrameRandom", "LFDQueueFrameSpecific" }, keep)
-    W("LFRParentFrame", STD, { "LFRQueueFrame", "LFRBrowseFrame" }, keep)
+    W("LFDParentFrame", STD, { "LFDQueueFrame", "LFDQueueFrameRandom", "LFDQueueFrameSpecific",
+        "LFDQueueFrameRandomScrollFrame", "LFDQueueFrameRandomScrollChildFrame", "LFDQueueFrameSpecificListScrollFrame",
+        "LFDQueueFrameCooldownFrame", "LFDQueueFrameBackground" })
+    W("LFRParentFrame", STD, { "LFRQueueFrame", "LFRBrowseFrame", "LFRQueueFrameSpecificListScrollFrame",
+        "LFRQueueFrameCommentScrollFrame", "LFRBrowseFrameListScrollFrame" })
+    S:Kill("LFDQueueFrameBackground")
+    -- caja de la recompensa y de la lista con fondo propio
+    for _, n in ipairs({ "LFDQueueFrameRandomScrollFrame", "LFDQueueFrameSpecificListScrollFrame",
+        "LFRQueueFrameSpecificListScrollFrame", "LFRBrowseFrameListScrollFrame" }) do
+        if _G[n] then S.Thin(_G[n], 4, 0.45) end
+    end
+    Each("LFDQueueFrameRandomScrollFrameChildFrameItem%d", 6, function(b, n)
+        S:Kill(_G[n .. "NameFrame"])
+        S:Icon(b, _G[n .. "IconTexture"])
+    end)
     for _, n in ipairs({ "LFDRoleCheckPopup", "LFDDungeonReadyDialog", "LFDDungeonReadyStatus", "LFGDungeonReadyDialog" }) do
         Dialog(n)
     end
 end)
 
 S:Add("pvp", "lfg", nil, function()
-    W("PVPParentFrame", STD, { "PVPFrame", "PVPBattlegroundFrame" })
+    W("PVPParentFrame", STD, { "PVPFrame", "PVPBattlegroundFrame", "PVPBattlegroundFrameZoneDescription" })
+    -- recuadros de los equipos de arena
+    Each("PVPTeam%d", 3, function(f, n)
+        S:Strip(f)
+        for _, part in ipairs({ "Background", "Standard", "Border", "Highlight" }) do S:Kill(_G[n .. part]) end
+        S.Thin(f, -2, 0.55)
+    end)
     W("BattlefieldFrame", STD)
     Dialog("PVPTeamDetails")
 end)
@@ -375,18 +393,74 @@ end)
 ---------------------------------------------------------------------------
 -- Logros e inspeccionar
 ---------------------------------------------------------------------------
+-- Filas de logros: se saca el pergamino y queda un recuadro oscuro
+local ROW_ART = { "Background", "Tsunami", "Glow", "TitleBar", "Plaque", "Border", "Overlay", "Bar" }
+local function StripRow(b)
+    if not b or b.fhudRow then return end
+    b.fhudRow = true
+    local n = b:GetName()
+    for i = 1, b:GetNumRegions() do
+        local r = select(i, b:GetRegions())
+        if r and r:GetObjectType() == "Texture" then
+            local rn = r:GetName() or ""
+            local path = S.Path(r)
+            local art = path:find("achievement", 1, true) and not path:find("shield", 1, true)
+                and not path:find("icon", 1, true) and not rn:find("Shield") and not rn:find("Icon")
+            for _, k in ipairs(ROW_ART) do if rn:find(k) then art = true end end
+            if rn:find("Shield") or rn:find("Icon") or rn:find("Highlight") or rn:find("Check") then art = false end
+            if art then r:SetAlpha(0) end
+        end
+    end
+    S.Thin(b, -2, 0.75)
+end
+
+local function AchievementRows()
+    for _, fmt in ipairs({ "AchievementFrameAchievementsContainerButton%d", "AchievementFrameSummaryAchievement%d",
+        "AchievementFrameComparisonContainerButton%dPlayer", "AchievementFrameComparisonContainerButton%dFriend" }) do
+        Each(fmt, 20, StripRow)
+    end
+    Each("AchievementFrameCategoriesContainerButton%d", 40, function(b)
+        if b.fhudCat then return end
+        b.fhudCat = true
+        for i = 1, b:GetNumRegions() do
+            local r = select(i, b:GetRegions())
+            if r and r:GetObjectType() == "Texture" and r ~= b:GetHighlightTexture() then r:SetAlpha(0) end
+        end
+        local hl = b:GetHighlightTexture()
+        if hl then hl:SetTexture(H.FLAT); hl:SetVertexColor(1, 0.82, 0.3, 0.15) end
+        S.Thin(b, -1, 0.6)
+    end)
+end
+
 S:Add("achievements", "achievements", "Blizzard_AchievementUI", function()
     local f = AchievementFrame
     if not f then return end
     S:Strip(f)
-    S:Panel(f, 0, 0, 0, 0)
+    -- el encabezado (Puntos por logros) queda adentro del panel
+    S:Strip("AchievementFrameHeader")
+    S:Panel(f, 0, -56, 0, 0)
     for _, n in ipairs({ "AchievementFrameCategories", "AchievementFrameAchievements", "AchievementFrameStats",
-        "AchievementFrameSummary", "AchievementFrameComparison" }) do
+        "AchievementFrameSummary", "AchievementFrameComparison", "AchievementFrameSummaryAchievements",
+        "AchievementFrameSummaryCategories", "AchievementFrameSummaryAchievementsHeader",
+        "AchievementFrameSummaryCategoriesHeader", "AchievementFrameStatsBG", "AchievementFrameAchievementsBackground",
+        "AchievementFrameCategoriesBG" }) do
         local x = _G[n]
-        if x and x.GetBackdrop and x:GetBackdrop() then x:SetBackdrop(nil); S.Thin(x, 0, 0.35) end
+        if x then
+            if x.GetObjectType and x:GetObjectType() == "Texture" then x:SetAlpha(0)
+            else
+                S:Strip(x)
+                if n == "AchievementFrameCategories" or n == "AchievementFrameAchievements" or n == "AchievementFrameStats"
+                    or n == "AchievementFrameSummary" then S.Thin(x, 0, 0.35) end
+            end
+        end
     end
+    AchievementRows()
     S:Auto(f)
-    f:HookScript("OnShow", function(self) S:Auto(self) end)
+    f:HookScript("OnShow", function(self) S:Auto(self); AchievementRows() end)
+    for _, fn in ipairs({ "AchievementFrameAchievements_Update", "AchievementFrameCategories_Update",
+        "AchievementFrameSummary_Update", "AchievementFrameStats_Update" }) do
+        if _G[fn] then hooksecurefunc(fn, AchievementRows) end
+    end
 end)
 
 S:Add("inspect", "achievements", "Blizzard_InspectUI", function()

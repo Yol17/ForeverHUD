@@ -179,14 +179,20 @@ local function Reanchor()
     if not l then return end
     for _, n in ipairs({ "WorldMapQuestScrollFrame", "WorldMapQuestDetailScrollFrame", "WorldMapQuestRewardScrollFrame" }) do
         local fl, fr, ft, fb = Bounds(_G[n])
-        if fl then l, r, t, b = min(l, fl), max(r, fr), max(t, ft), min(b, fb) end
+        -- solo si está al lado o debajo del mapa (en el mapa chico estos marcos quedan arriba y ocultos a medias)
+        if fl and ft <= t + 4 and fb >= b - 260 and fr > fl + 20 then
+            l, r, t, b = min(l, fl), max(r, fr), max(t, ft), min(b, fb)
+        end
     end
-    local key = floor(l) .. ":" .. floor(r) .. ":" .. floor(t) .. ":" .. floor(b)
+    -- mapa chico: título y casilla de objetivos pegados al mapa
+    local small = WORLDMAP_SETTINGS and WORLDMAP_WINDOWED_SIZE and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE
+    local top, bottom = small and 30 or 64, small and 28 or 34
+    local key = floor(l) .. ":" .. floor(r) .. ":" .. floor(t) .. ":" .. floor(b) .. (small and "s" or "")
     if key == panel.key then return end
     panel.key = key
     panel:ClearAllPoints()
-    panel:SetPoint("TOPLEFT", WorldMapFrame, "BOTTOMLEFT", l - 14, t + 64)
-    panel:SetPoint("BOTTOMRIGHT", WorldMapFrame, "BOTTOMLEFT", r + 14, b - 34)
+    panel:SetPoint("TOPLEFT", WorldMapFrame, "BOTTOMLEFT", l - 14, t + top)
+    panel:SetPoint("BOTTOMRIGHT", WorldMapFrame, "BOTTOMLEFT", r + 14, b - bottom)
 end
 
 local function Skin()
@@ -209,12 +215,19 @@ local function MakeCoords()
     coordFrame = CreateFrame("Frame", nil, WorldMapFrame)
     coordFrame:SetFrameLevel(WorldMapButton:GetFrameLevel() + 6)
     coordFrame:SetAllPoints(WorldMapDetailFrame)
+    -- franja oscura dentro del mapa, abajo, para que no pise los textos de Blizzard
+    local strip = coordFrame:CreateTexture(nil, "BACKGROUND")
+    strip:SetTexture(H.FLAT)
+    strip:SetPoint("BOTTOMLEFT", WorldMapDetailFrame, "BOTTOMLEFT", 0, 0)
+    strip:SetPoint("BOTTOMRIGHT", WorldMapDetailFrame, "BOTTOMRIGHT", 0, 0)
+    strip:SetHeight(18)
+    strip:SetGradientAlpha("VERTICAL", 0, 0, 0, 0.75, 0, 0, 0, 0)
     playerText = coordFrame:CreateFontString(nil, "OVERLAY")
     playerText:SetFont(H.FONT, 11, "OUTLINE")
-    playerText:SetPoint("TOPLEFT", WorldMapDetailFrame, "BOTTOMLEFT", 4, -6)
+    playerText:SetPoint("BOTTOMLEFT", WorldMapDetailFrame, "BOTTOMLEFT", 6, 4)
     cursorText = coordFrame:CreateFontString(nil, "OVERLAY")
     cursorText:SetFont(H.FONT, 11, "OUTLINE")
-    cursorText:SetPoint("TOPRIGHT", WorldMapDetailFrame, "BOTTOMRIGHT", -4, -6)
+    cursorText:SetPoint("BOTTOMRIGHT", WorldMapDetailFrame, "BOTTOMRIGHT", -6, 4)
 end
 
 local function CursorPos()

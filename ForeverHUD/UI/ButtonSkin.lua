@@ -70,15 +70,30 @@ local function Skin(b, n)
     Flat(b.GetPushedTexture and b:GetPushedTexture(), 1, 1, 1, 0.22)
     Flat(b.GetHighlightTexture and b:GetHighlightTexture(), 1, 1, 1, 0.15)
     if b.GetCheckedTexture then Flat(b:GetCheckedTexture(), 1, 0.85, 0.3, 0.3) end
+    -- Fondo oscuro (se ve en los huecos vacios) y borde dorado ENCIMA del icono:
+    -- un marco por debajo del boton queda tapado por las barras de Blizzard.
+    local bg = b:CreateTexture(nil, "BACKGROUND", nil, -7)
+    bg:SetTexture(H.FLAT)
+    bg:SetVertexColor(0.04, 0.04, 0.06, 0.85)
+    bg:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+    bg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
     local p = CreateFrame("Frame", nil, b)
-    p:SetPoint("TOPLEFT", b, "TOPLEFT", -3, 3)
-    p:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -3)
-    p:SetFrameLevel(max(0, b:GetFrameLevel() - 1))
-    p:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    p:SetBackdropColor(0.04, 0.04, 0.06, 0.85)
+    p:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
+    p:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
+    p:SetFrameLevel(b:GetFrameLevel() + 1)
+    p:SetBackdrop({ edgeFile = H.BORDER, edgeSize = 8, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
     local c = H.GOLD
-    p:SetBackdropBorderColor(c[1], c[2], c[3], 0.9)
+    p:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+    p:EnableMouse(false)
     b.fhudBorder = p
+    -- textos arriba del borde
+    local top = CreateFrame("Frame", nil, b)
+    top:SetAllPoints(b)
+    top:SetFrameLevel(b:GetFrameLevel() + 2)
+    for _, part in ipairs({ "HotKey", "Count", "Name" }) do
+        local fs = _G[n .. part]
+        if fs and fs.SetParent then pcall(fs.SetParent, fs, top) end
+    end
     local hk = _G[n .. "HotKey"]
     if hk then
         hk:ClearAllPoints()
