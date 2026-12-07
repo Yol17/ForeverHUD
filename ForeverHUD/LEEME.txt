@@ -1,4 +1,4 @@
-ForeverHUD v1.25.0 - WotLK 3.3.5a
+ForeverHUD v1.26.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -46,6 +46,8 @@ INTERFAZ
 - Marcos: estilo dorado de los marcos de jugador, objetivo y foco.
 - Barras y minimapa: boton del minimapa y barras de accion apiladas.
 - Tooltips: nivel de objeto, GearScore de jugadores, a quien apunta.
+- Nameplates: estilo dorado, vida en numero y %, combos encima de tu
+  objetivo, borde por amenaza (modo tanque), casteo chico. /fhud placas
 BANDA
 - Marcos de banda: prender, tamaños, orden y barra de recurso.
 - Estilo: textos (alineacion, tamaño de letra), colores e iconos.

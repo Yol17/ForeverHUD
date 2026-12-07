@@ -430,7 +430,7 @@ local PAGE_MAP = {
     castbar = { "combat", "Casteo y Patada", 1 },  castlist = { "combat", "Casteos peligrosos", 2 },
     threat = { "combat", "Amenaza", 3 },           meter = { "combat", "Medidor de daño", 4 },
     unitframes = { "ui", "Marcos", 1 },            interface = { "ui", "Barras y minimapa", 2 },
-    tooltips = { "ui", "Tooltips", 3 },
+    tooltips = { "ui", "Tooltips", 3 },            nameplates = { "ui", "Nameplates", 4 },
     raidframes = { "raid", "Marcos de banda", 1 }, raidstyle = { "raid", "Estilo", 2 },
     clicks = { "raid", "Clics y alcance", 3 },     raidcds = { "raid", "Cooldowns de banda", 4 },
     raidfight = { "raid", "Pelea", 5 },            raidleader = { "raid", "Panel de líder", 6 },
