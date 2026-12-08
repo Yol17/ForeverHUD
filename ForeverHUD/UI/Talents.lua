@@ -17,6 +17,8 @@ H.defaults.talents = { enabled = true }
 local function DB() return H.db.talents end
 
 local ICON, COL, ROW = 32, 46, 42
+local RING = "Interface\\AddOns\\ForeverHUD\\Media\\Ring"
+local RING_BG = "Interface\\AddOns\\ForeverHUD\\Media\\RingBg"
 local TREE_W = 4 * COL + 18
 local TIERS = 11
 local HEAD, FOOT = 72, 48
@@ -25,6 +27,8 @@ local Ht = HEAD + TIERS * ROW + FOOT + 10
 
 local win, trees, footer
 local viewGroup
+local mode = "talents"   -- talents | glyphs
+local glyphs
 local allowBlizz = false
 
 local function Active() return GetActiveTalentGroup and GetActiveTalentGroup(false, false) or 1 end
@@ -151,6 +155,130 @@ local function BuildTree(tab)
     return t
 end
 
+---------------------------------------------------------------------------
+-- Glifos: 3 sublimes y 3 menores en la misma ventana
+---------------------------------------------------------------------------
+local GLYPH_LVL = { 15, 15, 50, 30, 70, 80 }   -- nivel en que se abre cada hueco
+
+local function NewSocket(parent, size)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetWidth(size)
+    b:SetHeight(size)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetTexture(RING_BG)
+    bg:SetVertexColor(0, 0, 0, 0.85)
+    bg:SetAllPoints(b)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", size * 0.1, -size * 0.1)
+    b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -size * 0.1, size * 0.1)
+    b.ring = b:CreateTexture(nil, "OVERLAY")
+    b.ring:SetTexture(RING)
+    b.ring:SetAllPoints(b)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture(RING)
+    hl:SetAllPoints(b)
+    hl:SetBlendMode("ADD")
+    hl:SetVertexColor(1, 1, 1, 0.5)
+    b.name = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b.name:SetPoint("TOP", b, "BOTTOM", 0, -6)
+    b.name:SetWidth(170)
+    b.desc = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.desc:SetPoint("TOP", b.name, "BOTTOM", 0, -3)
+    b.desc:SetWidth(170)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if GameTooltip.SetGlyph then GameTooltip:SetGlyph(self.id, viewGroup) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self, button)
+        if not Editable() then return end
+        if SpellIsTargeting and SpellIsTargeting() then
+            if PlaceGlyphInSocket then PlaceGlyphInSocket(self.id) end
+        elseif button == "RightButton" and IsShiftKeyDown() and self.spell and RemoveGlyphFromSocket then
+            StaticPopupDialogs["FOREVERHUD_GLYPH"] = StaticPopupDialogs["FOREVERHUD_GLYPH"] or {
+                text = "¿Sacar el glifo %s?", button1 = YES or "Sí", button2 = NO or "No",
+                OnAccept = function(_, id) RemoveGlyphFromSocket(id) end,
+                timeout = 0, whileDead = 1, hideOnEscape = 1,
+            }
+            local d = StaticPopup_Show("FOREVERHUD_GLYPH", self.name:GetText() or "")
+            if d then d.data = self.id end
+        end
+    end)
+    return b
+end
+
+local function BuildGlyphs()
+    if glyphs then return end
+    glyphs = CreateFrame("Frame", nil, win)
+    glyphs:SetPoint("TOPLEFT", win, "TOPLEFT", 20, -32)
+    glyphs:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -20, FOOT + 6)
+    local edge = S.Thin(glyphs, 0, 0)
+    edge:SetBackdropColor(0, 0, 0, 0.35)
+    local function Head(text, y)
+        local h = glyphs:CreateFontString(nil, "OVERLAY")
+        h:SetFont(H.FONT, 16, "OUTLINE")
+        h:SetTextColor(1, 0.82, 0.3)
+        h:SetPoint("TOP", glyphs, "TOP", 0, y)
+        h:SetText(text)
+    end
+    Head("Glifos sublimes", -18)
+    Head("Glifos menores", -330)
+    glyphs.sockets = {}
+    local major, minor = 0, 0
+    for i = 1, 6 do
+        local _, kind = GetGlyphSocketInfo and GetGlyphSocketInfo(i)
+        local isMajor = (kind == 1) or (kind == nil and (i == 1 or i == 4 or i == 6))
+        local b
+        if isMajor then
+            major = major + 1
+            b = NewSocket(glyphs, 84)
+            b:SetPoint("TOP", glyphs, "TOP", (major - 2) * 200, -54)
+        else
+            minor = minor + 1
+            b = NewSocket(glyphs, 64)
+            b:SetPoint("TOP", glyphs, "TOP", (minor - 2) * 200, -364)
+        end
+        b.id = i
+        glyphs.sockets[i] = b
+    end
+    local hint = glyphs:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("BOTTOM", glyphs, "BOTTOM", 0, 10)
+    hint:SetText("Clic derecho sobre un glifo de la mochila y después clic en un hueco. Mayús + clic derecho saca el glifo.")
+end
+
+local function UpdateGlyphs()
+    BuildGlyphs()
+    local lvl = UnitLevel("player") or 80
+    for i, b in ipairs(glyphs.sockets) do
+        local on, kind, spell, icon = GetGlyphSocketInfo(i, viewGroup)
+        b.spell = on and spell or nil
+        local c = (kind == 2) and { 0.45, 0.7, 1 } or { 1, 0.82, 0.3 }
+        b.ring:SetVertexColor(c[1], c[2], c[3], on and 1 or 0.4)
+        if not on then
+            b.icon:SetTexture("Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+            b.icon:SetVertexColor(0.3, 0.3, 0.3)
+            b.name:SetText("|cff808080Bloqueado|r")
+            b.desc:SetText(format("Se abre en el nivel %d", GLYPH_LVL[i] or 80))
+        elseif spell then
+            local name, _, ic = GetSpellInfo(spell)
+            b.icon:SetVertexColor(1, 1, 1)
+            if SetPortraitToTexture and (icon or ic) then
+                SetPortraitToTexture(b.icon, ic or icon)
+            else
+                b.icon:SetTexture(ic or icon)
+            end
+            b.name:SetText(name or "")
+            b.desc:SetText("")
+        else
+            b.icon:SetTexture(nil)
+            b.name:SetText("|cff808080Vacío|r")
+            b.desc:SetText(kind == 2 and "Glifo menor" or "Glifo sublime")
+        end
+    end
+end
+
 local function Build()
     if win then return end
     win = CreateFrame("Frame", "ForeverHUDTalentsFrame", UIParent)
@@ -211,13 +339,15 @@ local function Build()
         F:Update()
     end)
     footer.reset:SetPoint("RIGHT", footer.apply, "LEFT", -6, 0)
-    footer.glyphs = Btn("Glifos", 80, function() F:OpenBlizzard("glyphs") end)
-    footer.glyphs:SetPoint("CENTER", footer, "CENTER", -20, 0)
+    footer.glyphs = Btn("Glifos", 90, function()
+        mode = (mode == "glyphs") and "talents" or "glyphs"
+        PlaySound("igCharacterInfoTab")
+        F:Update()
+    end)
     -- talentos de mascota: solo cazadores (van en la ventana de Blizzard)
     local _, cls = UnitClass("player")
     if cls == "HUNTER" then
         footer.pet = Btn("Mascota", 80, function() F:OpenBlizzard("pet") end)
-        footer.pet:SetPoint("LEFT", footer.glyphs, "RIGHT", 6, 0)
     end
 
     -- grupos (talentos principales / secundarios): pestañas debajo de la ventana
@@ -239,7 +369,6 @@ local function Build()
     win.activate:SetWidth(150)
     win.activate:SetHeight(22)
     win.activate:SetText("Activar estos talentos")
-    win.activate:SetPoint("RIGHT", footer.reset, "LEFT", -6, 0)
     win.activate:SetScript("OnClick", function()
         if SetActiveTalentGroup then pcall(SetActiveTalentGroup, viewGroup) end
     end)
@@ -309,6 +438,28 @@ function F:Update()
         if b.fhudPanel then S.Lit(b.fhudPanel, false, g == viewGroup) end
     end
     if Groups() > 1 and not edit then win.activate:Show() else win.activate:Hide() end
+    -- pie, de derecha a izquierda: Aplicar, Reiniciar, [Activar], Glifos, [Mascota]
+    local prev = footer.reset
+    if mode == "glyphs" then footer.apply:Hide(); footer.reset:Hide(); prev = nil else footer.apply:Show(); footer.reset:Show() end
+    local chain = { win.activate, footer.glyphs, footer.pet }
+    for _, b in ipairs(chain) do
+        if b and b:IsShown() then
+            b:ClearAllPoints()
+            if prev then b:SetPoint("RIGHT", prev, "LEFT", -6, 0) else b:SetPoint("RIGHT", footer, "RIGHT", 0, 0) end
+            prev = b
+        end
+    end
+    footer.glyphs:SetText(mode == "glyphs" and "Talentos" or "Glifos")
+    if mode == "glyphs" then
+        for tab = 1, 3 do trees[tab].frame:Hide() end
+        UpdateGlyphs()
+        glyphs:Show()
+        footer.points:SetText("")
+        win.title:SetText((viewGroup == 1 and "Glifos principales" or "Glifos secundarios") ..
+            (edit and "  |cff40ff40(activos)|r" or "  |cff999999(solo ver)|r"))
+        return
+    end
+    if glyphs then glyphs:Hide() end
 
     local numTabs = GetNumTalentTabs(false, false) or 3
     for tab = 1, 3 do
@@ -416,10 +567,11 @@ local function Redirect()
         local f = PlayerTalentFrame
         if not f or not f:IsShown() or allowBlizz or not DB().enabled then return end
         local tab = PanelTemplates_GetSelectedTab and PanelTemplates_GetSelectedTab(f)
-        if (GLYPH_TALENT_TAB and tab == GLYPH_TALENT_TAB) or f.pet then return end
+        if f.pet then return end
         HideUIPanel(f)
         Build()
-        if not win:IsShown() then F:Toggle() end
+        mode = (GLYPH_TALENT_TAB and tab == GLYPH_TALENT_TAB) and "glyphs" or "talents"
+        if not win:IsShown() then F:Toggle() else F:Update() end
     end)
 end
 
@@ -434,7 +586,8 @@ end
 function F:Create()
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED",
-        "PREVIEW_TALENT_POINTS_CHANGED", "ADDON_LOADED" }) do
+        "PREVIEW_TALENT_POINTS_CHANGED", "ADDON_LOADED", "GLYPH_ADDED", "GLYPH_REMOVED", "GLYPH_UPDATED",
+        "USE_GLYPH" }) do
         ev:RegisterEvent(e)
     end
     ev:SetScript("OnEvent", function(_, e, name)
@@ -443,10 +596,21 @@ function F:Create()
             return
         end
         if e == "ACTIVE_TALENT_GROUP_CHANGED" then viewGroup = Active() end
+        if e == "USE_GLYPH" and DB().enabled then
+            Build()
+            mode, viewGroup = "glyphs", Active()
+            if not win:IsShown() then F:Toggle() end
+        end
         F:Update()
     end)
     if IsAddOnLoaded("Blizzard_TalentUI") then HookBlizzard() end
-    H.commands["talentos"] = function() F:Toggle() end
+    H.commands["talentos"] = function() mode = "talents"; F:Toggle() end
+    H.commands["glifos"] = function()
+        Build()
+        mode = "glyphs"
+        if win:IsShown() then F:Update() else F:Toggle() end
+    end
+    H.commandHelp[#H.commandHelp + 1] = "  /fhud glifos         - tus glifos (en la ventana de talentos)"
     H.commandHelp[#H.commandHelp + 1] = "  /fhud talentos       - ventana de talentos con los 3 árboles"
 end
 

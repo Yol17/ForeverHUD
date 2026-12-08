@@ -210,13 +210,15 @@ local function WideTradeSkill()
     Move(TradeSkillRankFrame, "TOPLEFT", f, "TOPLEFT", 30, -46)
     if TradeSkillRankFrame then TradeSkillRankFrame:SetWidth(290) end
     Move(TradeSkillRankFrameSkillRank, "CENTER", TradeSkillRankFrame, "CENTER", 0, 0)
-    Move(TradeSkillFrameAvailableFilterCheckButton, "TOPLEFT", f, "TOPLEFT", 22, -64)
-    Move(TradeSkillFrameEditBox, "TOPLEFT", f, "TOPLEFT", 190, -67)
+    Move(TradeSkillFrameAvailableFilterCheckButton, "TOPLEFT", f, "TOPLEFT", 22, -58)
+    Move(TradeSkillFrameEditBox, "TOPLEFT", f, "TOPLEFT", 190, -63)
     if TradeSkillFrameEditBox then TradeSkillFrameEditBox:SetWidth(134) end
-    Move(TradeSkillInvSlotDropDown, "TOPRIGHT", f, "TOPRIGHT", -24, -62)
+    Move(TradeSkillInvSlotDropDown, "TOPRIGHT", f, "TOPRIGHT", -24, -58)
     Move(TradeSkillSubClassDropDown, "RIGHT", TradeSkillInvSlotDropDown, "LEFT", 10, 0)
-    Down(first, 8)
-    Down(TradeSkillCollapseAllButton, 8)
+    -- "Todo" (plegar todo) en su propia fila y la lista debajo
+    Move(TradeSkillExpandButtonFrame, "TOPLEFT", f, "TOPLEFT", 14, -86)
+    Move(TradeSkillCollapseAllButton, "TOPLEFT", f, "TOPLEFT", 18, -90)
+    Move(first, "TOPLEFT", f, "TOPLEFT", 24, -116)
     local listH = TS_ROWS * rowH
     local function Box(x, w)
         local box = CreateFrame("Frame", nil, f)

@@ -30,7 +30,7 @@ H.defaults.worldmap = {
     coords = true,
     fade = false,       -- transparente al moverte
     fadeAlpha = 0.55,
-    bigScale = 0.9,     -- tamaño del mapa grande
+    bigScale = 1,       -- tamaño del mapa grande (1 = el de Blizzard)
     pins = {},          -- proveedores apagados (clave = false)
     notes = {},         -- tus notas: ["mapa:piso"] = { { x, y, texto }, ... }
 }
@@ -187,7 +187,7 @@ local function Reanchor()
     end
     -- mapa chico: título y casilla de objetivos pegados al mapa
     local small = WORLDMAP_SETTINGS and WORLDMAP_WINDOWED_SIZE and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE
-    local top, bottom = small and 30 or 64, small and 28 or 34
+    local top, bottom = small and 30 or 86, small and 28 or 34
     local key = floor(l) .. ":" .. floor(r) .. ":" .. floor(t) .. ":" .. floor(b) .. (small and "s" or "")
     if key == panel.key then return end
     panel.key = key
@@ -293,6 +293,9 @@ end
 
 local function ApplyScale()
     if not WorldMapFrame or InCombatLockdown() then return end
+    -- 1.28.3: vuelve al tamaño de Blizzard (achicarlo rompía las zonas de
+    -- misión y la lista de misiones); quien lo quiera más chico usa la barra
+    if not DB().scaleReset then DB().scaleReset = true; DB().bigScale = 1 end
     if IsSmall() then
         if WorldMapFrame.fhudBig then WorldMapFrame:SetScale(1); WorldMapFrame.fhudBig = nil end
         return
