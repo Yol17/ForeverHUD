@@ -186,7 +186,11 @@ local function Role(unit)
             if a ~= "NONE" and ROLE_COORD[a] then return a end
         elseif a then return "TANK" elseif b then return "HEALER" elseif c then return "DAMAGER" end
     end
-    if GetPartyAssignment and GetPartyAssignment("MAINTANK", unit) then return "TANK" end
+    -- Solo en banda: en grupo de 5, GetPartyAssignment escribe en el chat
+    -- "partyN no está en tu grupo" cada vez que se lo llama
+    if GetPartyAssignment and GetNumRaidMembers() > 0 and UnitInRaid(unit) and GetPartyAssignment("MAINTANK", unit) then
+        return "TANK"
+    end
     if UnitIsUnit(unit, "player") then return MyRole() end
     local g = H.Gear and H.Gear.Get and H.Gear:Get(unit)
     if g and g.spec then
