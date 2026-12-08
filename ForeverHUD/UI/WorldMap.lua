@@ -196,6 +196,11 @@ local function Reanchor()
     panel:ClearAllPoints()
     panel:SetPoint("TOPLEFT", WorldMapFrame, "BOTTOMLEFT", l - ml - 14, t - mb + top)
     panel:SetPoint("BOTTOMRIGHT", WorldMapFrame, "BOTTOMLEFT", r - ml + 14, b - mb - bottom)
+    -- el título va dentro de la franja dorada del panel
+    if WorldMapFrameTitle then
+        WorldMapFrameTitle:ClearAllPoints()
+        WorldMapFrameTitle:SetPoint("TOP", panel, "TOP", 0, -12)
+    end
 end
 
 local function Skin()
@@ -292,13 +297,21 @@ local function ApplyScale()
         if WorldMapFrame.fhudBig then WorldMapFrame:SetScale(1); WorldMapFrame.fhudBig = nil end
         return
     end
-    -- Solo la escala: el mapa grande ocupa toda la pantalla con dos anclas y
-    -- se achica hacia el centro. Moverle las anclas lo deja sin tamaño (error
-    -- de Blizzard en WorldMapFrame.lua con centerX nil), así que no se tocan.
-    if (WorldMapFrame:GetNumPoints() or 0) < 2 then return end
+    -- Más chico y centrado. Blizzard estira el mapa grande a toda la pantalla
+    -- con anclas: al cambiarlas hay que darle el tamaño a mano, si no queda
+    -- sin tamaño y su código falla (WorldMapFrame.lua, centerX nil).
     local s = DB().bigScale or 1
     WorldMapFrame:SetScale(s)
     WorldMapFrame.fhudBig = true
+    if s < 1 then
+        local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+        if w and h and w > 0 and h > 0 then
+            WorldMapFrame:ClearAllPoints()
+            WorldMapFrame:SetWidth(w)
+            WorldMapFrame:SetHeight(h)
+            WorldMapFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        end
+    end
     if panel then panel.key = nil end
 end
 

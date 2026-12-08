@@ -555,6 +555,8 @@ Una ventanita chica con el estilo dorado, plegable hacia un costado de la pantal
 - **Profesiones** (en `SkinsList.lua`, `WideTradeSkill`): ventana de 714 px, 19 filas de recetas a la izquierda (filas extra con `TradeSkillSkillButtonTemplate` y `TRADE_SKILLS_DISPLAYED = 19`), detalle a la derecha con el ícono de la profesión de marca de agua, botones de crear abajo a la derecha.
 - Falta probar en el juego: posición de la columna de personaje, que el detalle de profesiones no se corte y el redireccionamiento de la N.
 
+- **v1.28.1** (capturas del 07/12 a la noche: "se superponen cosas en profesiones, la columna del personaje pisa las barras, la X por fuera del cuadro y la línea a la par del texto amarillo en casi todos los menús, el botón de activar talentos mal puesto, no sé para qué es Mascota/Blizzard, el mapa dejó de verse como lo hiciste"): la X se pasa a la esquina de adentro del panel (`S:CloseSpot`, desde `S:Close` y `S:Fit`); sin la línea de la franja; profesiones con barra de habilidad, casilla, búsqueda y filtros en dos filas debajo del título y 18 filas; columna del personaje anclada al alto de la ventana y de las mejoras se ve una sola (la de entrada según clase y rama); talentos 20 px más anchos, Principales/Secundarios como pestañas debajo, "Activar estos talentos" en el pie, sin el botón Mascota/Blizzard (Mascota solo para cazadores); mapa grande de nuevo centrado al 90% pero dándole el tamaño a mano (así no falla Blizzard) y el título dentro del panel.
+
 ## 6. Calidad de vida (hecho, v1.8.0)
 
 - **Reparar automático** al abrir un vendedor que repara (página **Vendedor**):

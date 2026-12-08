@@ -176,7 +176,7 @@ end
 -- izquierda, más larga, y el detalle de la receta a la derecha con el ícono
 -- de la profesión de fondo. Se usan los mismos botones de Blizzard, así que
 -- filtros, búsqueda y "Crear todo" siguen funcionando igual.
-local TS_ROWS, TS_W = 19, 714
+local TS_ROWS, TS_W = 18, 714
 local function WideTradeSkill()
     local f = TradeSkillFrame
     local first = TradeSkillSkill1
@@ -195,6 +195,28 @@ local function WideTradeSkill()
         prev = b
     end
     TRADE_SKILLS_DISPLAYED = TS_ROWS
+    -- parte de arriba ordenada en dos filas, debajo de la franja del título:
+    -- barra de habilidad; casilla "Tengo materiales", búsqueda y filtros
+    local function Move(fr, ...)
+        if fr then fr:ClearAllPoints(); fr:SetPoint(...) end
+    end
+    local function Down(fr, dy)
+        if not fr or not fr:GetPoint() then return end
+        local pt, rel, rp, x, y = fr:GetPoint()
+        if rel ~= f then return end   -- si cuelga de otro marco ya se mueve con él
+        fr:ClearAllPoints()
+        fr:SetPoint(pt, rel, rp, x, (y or 0) - dy)
+    end
+    Move(TradeSkillRankFrame, "TOPLEFT", f, "TOPLEFT", 30, -46)
+    if TradeSkillRankFrame then TradeSkillRankFrame:SetWidth(290) end
+    Move(TradeSkillRankFrameSkillRank, "CENTER", TradeSkillRankFrame, "CENTER", 0, 0)
+    Move(TradeSkillFrameAvailableFilterCheckButton, "TOPLEFT", f, "TOPLEFT", 22, -64)
+    Move(TradeSkillFrameEditBox, "TOPLEFT", f, "TOPLEFT", 190, -67)
+    if TradeSkillFrameEditBox then TradeSkillFrameEditBox:SetWidth(134) end
+    Move(TradeSkillInvSlotDropDown, "TOPRIGHT", f, "TOPRIGHT", -24, -62)
+    Move(TradeSkillSubClassDropDown, "RIGHT", TradeSkillInvSlotDropDown, "LEFT", 10, 0)
+    Down(first, 8)
+    Down(TradeSkillCollapseAllButton, 8)
     local listH = TS_ROWS * rowH
     local function Box(x, w)
         local box = CreateFrame("Frame", nil, f)

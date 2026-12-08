@@ -193,6 +193,7 @@ function S:Panel(f, l, t, r, b, edge, a)
     line:SetPoint("TOPLEFT", band, "BOTTOMLEFT", 0, 0)
     line:SetPoint("TOPRIGHT", band, "BOTTOMRIGHT", 0, 0)
     line:SetHeight(1)
+    line:Hide()   -- la línea cruzaba los subtítulos (nivel y clase, etc.)
     p.band, p.line = band, line
     f.fhudPanel = p
     panels[#panels + 1] = p
@@ -277,6 +278,7 @@ function S:Close(b)
     t:SetTextColor(1, 0.82, 0.3)
     b.fhudX = t
     Hover(b)
+    H:After(0.1, function() S:CloseSpot(b) end)
     return p
 end
 
@@ -581,11 +583,34 @@ function S:Fit(f)
     Scan(f, 0)
     local key = floor(l) .. ":" .. floor(t) .. ":" .. floor(r) .. ":" .. floor(b)
     S:Title(f)
-    if p.fitKey == key then return end
-    p.fitKey = key
-    p:ClearAllPoints()
-    p:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
-    p:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -r, b)
+    if p.fitKey ~= key then
+        p.fitKey = key
+        p:ClearAllPoints()
+        p:SetPoint("TOPLEFT", f, "TOPLEFT", l, -t)
+        p:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -r, b)
+    end
+    local kids = { f:GetChildren() }
+    for i = 1, #kids do
+        if kids[i].fhudX then S:CloseSpot(kids[i]) end
+    end
+end
+
+-- La X de cerrar: Blizzard la pone sobre su arte, que queda por fuera del
+-- panel dorado. Se pasa a la esquina de adentro, dentro de la franja.
+function S:CloseSpot(b)
+    local par = b and b:GetParent()
+    local p = par and par.fhudPanel
+    if not p or not p.band or b.fhudSpotted then return end
+    local bt, br, pt, pr = b:GetTop(), b:GetRight(), p:GetTop(), p:GetRight()
+    if not bt or not pt then return end
+    -- solo la X de la esquina de arriba a la derecha
+    if math.abs(bt - pt) > 45 or br < pr - 60 then b.fhudSpotted = true; return end
+    b.fhudSpotted = true
+    local o = p.fhudOrnate and 7 or 4
+    local w = b:GetWidth() or 32
+    local inset = 6 * w / 32
+    b:ClearAllPoints()
+    b:SetPoint("TOPRIGHT", p, "TOPRIGHT", -(o + 1 - inset), -(o + 1 - inset))
 end
 
 -- Título de la ventana: Blizzard lo pone pensando en su arte y queda pegado

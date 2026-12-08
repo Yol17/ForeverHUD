@@ -18,13 +18,28 @@ local SIDE_W, ROW = 196, 14
 local side, rows, heads = nil, {}, {}
 local _, CLASS = UnitClass("player")
 
--- Secciones abiertas de entrada según la clase
-local OPEN = {
-    melee = { WARRIOR = 1, ROGUE = 1, DEATHKNIGHT = 1, PALADIN = 1, DRUID = 1, SHAMAN = 1 },
-    ranged = { HUNTER = 1 },
-    spell = { MAGE = 1, WARLOCK = 1, PRIEST = 1, DRUID = 1, SHAMAN = 1, PALADIN = 1 },
-    defense = { WARRIOR = 1, PALADIN = 1, DEATHKNIGHT = 1 },
+-- De las mejoras (cuerpo a cuerpo, distancia, hechizos, defensa) se ve una
+-- sola a la vez, para que la columna no pase el alto de la ventana. La de
+-- entrada sale de la clase y de la rama con más puntos.
+local ENH = { melee = true, ranged = true, spell = true, defense = true }
+local BY_TAB = {
+    PALADIN = { "spell", "defense", "melee" }, DRUID = { "spell", "melee", "spell" },
+    SHAMAN = { "spell", "melee", "spell" }, WARRIOR = { "melee", "melee", "defense" },
 }
+local BY_CLASS = { HUNTER = "ranged", MAGE = "spell", WARLOCK = "spell", PRIEST = "spell" }
+local function DefaultEnh()
+    if BY_CLASS[CLASS] then return BY_CLASS[CLASS] end
+    local t = BY_TAB[CLASS]
+    if t and GetTalentTabInfo then
+        local best, bi = -1, 1
+        for i = 1, 3 do
+            local _, _, spent = GetTalentTabInfo(i)
+            if (spent or 0) > best then best, bi = spent or 0, i end
+        end
+        return t[bi]
+    end
+    return "melee"
+end
 
 local function Pct(v) return format("%.2f%%", v or 0) end
 local function Rating(cr) return (GetCombatRatingBonus and cr and GetCombatRatingBonus(cr)) or 0 end
@@ -123,10 +138,12 @@ local SECTIONS = {
 }
 
 local function IsClosed(key)
-    local c = DB().closed[key]
-    if c ~= nil then return c end
-    if OPEN[key] then return not OPEN[key][CLASS] end
-    return false
+    if ENH[key] then
+        local open = DB().enh
+        if open == nil then open = DefaultEnh() end
+        return open ~= key
+    end
+    return DB().closed[key] and true or false
 end
 
 local function Layout()
@@ -151,7 +168,6 @@ local function Layout()
         end
         y = y - 6
     end
-    side:SetHeight(-y + 8)
 end
 
 local function Update()
@@ -178,6 +194,7 @@ local function Build()
     side = CreateFrame("Frame", "ForeverHUDCharacterStats", PaperDollFrame)
     side:SetWidth(SIDE_W)
     side:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", -36, -14)
+    side:SetPoint("BOTTOMLEFT", CharacterFrame, "BOTTOMRIGHT", -36, 78)
     side:EnableMouse(true)
     S:Panel(side, 0, 0, 0, 0)
     S:NoBand(side)
@@ -199,7 +216,11 @@ local function Build()
         hl:SetVertexColor(1, 1, 1, 0.08)
         hl:SetAllPoints(h)
         h:SetScript("OnClick", function()
-            DB().closed[sec.key] = not IsClosed(sec.key)
+            if ENH[sec.key] then
+                DB().enh = IsClosed(sec.key) and sec.key or false
+            else
+                DB().closed[sec.key] = not IsClosed(sec.key)
+            end
             Layout()
             Update()
         end)
@@ -275,6 +296,6 @@ function F:ConfigPages()
         C:Check(p, 0, y, "Modelo grande y columna de estadísticas a la derecha", function() return DB().enabled end, function(v)
             DB().enabled = v
             Apply()
-        end, "Nivel de objeto, atributos y mejoras. Clic en el título de una sección para plegarla.")
+        end, "Nivel de objeto, atributos y mejoras. Clic en el título de una sección para abrirla o plegarla (de las mejoras se ve una a la vez).")
     end } }
 end

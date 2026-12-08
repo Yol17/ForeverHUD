@@ -20,7 +20,7 @@ local ICON, COL, ROW = 32, 46, 42
 local TREE_W = 4 * COL + 18
 local TIERS = 11
 local HEAD, FOOT = 72, 48
-local W = 3 * TREE_W + 2 * 10 + 20
+local W = 3 * TREE_W + 2 * 10 + 40
 local Ht = HEAD + TIERS * ROW + FOOT + 10
 
 local win, trees, footer
@@ -212,18 +212,22 @@ local function Build()
     end)
     footer.reset:SetPoint("RIGHT", footer.apply, "LEFT", -6, 0)
     footer.glyphs = Btn("Glifos", 80, function() F:OpenBlizzard("glyphs") end)
-    footer.glyphs:SetPoint("CENTER", footer, "CENTER", -50, 0)
-    footer.blizz = Btn("Mascota / Blizzard", 130, function() F:OpenBlizzard() end)
-    footer.blizz:SetPoint("LEFT", footer.glyphs, "RIGHT", 6, 0)
+    footer.glyphs:SetPoint("CENTER", footer, "CENTER", -20, 0)
+    -- talentos de mascota: solo cazadores (van en la ventana de Blizzard)
+    local _, cls = UnitClass("player")
+    if cls == "HUNTER" then
+        footer.pet = Btn("Mascota", 80, function() F:OpenBlizzard("pet") end)
+        footer.pet:SetPoint("LEFT", footer.glyphs, "RIGHT", 6, 0)
+    end
 
-    -- grupos (talentos principales / secundarios) arriba a la izquierda
+    -- grupos (talentos principales / secundarios): pestañas debajo de la ventana
     win.groupBtns = {}
     for g = 1, 2 do
         local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-        b:SetWidth(96)
-        b:SetHeight(20)
+        b:SetWidth(110)
+        b:SetHeight(24)
         b:SetText(g == 1 and "Principales" or "Secundarios")
-        b:SetPoint("TOPLEFT", win, "TOPLEFT", 14 + (g - 1) * 100, -8)
+        b:SetPoint("TOPLEFT", win, "BOTTOMLEFT", 16 + (g - 1) * 114, 2)
         b:SetScript("OnClick", function()
             viewGroup = g
             F:Update()
@@ -231,11 +235,11 @@ local function Build()
         S:Button(b)
         win.groupBtns[g] = b
     end
-    win.activate = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-    win.activate:SetWidth(90)
-    win.activate:SetHeight(20)
-    win.activate:SetText("Activar")
-    win.activate:SetPoint("LEFT", win.groupBtns[2], "RIGHT", 6, 0)
+    win.activate = CreateFrame("Button", nil, footer, "UIPanelButtonTemplate")
+    win.activate:SetWidth(150)
+    win.activate:SetHeight(22)
+    win.activate:SetText("Activar estos talentos")
+    win.activate:SetPoint("RIGHT", footer.reset, "LEFT", -6, 0)
     win.activate:SetScript("OnClick", function()
         if SetActiveTalentGroup then pcall(SetActiveTalentGroup, viewGroup) end
     end)
@@ -394,6 +398,15 @@ function F:OpenBlizzard(what)
         if what == "glyphs" and GLYPH_TALENT_TAB then
             local tab = _G["PlayerTalentFrameTab" .. GLYPH_TALENT_TAB]
             if tab then tab:Click() end
+        elseif what == "pet" then
+            for i = 1, 4 do
+                local tab = _G["PlayerTalentFrameTab" .. i]
+                local t = tab and tab:IsShown() and tab:GetText()
+                if t and (t == (TALENT_SPEC_PET_PRIMARY or "") or t:find(PET or "Mascota") or t:find("Mascota")) then
+                    tab:Click()
+                    break
+                end
+            end
         end
     end
 end
