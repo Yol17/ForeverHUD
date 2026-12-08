@@ -485,6 +485,62 @@ S:Add("auction", "trade", "Blizzard_AuctionUI", function()
     if AuctionsItemButton then S:Strip(AuctionsItemButton); S.Thin(AuctionsItemButton, 1, 0.8) end
 end)
 
+-- Comercio en dos columnas (vos | el otro jugador): cada una con su recuadro,
+-- el nombre y el oro arriba, los 6 objetos y aparte "No se comerciará".
+-- Antes el nombre del jugador quedaba como título y el del otro, fuera del borde.
+local function TradeWindowLayout()
+    local f = TradeFrame
+    if not f or not TradePlayerItem1 or not TradeRecipientItem1 or f.fhudTrade then return end
+    f.fhudTrade = true
+    f.fhudTitleDone = true
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOP", f.fhudPanel or f, "TOP", 0, -12)
+    title:SetText(TRADE or "Comercio")
+    local c = H.GOLD
+    local function Box(first, last, top)
+        local b = CreateFrame("Frame", nil, f)
+        b:SetFrameLevel(f:GetFrameLevel())
+        b:SetPoint("TOPLEFT", first, "TOPLEFT", -6, top)
+        b:SetPoint("BOTTOMRIGHT", last, "BOTTOMRIGHT", 6, -6)
+        b:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.FLAT, edgeSize = 1, insets = { left = 1, right = 1, top = 1, bottom = 1 } })
+        b:SetBackdropColor(0, 0, 0, 0.35)
+        b:SetBackdropBorderColor(c[1] * 0.5, c[2] * 0.5, c[3] * 0.5, 1)
+        return b
+    end
+    local function Head(box, nameText, money, right)
+        local band = box:CreateTexture(nil, "BORDER")
+        band:SetTexture(H.FLAT)
+        band:SetPoint("TOPLEFT", box, "TOPLEFT", 1, -1)
+        band:SetPoint("TOPRIGHT", box, "TOPRIGHT", -1, -1)
+        band:SetHeight(20)
+        band:SetGradientAlpha("VERTICAL", c[1], c[2], c[3], 0.05, c[1], c[2], c[3], 0.3)
+        if nameText then
+            nameText:ClearAllPoints()
+            nameText:SetPoint("TOP", box, "TOP", 0, -4)
+            nameText:SetJustifyH("CENTER")
+        end
+        if money then
+            money:ClearAllPoints()
+            if right then money:SetPoint("TOPRIGHT", box, "TOPRIGHT", 6, -26)
+            else money:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -26) end
+        end
+    end
+    for _, who in ipairs({ "Player", "Recipient" }) do
+        local first, last = _G["Trade" .. who .. "Item1"], _G["Trade" .. who .. "Item6"]
+        local box = Box(first, last, 58)
+        local nameText = (who == "Player") and TradeFramePlayerNameText or TradeFrameRecipientNameText
+        local money = (who == "Player") and TradePlayerInputMoneyFrame or TradeRecipientMoneyFrame
+        Head(box, nameText, money, who == "Recipient")
+        local seven = _G["Trade" .. who .. "Item7"]
+        if seven then Box(seven, seven, 22) end
+        for i = 1, 7 do S:Light("Trade" .. who .. "Item" .. i .. "Name") end
+    end
+    S:Kill(TradeRecipientMoneyBg)
+    for _, n in ipairs({ "TradeFramePlayerPortrait", "TradeFrameRecipientPortrait" }) do
+        if _G[n] then _G[n]:SetAlpha(0) end
+    end
+end
+
 S:Add("tradeframe", "trade", nil, function()
     W("TradeFrame", { 10, 12, 30, 50 })
     for _, who in ipairs({ "Player", "Recipient" }) do
@@ -495,6 +551,7 @@ S:Add("tradeframe", "trade", nil, function()
             if b then S:Icon(b, _G[n .. "ItemButtonIconTexture"]) end
         end)
     end
+    TradeWindowLayout()
 end)
 
 ---------------------------------------------------------------------------
