@@ -39,7 +39,7 @@ local FRAMES = {
     player = { frame = "PlayerFrame", unit = "player", side = "left", hit = true,
         hide = { "PlayerFrameTexture", "PlayerFrameBackground", "PlayerPortrait", "PlayerName", "PlayerLevelText",
             "PlayerFrameHealthBar", "PlayerFrameManaBar", "PlayerStatusTexture", "PlayerFrameFlash",
-            "PlayerAttackIcon", "PlayerAttackBackground", "PlayerAttackGlow", "PlayerRestIcon", "PlayerRestGlow",
+            "PlayerAttackIcon", "PlayerAttackBackground", "PlayerAttackGlow", "PlayerRestIcon", "PlayerRestGlow", "PlayerStatusGlow",
             "PlayerFrameAlternateManaBar", "PlayerFrameHealthBarText", "PlayerFrameManaBarText",
             "PlayerFrameAlternateManaBarText" },
         bars = { "PlayerFrameHealthBar", "PlayerFrameManaBar" }, name = "PlayerName" },
@@ -407,7 +407,18 @@ local function BlizzParts(key, hidden)
     local c = FRAMES[key]
     for _, n in ipairs(c.hide) do
         local t = _G[n]
-        if t then t:SetAlpha(hidden and 0 or 1) end
+        if t then
+            -- Blizzard le cambia la transparencia a algunas (el brillo de
+            -- descanso y de combate late): si están ocultas, vuelven a 0
+            if not t.fhudAlphaHook then
+                t.fhudAlphaHook = true
+                hooksecurefunc(t, "SetAlpha", function(self, a)
+                    if self.fhudHidden and a and a > 0 then self:SetAlpha(0) end
+                end)
+            end
+            t.fhudHidden = hidden and true or nil
+            t:SetAlpha(hidden and 0 or 1)
+        end
     end
 end
 
