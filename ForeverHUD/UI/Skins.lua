@@ -408,6 +408,9 @@ function S:Icon(b, icon, keepNormal)
     icon = icon or (n and (_G[n .. "IconTexture"] or _G[n .. "Icon"])) or b.icon
     if type(icon) == "string" then icon = _G[icon] end
     if icon and icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    -- el fondo oscuro va en BACKGROUND: el ícono tiene que quedar arriba
+    -- (3.3.5 no tiene subniveles en CreateTexture)
+    if icon and icon.GetDrawLayer and icon:GetDrawLayer() == "BACKGROUND" then icon:SetDrawLayer("BORDER") end
     if not keepNormal and b.GetNormalTexture then
         local nt = b:GetNormalTexture()
         if nt then nt:SetAlpha(0) end
@@ -427,7 +430,7 @@ function S:Icon(b, icon, keepNormal)
     -- dorado ENCIMA: así nunca tapa ni oscurece el ícono.
     local anchor = icon or b
     if not b.fhudIconBg and b.CreateTexture then
-        local bg = b:CreateTexture(nil, "BACKGROUND", nil, -8)
+        local bg = b:CreateTexture(nil, "BACKGROUND")
         bg:SetTexture(H.FLAT)
         bg:SetVertexColor(0, 0, 0, 0.7)
         bg:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, 0)

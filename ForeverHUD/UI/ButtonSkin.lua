@@ -54,6 +54,9 @@ local function Skin(b, n)
         icon:ClearAllPoints()
         icon:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
         icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+        -- En 3.3.5 CreateTexture no acepta subnivel: el fondo oscuro, creado
+        -- después, se dibujaba encima del ícono y lo oscurecía
+        if icon.GetDrawLayer and icon:GetDrawLayer() == "BACKGROUND" then icon:SetDrawLayer("BORDER") end
     end
     Kill(_G[n .. "NormalTexture"])
     Kill(_G[n .. "NormalTexture2"])
@@ -72,7 +75,7 @@ local function Skin(b, n)
     if b.GetCheckedTexture then Flat(b:GetCheckedTexture(), 1, 0.85, 0.3, 0.3) end
     -- Fondo oscuro (se ve en los huecos vacios) y borde dorado ENCIMA del icono:
     -- un marco por debajo del boton queda tapado por las barras de Blizzard.
-    local bg = b:CreateTexture(nil, "BACKGROUND", nil, -7)
+    local bg = b:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture(H.FLAT)
     bg:SetVertexColor(0.04, 0.04, 0.06, 0.85)
     bg:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
