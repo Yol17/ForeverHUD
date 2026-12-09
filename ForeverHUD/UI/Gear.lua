@@ -633,6 +633,9 @@ local function PaintSummary(model, r, enabled)
     if not model then return end
     local b = SummaryBox(model)
     if not enabled or not DB().summary or not r then b:Hide(); return end
+    -- En tu panel, la columna de estadísticas ya muestra el nivel y el GearScore
+    local cp = H.db.charpanel
+    if model == CharacterModelFrame and cp and (cp.side or cp.enabled) then b:Hide(); return end
     local ir, ig, ib = F.ILvlColor(r.ilvl)
     b.l1:SetText(format("Nivel de objeto %s%.1f|r    GearScore %s", Hex(ir, ig, ib), r.ilvl, F.GSText(r.gs)) ..
         (r.incomplete and "  |cff999999(cargando...)|r" or ""))

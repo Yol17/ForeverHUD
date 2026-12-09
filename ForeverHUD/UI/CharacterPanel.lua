@@ -17,12 +17,13 @@ local format, floor, max, ipairs, select = string.format, math.floor, math.max, 
 H.defaults.charpanel = {
     enabled = false,   -- rediseño anterior (modelo grande y estilo dorado); v1.29.0: apagado
     side = true,       -- columna de estadísticas con el marco de Blizzard
+    hideBlizzStats = true, -- con la columna, sin el cuadro de estadísticas de abajo (no repetir datos)
     bisButton = true,  -- botón BiS arriba del modelo
     closed = {},
 }
 local function DB() return H.db.charpanel end
 
-local SIDE_W, ROW = 204, 14
+local SIDE_W, ROW, HEAD_STEP, GAP = 204, 13, 20, 4
 local side, rows, heads = nil, {}, {}
 local _, CLASS = UnitClass("player")
 
@@ -156,6 +157,87 @@ local SECTIONS = {
     } },
 }
 
+-- Tooltip de cada fila: se usa la misma función de Blizzard que llena el
+-- cuadro de estadísticas (PaperDollFrame_Set...), sobre un marco invisible
+-- del tamaño de la fila, así el tooltip dice lo mismo que el del juego.
+local function B(fn, ...)
+    local args = { ... }
+    return function(f)
+        local g = _G[fn]
+        if not g then return false end
+        g(f, unpack(args))
+        return true
+    end
+end
+local BLIZZ = {
+    attr = { B("PaperDollFrame_SetStat", 1), B("PaperDollFrame_SetStat", 2), B("PaperDollFrame_SetStat", 3),
+        B("PaperDollFrame_SetStat", 4), B("PaperDollFrame_SetStat", 5), B("PaperDollFrame_SetArmor", "player") },
+    melee = { B("PaperDollFrame_SetAttackPower", "player"), B("PaperDollFrame_SetDamage", "player"),
+        B("PaperDollFrame_SetAttackSpeed", "player"), B("PaperDollFrame_SetRating", CR_HIT_MELEE),
+        B("PaperDollFrame_SetMeleeCritChance"), B("PaperDollFrame_SetRating", CR_HASTE_MELEE),
+        B("PaperDollFrame_SetExpertise", "player"),
+        function(f)
+            if PaperDollFrame_SetArmorPenetration then PaperDollFrame_SetArmorPenetration(f); return true end
+            if PaperDollFrame_SetRating and CR_ARMOR_PENETRATION then PaperDollFrame_SetRating(f, CR_ARMOR_PENETRATION); return true end
+            return false
+        end },
+    ranged = { B("PaperDollFrame_SetRangedAttackPower", "player"), B("PaperDollFrame_SetRangedDamage", "player"),
+        B("PaperDollFrame_SetRangedAttackSpeed", "player"), B("PaperDollFrame_SetRating", CR_HIT_RANGED),
+        B("PaperDollFrame_SetRangedCritChance"), B("PaperDollFrame_SetRating", CR_HASTE_RANGED) },
+    spell = { B("PaperDollFrame_SetSpellBonusDamage"), B("PaperDollFrame_SetSpellBonusHealing"),
+        B("PaperDollFrame_SetRating", CR_HIT_SPELL), B("PaperDollFrame_SetSpellCritChance"),
+        B("PaperDollFrame_SetRating", CR_HASTE_SPELL), B("PaperDollFrame_SetManaRegen") },
+    defense = { B("PaperDollFrame_SetDefense", "player"), B("PaperDollFrame_SetDodge"), B("PaperDollFrame_SetParry"),
+        B("PaperDollFrame_SetBlock"), B("PaperDollFrame_SetResilience") },
+}
+local EXTRA_TIP = {
+    ilvl = {
+        "Promedio de las 17 ranuras (la camisa y el tabardo no cuentan; una vacía cuenta 0 y un arma de dos manos sin " ..
+            "mano izquierda cuenta doble).",
+        "GearScore con la fórmula clásica de 3.3.5a: cada objeto suma según su nivel, su calidad y su ranura. " ..
+            "El número de arriba de cada objeto es lo que suma ese objeto.",
+    },
+}
+
+local proxyN = 0
+local function RowEnter(r)
+    local set = r.blizz
+    if set then
+        if not r.proxy then
+            proxyN = proxyN + 1
+            local ok, f = pcall(CreateFrame, "Frame", "ForeverHUDStatTip" .. proxyN, r, "StatFrameTemplate")
+            if ok and f then
+                f:SetAllPoints(r)
+                f:EnableMouse(false)
+                local n = f:GetName()
+                for _, part in ipairs({ "Label", "StatText" }) do
+                    local fs = _G[n .. part]
+                    if fs then fs:SetAlpha(0) end
+                end
+                r.proxy = f
+            else
+                r.blizz = nil
+            end
+        end
+        local f = r.proxy
+        if f then
+            f.tooltip, f.tooltip2 = nil, nil
+            local ok, done = pcall(set, f)
+            local onEnter = f:GetScript("OnEnter")
+            if ok and done and onEnter then
+                local shown = pcall(onEnter, f)
+                if shown and GameTooltip:IsShown() and GameTooltip:IsOwned(f) then return end
+            end
+        end
+    end
+    -- Sin tooltip de Blizzard: el propio
+    GameTooltip:SetOwner(r, "ANCHOR_RIGHT")
+    GameTooltip:SetText(r.label:GetText() or "", 1, 0.82, 0)
+    if r.value:GetText() then GameTooltip:AddLine(r.value:GetText(), 1, 1, 1) end
+    if r.extra then GameTooltip:AddLine(r.extra, 1, 1, 1, true) end
+    GameTooltip:Show()
+end
+
 local function IsClosed(key)
     if ENH[key] then
         local open = DB().enh
@@ -177,7 +259,7 @@ local function Layout()
         h:SetPoint("TOPRIGHT", side, "TOPRIGHT", -pad, y)
         local closed = IsClosed(sec.key)
         h.arrow:SetText(closed and "+" or "-")
-        y = y - 22
+        y = y - HEAD_STEP
         for j, r in ipairs(rows[i]) do
             if closed then r:Hide() else
                 r:ClearAllPoints()
@@ -187,7 +269,7 @@ local function Layout()
                 y = y - ROW
             end
         end
-        y = y - 6
+        y = y - GAP
     end
 end
 
@@ -265,11 +347,17 @@ local function Build()
         for j, def in ipairs(sec.rows) do
             local r = CreateFrame("Frame", nil, side)
             r:SetHeight(ROW)
+            r:EnableMouse(true)
+            r.blizz = BLIZZ[sec.key] and BLIZZ[sec.key][j]
+            r.extra = EXTRA_TIP[sec.key] and EXTRA_TIP[sec.key][j]
+            r:SetScript("OnEnter", RowEnter)
+            r:SetScript("OnLeave", function() GameTooltip:Hide() end)
             local l = r:CreateFontString(nil, "OVERLAY")
             l:SetFont(H.FONT, 11)
             if blizz then l:SetTextColor(1, 0.82, 0) else l:SetTextColor(0.85, 0.85, 0.85) end
             l:SetPoint("LEFT", r, "LEFT", 0, 0)
             l:SetText(def[1])
+            r.label = l
             r.value = r:CreateFontString(nil, "OVERLAY")
             r.value:SetFont(H.FONT, 11)
             r.value:SetTextColor(1, 1, 1)
@@ -285,27 +373,23 @@ local function Build()
         end
     end
     side:SetScript("OnShow", function() Layout(); Update() end)
+    -- Que no la tapen los marcos de grupo ni otras cosas de la pantalla
+    side:SetFrameStrata("HIGH")
+    side:SetToplevel(true)
     Layout()
 end
 
--- Botón BiS arriba a la izquierda del modelo (al lado de los de girar)
+-- Botón BiS abajo de la columna (con la columna apagada, arriba del modelo)
 local bisBtn
 local function BiSButton()
-    if bisBtn or not CharacterModelFrame then return bisBtn end
+    if bisBtn then return bisBtn end
+    if not side and not CharacterModelFrame then return nil end
     bisBtn = CreateFrame("Button", "ForeverHUDCharacterBiS", PaperDollFrame, "UIPanelButtonTemplate")
-    bisBtn:SetWidth(44)
-    bisBtn:SetHeight(20)
-    local anchor = CharacterModelFrameRotateRightButton
-    if anchor then
-        bisBtn:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
-    else
-        bisBtn:SetPoint("TOPLEFT", CharacterModelFrame, "TOPLEFT", 60, -4)
-    end
-    bisBtn:SetFrameLevel(CharacterModelFrame:GetFrameLevel() + 6)
-    bisBtn:SetText("BiS")
+    bisBtn:SetHeight(22)
+    bisBtn:SetText("Lista BiS")
     bisBtn:SetScript("OnClick", function()
-        local B = H.features.bis
-        if B and B.Toggle then B:Toggle() end
+        local Bi = H.features.bis
+        if Bi and Bi.Toggle then Bi:Toggle() end
     end)
     bisBtn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -318,6 +402,22 @@ local function BiSButton()
     return bisBtn
 end
 
+local function PlaceBiS()
+    if not bisBtn then return end
+    bisBtn:ClearAllPoints()
+    if side and side:IsShown() then
+        bisBtn:SetParent(side)
+        bisBtn:SetWidth(SIDE_W - 60)
+        bisBtn:SetPoint("BOTTOM", side, "BOTTOM", 0, 16)
+        bisBtn:SetFrameLevel(side:GetFrameLevel() + 5)
+    else
+        bisBtn:SetParent(PaperDollFrame)
+        bisBtn:SetWidth(80)
+        bisBtn:SetPoint("TOPRIGHT", CharacterModelFrame, "TOPRIGHT", -4, -4)
+        bisBtn:SetFrameLevel(CharacterModelFrame:GetFrameLevel() + 6)
+    end
+end
+
 -- Rediseño (enabled): el cuadro de estadísticas de Blizzard se esconde y el
 -- modelo usa ese lugar. Columna sola (side): el panel de Blizzard no se toca.
 local function Apply()
@@ -328,11 +428,13 @@ local function Apply()
     if side then if wantSide then side:Show(); Layout(); Update() else side:Hide() end end
     if DB().bisButton then
         local b = BiSButton()
-        if b then b:Show() end
+        if b then PlaceBiS(); b:Show() end
     elseif bisBtn then
         bisBtn:Hide()
     end
-    local on = redesign
+    -- Con la columna, el cuadro de estadísticas de abajo repetiría los mismos
+    -- datos: se esconde y el modelo usa ese lugar
+    local on = redesign or (wantSide and DB().hideBlizzStats)
     if CharacterAttributesFrame then
         if on then CharacterAttributesFrame:Hide() else CharacterAttributesFrame:Show() end
     end
@@ -375,7 +477,12 @@ function F:ConfigPages()
         end, "Nivel de objeto, GearScore, atributos y mejoras, con el marco de Blizzard. Clic en el título de una sección " ..
             "para abrirla o plegarla (de las mejoras se ve una a la vez).")
         y = y - 26
-        C:Check(p, 0, y, "Botón BiS arriba del modelo", function() return DB().bisButton end, function(v)
+        C:Check(p, 20, y, "Sin el cuadro de estadísticas de abajo (no repetir datos)", function() return DB().hideBlizzStats end, function(v)
+            DB().hideBlizzStats = v
+            Apply()
+        end, "El modelo usa ese lugar. Pasá el mouse por cada fila de la columna para ver el detalle, como en el cuadro de Blizzard.")
+        y = y - 26
+        C:Check(p, 0, y, "Botón Lista BiS", function() return DB().bisButton end, function(v)
             DB().bisButton = v
             Apply()
         end, "Abre la lista BiS de tu spec (lo mismo que /fhud bis).")
