@@ -18,7 +18,8 @@ H.defaults.charpanel = {
     enabled = false,   -- rediseño anterior (modelo grande y estilo dorado); v1.29.0: apagado
     side = true,       -- columna de estadísticas con el marco de Blizzard
     hideBlizzStats = true, -- con la columna, sin el cuadro de estadísticas de abajo (no repetir datos)
-    bisButton = true,  -- botón BiS arriba del modelo
+    bisButton = true,  -- botón Lista BiS
+    collapsed = false, -- columna plegada (botón de flecha arriba a la derecha del panel)
     closed = {},
 }
 local function DB() return H.db.charpanel end
@@ -82,7 +83,7 @@ end
 
 -- Cada sección: título y filas { etiqueta, función que devuelve el texto }
 local SECTIONS = {
-    { key = "ilvl", title = "Nivel de objeto y GearScore", rows = {
+    { key = "ilvl", title = "Nivel y GearScore", rows = {
         { "Nivel de objeto", function()
             local G = H.Gear
             local g = G and G.Mine and G:Mine()
@@ -375,8 +376,45 @@ local function Build()
     side:SetScript("OnShow", function() Layout(); Update() end)
     -- Que no la tapen los marcos de grupo ni otras cosas de la pantalla
     side:SetFrameStrata("HIGH")
-    side:SetToplevel(true)
+    side:SetFrameLevel(40)
+    side:HookScript("OnShow", function(self) self:SetFrameStrata("HIGH") end)
     Layout()
+end
+
+-- Botón de flecha para plegar y desplegar la columna
+local toggle
+local Apply
+local function ToggleButton()
+    if toggle or not CharacterFrame then return toggle end
+    toggle = CreateFrame("Button", "ForeverHUDCharacterStatsToggle", PaperDollFrame)
+    toggle:SetWidth(26)
+    toggle:SetHeight(26)
+    toggle:SetPoint("TOPRIGHT", CharacterFrame, "TOPRIGHT", -40, -36)
+    toggle:SetFrameStrata("HIGH")
+    toggle:SetFrameLevel(60)
+    toggle:SetScript("OnClick", function()
+        DB().collapsed = not DB().collapsed
+        PlaySound("igMainMenuOptionCheckBoxOn")
+        Apply()
+    end)
+    toggle:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(DB().collapsed and "Mostrar estadísticas" or "Plegar estadísticas", 1, 0.82, 0)
+        GameTooltip:AddLine("Muestra u oculta la columna de la derecha. Plegada, vuelve el cuadro de estadísticas de Blizzard.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    toggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return toggle
+end
+
+local function PaintToggle()
+    if not toggle then return end
+    -- desplegada: flecha a la izquierda (plegar); plegada: a la derecha (mostrar)
+    local base = DB().collapsed and "Interface\\Buttons\\UI-SpellbookIcon-NextPage-" or "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-"
+    toggle:SetNormalTexture(base .. "Up")
+    toggle:SetPushedTexture(base .. "Down")
+    toggle:SetDisabledTexture(base .. "Disabled")
+    toggle:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
 end
 
 -- Botón BiS abajo de la columna (con la columna apagada, arriba del modelo)
@@ -420,10 +458,17 @@ end
 
 -- Rediseño (enabled): el cuadro de estadísticas de Blizzard se esconde y el
 -- modelo usa ese lugar. Columna sola (side): el panel de Blizzard no se toca.
-local function Apply()
+Apply = function()
     if not PaperDollFrame then return end
     local redesign = DB().enabled
-    local wantSide = redesign or DB().side
+    local hasSide = redesign or DB().side
+    local wantSide = hasSide and not DB().collapsed
+    if hasSide then
+        ToggleButton()
+        if toggle then PaintToggle(); toggle:Show() end
+    elseif toggle then
+        toggle:Hide()
+    end
     if wantSide then Build() end
     if side then if wantSide then side:Show(); Layout(); Update() else side:Hide() end end
     if DB().bisButton then
