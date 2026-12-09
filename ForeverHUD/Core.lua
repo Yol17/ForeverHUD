@@ -5,7 +5,7 @@
 
 ForeverHUD = ForeverHUD or {}
 local H = ForeverHUD
-H.version = "1.28.6"
+H.version = "1.29.0"
 H.modules = {}
 H.features = {}    -- modulos generales (minimapa, barras de accion...), para todas las clases
 H.featureOrder = {}
@@ -182,11 +182,27 @@ local function Migrate(db)
     db.point, db.relPoint, db.x, db.y = nil, nil, nil, nil
 end
 
+-- v1.29.0 (etapa 9.R): vuelve el aspecto de Blizzard en ventanas, talentos,
+-- panel de personaje, mapa, chat, minimapa y botones; los plus siguen. Se
+-- hace una sola vez: después cada uno elige en la configuración.
+local function MigrateLook(db)
+    if db.look9r then return end
+    db.look9r = true
+    if db.skins then db.skins.enabled = false end
+    if db.talents then db.talents.enabled = false end
+    if db.charpanel then db.charpanel.enabled = false end
+    if db.worldmap then db.worldmap.enabled = false end
+    if db.chat then db.chat.style = false; db.chat.hideButtons = false end
+    if db.minimapskin then db.minimapskin.style = false end
+    if db.buttons then db.buttons.style = false end
+end
+
 function H:InitDB()
     ForeverHUDDB = ForeverHUDDB or {}
     Migrate(ForeverHUDDB)
     self.db = CopyDefaults(self.defaults, ForeverHUDDB)
     self.db.dbVersion = 2
+    MigrateLook(self.db)
 end
 
 -- Panel oscuro translucido con borde dorado fino (look Forever)
@@ -1042,6 +1058,7 @@ local function ReplaceDB(data)
     Migrate(ForeverHUDDB)
     H.db = CopyDefaults(H.defaults, ForeverHUDDB)
     H.db.dbVersion = 2
+    MigrateLook(H.db)
     H:ApplyAll()
     H:SnapshotProfile()
     if H.Config then H.Config:RefreshAll() end

@@ -26,7 +26,7 @@ H:RegisterFeature("worldmap", F)
 local floor, format, max, min, ipairs, pairs = math.floor, string.format, math.max, math.min, ipairs, pairs
 
 H.defaults.worldmap = {
-    enabled = true,     -- estilo dorado
+    enabled = false,    -- estilo dorado (v1.29.0: apagado, mapa de Blizzard)
     coords = true,
     fade = false,       -- transparente al moverte
     fadeAlpha = 0.55,

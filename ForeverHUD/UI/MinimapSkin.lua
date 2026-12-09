@@ -15,7 +15,8 @@ H:RegisterFeature("minimapskin", F)
 local floor, format, max = math.floor, string.format, math.max
 
 H.defaults.minimapskin = {
-    enabled = true,
+    enabled = true,    -- los plus (rueda y coordenadas)
+    style = false,     -- borde dorado, cuadrado, zona y reloj en paneles (apagado: el de Blizzard)
     square = true,
     wheel = true,
     zoomButtons = true,
@@ -28,6 +29,7 @@ local function DB() return H.db.minimapskin end
 
 local frame, zoneBox, info, coordText
 local applied = false
+local Plus
 
 local function Kill(n)
     local f = type(n) == "string" and _G[n] or n
@@ -103,6 +105,8 @@ end
 function F:IsSquare()
     return applied and DB().square
 end
+
+local function Wanted() return DB().enabled and DB().style end
 
 local function Apply()
     if applied or not Minimap then return end
@@ -187,6 +191,12 @@ local function Apply()
         MiniMapInstanceDifficulty:SetScale(0.8)
     end
 
+    Plus(info)
+    UpdateLayout()
+end
+
+-- Plus que funcionan con cualquier aspecto: rueda del mouse y coordenadas
+Plus = function(holder)
     -- Rueda del mouse
     Minimap:EnableMouseWheel(true)
     Minimap:SetScript("OnMouseWheel", function(_, d)
@@ -200,7 +210,7 @@ local function Apply()
 
     -- Coordenadas
     local acc, lastSet = 0, 0
-    info:SetScript("OnUpdate", function(_, el)
+    holder:SetScript("OnUpdate", function(_, el)
         acc = acc + el
         if acc < 0.25 then return end
         acc = 0
@@ -213,12 +223,32 @@ local function Apply()
         end
         if x and (x > 0 or y > 0) then coordText:SetText(format("%.1f, %.1f", x * 100, y * 100)) else coordText:SetText("") end
     end)
+end
 
-    UpdateLayout()
+-- Aspecto de Blizzard: solo las coordenadas, como texto debajo del minimapa
+local plusOnly = false
+local function ApplyPlusOnly()
+    if plusOnly or applied or not Minimap then return end
+    plusOnly = true
+    local holder = CreateFrame("Frame", nil, Minimap)
+    holder:SetWidth(80)
+    holder:SetHeight(14)
+    holder:SetPoint("TOP", Minimap, "BOTTOM", 0, -12)
+    holder:SetFrameLevel(Minimap:GetFrameLevel() + 5)
+    coordText = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    coordText:SetPoint("CENTER", holder, "CENTER", 0, 0)
+    Plus(holder)
+    info = nil
+end
+
+local function UpdatePlusOnly()
+    if plusOnly and coordText then
+        if DB().coords then coordText:Show() else coordText:Hide() end
+    end
 end
 
 function F:Create()
-    if DB().enabled then Apply() end
+    if Wanted() then Apply() elseif DB().enabled then ApplyPlusOnly(); UpdatePlusOnly() end
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("ADDON_LOADED")
     ev:SetScript("OnEvent", function(_, _, name)
@@ -236,8 +266,15 @@ function F:Create()
 end
 
 function F:Refresh()
-    if DB().enabled then Apply() elseif applied then H:Print("el minimapa vuelve al de Blizzard con /reload.") end
+    if Wanted() then
+        if plusOnly then H:Print("el estilo dorado del minimapa se ve con /reload.") else Apply() end
+    elseif applied then
+        H:Print("el minimapa vuelve al de Blizzard con /reload.")
+    elseif DB().enabled then
+        ApplyPlusOnly()
+    end
     if applied then UpdateLayout() end
+    UpdatePlusOnly()
 end
 
 ---------------------------------------------------------------------------
@@ -250,23 +287,26 @@ function F:ConfigPages()
         local y = 0
         C:Header(p, 0, y, "Minimapa")
         y = y - 24
-        C:Check(p, 0, y, "Minimapa con el estilo dorado", function() return db().enabled end, Set("enabled"),
-            "Borde dorado, zona arriba, reloj y coordenadas abajo, íconos en las esquinas. Apagado, vuelve con /reload.")
+        C:Check(p, 0, y, "Plus de ForeverHUD en el minimapa", function() return db().enabled end, Set("enabled"),
+            "Zoom con la rueda y coordenadas debajo del minimapa, sin cambiar su aspecto.")
+        y = y - 26
+        C:Check(p, 20, y, "Acercar y alejar con la rueda del mouse", function() return db().wheel end, Set("wheel"))
+        y = y - 26
+        C:Check(p, 20, y, "Coordenadas", function() return db().coords end, Set("coords"))
+        y = y - 34
+        C:Check(p, 0, y, "Estilo dorado", function() return db().style end, Set("style"),
+            "Borde dorado, zona arriba y reloj abajo en paneles, íconos en las esquinas. Apagado: el minimapa de Blizzard. Se ve con /reload.")
         y = y - 26
         C:Check(p, 20, y, "Cuadrado", function() return db().square end, function(v)
             db().square = v
             H:Print("la forma del minimapa cambia con /reload.")
         end, "Los botones de otros addons se acomodan alrededor del cuadrado. Se aplica con /reload.")
         y = y - 26
-        C:Check(p, 20, y, "Acercar y alejar con la rueda del mouse", function() return db().wheel end, Set("wheel"))
-        y = y - 26
         C:Check(p, 20, y, "Botones + y - (abajo a la derecha)", function() return db().zoomButtons end, Set("zoomButtons"))
         y = y - 26
         C:Check(p, 20, y, "Nombre de la zona arriba", function() return db().zone end, Set("zone"))
         y = y - 26
         C:Check(p, 20, y, "Reloj abajo", function() return db().clock end, Set("clock"))
-        y = y - 26
-        C:Check(p, 20, y, "Coordenadas abajo", function() return db().coords end, Set("coords"))
         y = y - 34
         C:Text(p, 0, y, "|cff999999El botón de ForeverHUD del minimapa y el modo mover se configuran en Barras y minimapa y " ..
             "en Pantalla y modo mover.|r")

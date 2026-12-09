@@ -11,7 +11,7 @@ H:RegisterFeature("charpanel", F)
 
 local format, floor, max, ipairs, select = string.format, math.floor, math.max, ipairs, select
 
-H.defaults.charpanel = { enabled = true, closed = {} }
+H.defaults.charpanel = { enabled = false, closed = {} }  -- v1.29.0: panel de Blizzard
 local function DB() return H.db.charpanel end
 
 local SIDE_W, ROW = 196, 14

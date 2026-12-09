@@ -22,7 +22,7 @@ H:RegisterFeature("skins", F)
 local floor, max, lower, find, type, pairs, ipairs, select = math.floor, math.max, string.lower, string.find, type, pairs, ipairs, select
 
 H.defaults.skins = {
-    enabled = true,
+    enabled = false,   -- v1.29.0: apagado; vuelve menú por menú (etapa 9.5a a 9.5j)
     off = {},          -- grupos apagados (clave = true)
     alpha = 0.92,      -- opacidad del fondo de las ventanas
     border = "ornate", -- ornate (dorado labrado) | thin (fino)

@@ -13,7 +13,7 @@ H:RegisterFeature("talents", F)
 
 local floor, format, max, min, ipairs, select = math.floor, string.format, math.max, math.min, ipairs, select
 
-H.defaults.talents = { enabled = true }
+H.defaults.talents = { enabled = false }  -- v1.29.0: talentos de Blizzard
 local function DB() return H.db.talents end
 
 local ICON, COL, ROW = 32, 46, 42

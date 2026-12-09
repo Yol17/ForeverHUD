@@ -15,7 +15,8 @@ H:RegisterFeature("buttons", F)
 local floor, format, max, ipairs, pairs, GetTime = math.floor, string.format, math.max, ipairs, pairs, GetTime
 
 H.defaults.buttons = {
-    enabled = true,
+    enabled = true,    -- los plus (rango, atajos, cooldown)
+    style = false,     -- borde dorado e ícono recortado (apagado: aspecto de Blizzard)
     range = true,
     hotkeys = true,
     cdText = true,
@@ -49,6 +50,11 @@ local function Skin(b, n)
     if b.fhudBtn then return end
     b.fhudBtn = true
     local icon = _G[n .. "Icon"] or _G[n .. "IconTexture"]
+    if not DB().style then
+        -- Aspecto de Blizzard: solo se anota el botón para los plus
+        all[#all + 1] = { b = b, n = n, icon = icon }
+        return
+    end
     if icon then
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         icon:ClearAllPoints()
@@ -236,10 +242,11 @@ local function SkinAll()
     ApplyNames()
 end
 
-local started
+local started, styledAtStart
 function F:Create()
     if not DB().enabled then return end
     started = true
+    styledAtStart = DB().style and true or false
     SkinAll()
     if ActionButton_UpdateHotkeys then
         hooksecurefunc("ActionButton_UpdateHotkeys", function(self)
@@ -272,7 +279,10 @@ function F:Refresh()
     if DB().enabled and not started then
         F:Create()
     elseif not DB().enabled and started then
-        H:Print("los botones vuelven al aspecto de Blizzard con /reload.")
+        H:Print("los plus de los botones se apagan del todo con /reload.")
+    end
+    if started and (DB().style and true or false) ~= styledAtStart then
+        H:Print("el cambio de aspecto de los botones se ve con /reload.")
     end
     if started then
         ApplyNames()
@@ -293,9 +303,11 @@ function F:ConfigPages()
         local y = 0
         C:Header(p, 0, y, "Botones de acción")
         y = y - 24
-        C:Check(p, 0, y, "Botones con el estilo dorado", function() return db().enabled end, Set("enabled"),
-            "Ícono recortado y borde dorado en todas las barras, posturas, mascota y bolsas. " ..
-            "Siguen siendo los botones de Blizzard (atajos, macros y páginas igual).")
+        C:Check(p, 0, y, "Plus de ForeverHUD en los botones", function() return db().enabled end, Set("enabled"),
+            "Activa las opciones de abajo (rango, atajos cortos, números de cooldown). Apagado, los botones quedan como los de Blizzard.")
+        y = y - 26
+        C:Check(p, 0, y, "Estilo dorado (ícono recortado y borde dorado)", function() return db().style end, Set("style"),
+            "Apagado: el borde y el arte de Blizzard de siempre. Se ve con /reload.")
         y = y - 26
         C:Check(p, 0, y, "Ícono en color según rango y recurso", function() return db().range end, Set("range"),
             "Rojo: fuera de rango. Azul: no te alcanza la energía, el maná o la ira. Gris: no se puede usar ahora.")

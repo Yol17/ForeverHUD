@@ -17,11 +17,12 @@ H:RegisterFeature("chat", F)
 local floor, format, gsub, find, lower, max, ipairs = math.floor, string.format, string.gsub, string.find, string.lower, math.max, ipairs
 
 H.defaults.chat = {
-    enabled = true,
+    enabled = true,     -- los plus (canales, colores, links, copiar)
+    style = false,      -- borde dorado y pestañas sin arte (apagado: el chat de Blizzard)
     shortChannels = true,
     classColors = true,
     urls = true,
-    hideButtons = true,
+    hideButtons = false,
     sticky = true,
     copy = true,
 }
@@ -205,8 +206,10 @@ local function SkinFrame(i)
     if not cf or cf.fhudChat then return end
     cf.fhudChat = true
     local n = "ChatFrame" .. i
+    local styled = DB().style
 
     -- Borde fino (el fondo sigue siendo el de Blizzard, con su transparencia)
+    if styled then
     local p = CreateFrame("Frame", nil, cf)
     p:SetPoint("TOPLEFT", cf, "TOPLEFT", -5, 5)
     p:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", 5, -6)
@@ -240,6 +243,7 @@ local function SkinFrame(i)
             eb.fhudPanel = e
         end
     end
+    end -- styled
 
     -- Rueda: subir y bajar (Mayús: al principio / al final)
     cf:EnableMouseWheel(true)
@@ -314,9 +318,11 @@ local function MakeCopyButton()
     copyBtn:SetScript("OnClick", function() OpenCopy() end)
 end
 
+local styledAtStart
 local function Apply()
     if applied then return end
     applied = true
+    styledAtStart = DB().style and true or false
     for i = 1, N do SkinFrame(i) end
     if DB().hideButtons then
         HideFrame(ChatFrameMenuButton)
@@ -334,14 +340,16 @@ local function Apply()
         end
         return orig(link, text, button, chatFrame)
     end
-    for _, fn in ipairs({ "FCF_Tab_OnClick", "FCFDock_SelectWindow", "FCF_SelectDockFrame" }) do
-        if _G[fn] then hooksecurefunc(fn, TabColors) end
+    if DB().style then
+        for _, fn in ipairs({ "FCF_Tab_OnClick", "FCFDock_SelectWindow", "FCF_SelectDockFrame" }) do
+            if _G[fn] then hooksecurefunc(fn, TabColors) end
+        end
     end
     -- Ventanas nuevas o temporales (susurros en ventana aparte)
     if FCF_OpenTemporaryWindow then
         hooksecurefunc("FCF_OpenTemporaryWindow", function() for i = 1, (NUM_CHAT_WINDOWS or 10) + 10 do SkinFrame(i) end end)
     end
-    TabColors()
+    if DB().style then TabColors() end
 end
 
 function F:Create()
@@ -350,11 +358,20 @@ function F:Create()
     H.commandHelp[#H.commandHelp + 1] = "  /fhud copiar         - copiar el chat de la pestaña elegida"
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("PLAYER_ENTERING_WORLD")
-    ev:SetScript("OnEvent", function() if applied then TabColors(); ApplyClassColors() end end)
+    ev:SetScript("OnEvent", function()
+        if applied then
+            if DB().style then TabColors() end
+            ApplyClassColors()
+        end
+    end)
 end
 
 function F:Refresh()
     if DB().enabled then Apply() elseif applied then H:Print("el chat vuelve al de Blizzard con /reload.") end
+    if applied and (DB().style and true or false) ~= styledAtStart then
+        H:Print("el cambio de aspecto del chat se ve con /reload.")
+        styledAtStart = DB().style and true or false
+    end
     if applied then
         ApplyClassColors()
         ApplySticky()
@@ -372,8 +389,11 @@ function F:ConfigPages()
         local y = 0
         C:Header(p, 0, y, "Chat")
         y = y - 24
-        C:Check(p, 0, y, "Chat con el estilo dorado", function() return db().enabled end, Set("enabled"),
-            "Borde dorado, pestañas y caja de texto sin el arte de Blizzard. Apagado, vuelve con /reload.")
+        C:Check(p, 0, y, "Plus de ForeverHUD en el chat", function() return db().enabled end, Set("enabled"),
+            "Las opciones de abajo, sin cambiar el aspecto del chat. Apagado, todo vuelve con /reload.")
+        y = y - 26
+        C:Check(p, 20, y, "Estilo dorado (borde, pestañas y caja de texto)", function() return db().style end, Set("style"),
+            "Apagado: el arte de Blizzard de siempre. Se ve con /reload.")
         y = y - 26
         C:Check(p, 20, y, "Canales abreviados ([2], [H], [G], [B]...)", function() return db().shortChannels end,
             Set("shortChannels"), "[2] Comercio, [H] Hermandad, [O] Oficiales, [G] Grupo, [LG] Líder del grupo, " ..
