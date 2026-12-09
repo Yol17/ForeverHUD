@@ -18,6 +18,7 @@ H.defaults.gear = {
     panel = true,          -- nivel de objeto en tu panel de personaje
     inspect = true,        -- tambien al inspeccionar
     border = true,         -- borde del color de la calidad
+    itemGS = true,         -- GearScore de cada objeto, arriba del ícono (v1.30.0)
     missing = true,        -- avisos de encantamientos, gemas y hebilla
     missingMaxOnly = true, -- solo en nivel 80
     summary = true,        -- promedio y GearScore abajo del panel
@@ -540,9 +541,12 @@ local function Overlay(btn)
     o.ilvl = o:CreateFontString(nil, "OVERLAY")
     o.ilvl:SetFont(H.FONT, 11, "OUTLINE")
     o.ilvl:SetPoint("BOTTOM", btn, "BOTTOM", 0, 2)
+    o.gs = o:CreateFontString(nil, "OVERLAY")
+    o.gs:SetFont(H.FONT, 9, "OUTLINE")
+    o.gs:SetPoint("TOP", btn, "TOP", 0, -2)
     o.warn = o:CreateFontString(nil, "OVERLAY")
     o.warn:SetFont(H.FONT, 10, "OUTLINE")
-    o.warn:SetPoint("TOP", btn, "TOP", 0, -2)
+    o.warn:SetPoint("CENTER", btn, "CENTER", 0, 0)
     o.warn:SetTextColor(1, 0.2, 0.2)
     btn.fhudGear = o
     btn:HookScript("OnEnter", function(self)
@@ -580,6 +584,12 @@ local function Paint(prefix, r, enabled)
                     o.ilvl:SetText(it.ilvl)
                     o.ilvl:SetTextColor(c.r, c.g, c.b)
                 end
+                if db.itemGS and it.gs and it.gs > 0 and s[1] ~= 4 and s[1] ~= 19 then
+                    o.gs:SetText(it.gs)
+                    o.gs:SetTextColor(F.GSColor(it.gs * 17))
+                else
+                    o.gs:SetText("")
+                end
                 if db.missing and r.check then
                     o.warn:SetText(MissShort(it.miss))
                     btn.fhudMiss = MissLong(it.miss)
@@ -610,7 +620,7 @@ local function SummaryBox(model)
             "GearScore con la fórmula clásica de 3.3.5a.", 1, 1, 1, true)
         if DB().missing then
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Sobre cada objeto, en rojo: E encantamiento, G gema, H hebilla.", 1, 0.35, 0.35, true)
+            GameTooltip:AddLine("Sobre cada objeto: abajo el nivel, arriba su GearScore y en el medio, en rojo, lo que falta (E encantamiento, G gema, H hebilla).", 1, 0.35, 0.35, true)
         end
         GameTooltip:Show()
     end)
@@ -799,6 +809,10 @@ function F:ConfigPages()
         y = y - 24
         C:Check(p, 0, y, "Nivel de objeto sobre cada objeto de tu panel",
             function() return db().panel end, Set("panel"))
+        y = y - 26
+        C:Check(p, 20, y, "GearScore de cada objeto (arriba del ícono)",
+            function() return db().itemGS end, Set("itemGS"),
+            "El puntaje que suma ese objeto al GearScore total, del color del rango.")
         y = y - 26
         C:Check(p, 0, y, "También en la ventana de inspeccionar",
             function() return db().inspect end, Set("inspect"))

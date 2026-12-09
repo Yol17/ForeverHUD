@@ -1,8 +1,11 @@
 -- ForeverHUD - UI\CharacterPanel.lua
--- Panel de personaje al estilo retail/DragonUI: el modelo queda grande (se
--- saca el cuadro de estadísticas de abajo) y a la derecha aparece una columna
--- con nivel de objeto, atributos y mejoras (cuerpo a cuerpo, distancia,
--- hechizos y defensa). Cada sección se pliega con un clic en su título.
+-- Panel de personaje (tecla C).
+-- Etapa 9.5a (v1.30.0): el panel de Blizzard queda igual y a la derecha se
+-- suma una columna con el marco de Blizzard: nivel de objeto y GearScore,
+-- atributos y mejoras (cuerpo a cuerpo, distancia, hechizos y defensa), y un
+-- botón BiS arriba del modelo. Cada sección se pliega con un clic en su título.
+-- El rediseño anterior (modelo grande, sin el cuadro de abajo, estilo dorado)
+-- sigue como opción: charpanel.enabled.
 
 local H = ForeverHUD
 local S = H.Skin
@@ -11,10 +14,15 @@ H:RegisterFeature("charpanel", F)
 
 local format, floor, max, ipairs, select = string.format, math.floor, math.max, ipairs, select
 
-H.defaults.charpanel = { enabled = false, closed = {} }  -- v1.29.0: panel de Blizzard
+H.defaults.charpanel = {
+    enabled = false,   -- rediseño anterior (modelo grande y estilo dorado); v1.29.0: apagado
+    side = true,       -- columna de estadísticas con el marco de Blizzard
+    bisButton = true,  -- botón BiS arriba del modelo
+    closed = {},
+}
 local function DB() return H.db.charpanel end
 
-local SIDE_W, ROW = 196, 14
+local SIDE_W, ROW = 204, 14
 local side, rows, heads = nil, {}, {}
 local _, CLASS = UnitClass("player")
 
@@ -73,11 +81,22 @@ end
 
 -- Cada sección: título y filas { etiqueta, función que devuelve el texto }
 local SECTIONS = {
-    { key = "ilvl", title = "Nivel de objeto", rows = {
-        { "Promedio", function() return format("|cffa335ee%.1f|r", ItemLevel()) end },
+    { key = "ilvl", title = "Nivel de objeto y GearScore", rows = {
+        { "Nivel de objeto", function()
+            local G = H.Gear
+            local g = G and G.Mine and G:Mine()
+            local il = (g and g.ilvl and g.ilvl > 0) and g.ilvl or ItemLevel()
+            if G and G.ILvlColor then
+                local r, gg, b = G.ILvlColor(il)
+                return format("|cff%02x%02x%02x%.1f|r", r * 255, gg * 255, b * 255, il)
+            end
+            return format("%.1f", il)
+        end },
         { "GearScore", function()
-            local g = H.Gear and H.Gear.Scan and H.Gear:Scan("player")
-            return g and g.gs and tostring(floor(g.gs)) or "-"
+            local G = H.Gear
+            local g = G and G.Mine and G:Mine()
+            if not g or not g.gs then return "-" end
+            return G.GSText and G.GSText(floor(g.gs)) or tostring(floor(g.gs))
         end },
     } },
     { key = "attr", title = "Atributos", rows = {
@@ -148,20 +167,22 @@ end
 
 local function Layout()
     if not side then return end
-    local y = -14
+    local blizz = not DB().enabled
+    local pad = blizz and 14 or 10
+    local y = blizz and -16 or -14
     for i, sec in ipairs(SECTIONS) do
         local h = heads[i]
         h:ClearAllPoints()
-        h:SetPoint("TOPLEFT", side, "TOPLEFT", 10, y)
-        h:SetPoint("TOPRIGHT", side, "TOPRIGHT", -10, y)
+        h:SetPoint("TOPLEFT", side, "TOPLEFT", pad, y)
+        h:SetPoint("TOPRIGHT", side, "TOPRIGHT", -pad, y)
         local closed = IsClosed(sec.key)
         h.arrow:SetText(closed and "+" or "-")
         y = y - 22
         for j, r in ipairs(rows[i]) do
             if closed then r:Hide() else
                 r:ClearAllPoints()
-                r:SetPoint("TOPLEFT", side, "TOPLEFT", 14, y)
-                r:SetPoint("TOPRIGHT", side, "TOPRIGHT", -14, y)
+                r:SetPoint("TOPLEFT", side, "TOPLEFT", pad + 4, y)
+                r:SetPoint("TOPRIGHT", side, "TOPRIGHT", -(pad + 4), y)
                 r:Show()
                 y = y - ROW
             end
@@ -196,8 +217,19 @@ local function Build()
     side:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", -36, -14)
     side:SetPoint("BOTTOMLEFT", CharacterFrame, "BOTTOMRIGHT", -36, 78)
     side:EnableMouse(true)
-    S:Panel(side, 0, 0, 0, 0)
-    S:NoBand(side)
+    if DB().enabled then
+        S:Panel(side, 0, 0, 0, 0)
+        S:NoBand(side)
+    else
+        -- marco de Blizzard (el de los cuadros de diálogo)
+        side:SetBackdrop({
+            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+            tile = true, tileSize = 32, edgeSize = 32,
+            insets = { left = 11, right = 12, top = 12, bottom = 11 },
+        })
+    end
+    local blizz = not DB().enabled
     local c = H.GOLD
     for i, sec in ipairs(SECTIONS) do
         local h = CreateFrame("Button", nil, side)
@@ -205,7 +237,11 @@ local function Build()
         local bg = h:CreateTexture(nil, "BACKGROUND")
         bg:SetTexture(H.FLAT)
         bg:SetAllPoints(h)
-        bg:SetGradientAlpha("HORIZONTAL", c[1], c[2], c[3], 0.35, c[1], c[2], c[3], 0.02)
+        if blizz then
+            bg:SetGradientAlpha("HORIZONTAL", 1, 0.82, 0, 0.22, 1, 0.82, 0, 0)
+        else
+            bg:SetGradientAlpha("HORIZONTAL", c[1], c[2], c[3], 0.35, c[1], c[2], c[3], 0.02)
+        end
         local t = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         t:SetPoint("LEFT", h, "LEFT", 6, 0)
         t:SetText(sec.title)
@@ -231,11 +267,12 @@ local function Build()
             r:SetHeight(ROW)
             local l = r:CreateFontString(nil, "OVERLAY")
             l:SetFont(H.FONT, 11)
-            l:SetTextColor(0.85, 0.85, 0.85)
+            if blizz then l:SetTextColor(1, 0.82, 0) else l:SetTextColor(0.85, 0.85, 0.85) end
             l:SetPoint("LEFT", r, "LEFT", 0, 0)
             l:SetText(def[1])
             r.value = r:CreateFontString(nil, "OVERLAY")
             r.value:SetFont(H.FONT, 11)
+            r.value:SetTextColor(1, 1, 1)
             r.value:SetPoint("RIGHT", r, "RIGHT", 0, 0)
             if j % 2 == 0 then
                 local z = r:CreateTexture(nil, "BACKGROUND")
@@ -251,12 +288,51 @@ local function Build()
     Layout()
 end
 
--- El cuadro de estadísticas de Blizzard se esconde y el modelo usa ese lugar
+-- Botón BiS arriba a la izquierda del modelo (al lado de los de girar)
+local bisBtn
+local function BiSButton()
+    if bisBtn or not CharacterModelFrame then return bisBtn end
+    bisBtn = CreateFrame("Button", "ForeverHUDCharacterBiS", PaperDollFrame, "UIPanelButtonTemplate")
+    bisBtn:SetWidth(44)
+    bisBtn:SetHeight(20)
+    local anchor = CharacterModelFrameRotateRightButton
+    if anchor then
+        bisBtn:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
+    else
+        bisBtn:SetPoint("TOPLEFT", CharacterModelFrame, "TOPLEFT", 60, -4)
+    end
+    bisBtn:SetFrameLevel(CharacterModelFrame:GetFrameLevel() + 6)
+    bisBtn:SetText("BiS")
+    bisBtn:SetScript("OnClick", function()
+        local B = H.features.bis
+        if B and B.Toggle then B:Toggle() end
+    end)
+    bisBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Lista BiS", 1, 0.82, 0)
+        GameTooltip:AddLine("Los mejores objetos de tu spec para cada ranura, con lo que ya tenés y dónde cae lo que te falta. " ..
+            "También: /fhud bis", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    bisBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return bisBtn
+end
+
+-- Rediseño (enabled): el cuadro de estadísticas de Blizzard se esconde y el
+-- modelo usa ese lugar. Columna sola (side): el panel de Blizzard no se toca.
 local function Apply()
     if not PaperDollFrame then return end
-    local on = DB().enabled
-    if on then Build() end
-    if side then if on then side:Show() else side:Hide() end end
+    local redesign = DB().enabled
+    local wantSide = redesign or DB().side
+    if wantSide then Build() end
+    if side then if wantSide then side:Show(); Layout(); Update() else side:Hide() end end
+    if DB().bisButton then
+        local b = BiSButton()
+        if b then b:Show() end
+    elseif bisBtn then
+        bisBtn:Hide()
+    end
+    local on = redesign
     if CharacterAttributesFrame then
         if on then CharacterAttributesFrame:Hide() else CharacterAttributesFrame:Show() end
     end
@@ -265,7 +341,7 @@ local function Apply()
         CharacterModelFrame:SetHeight(on and 302 or CharacterModelFrame.fhudH)
     end
     if type(UIPanelWindows) == "table" and type(UIPanelWindows.CharacterFrame) == "table" then
-        UIPanelWindows.CharacterFrame.width = on and (384 + SIDE_W - 40) or nil
+        UIPanelWindows.CharacterFrame.width = wantSide and (384 + SIDE_W - 40) or nil
     end
 end
 
@@ -293,9 +369,23 @@ function F:ConfigPages()
         local y = 0
         C:Header(p, 0, y, "Panel de personaje (tecla C)")
         y = y - 24
-        C:Check(p, 0, y, "Modelo grande y columna de estadísticas a la derecha", function() return DB().enabled end, function(v)
+        C:Check(p, 0, y, "Columna de estadísticas a la derecha", function() return DB().side end, function(v)
+            DB().side = v
+            Apply()
+        end, "Nivel de objeto, GearScore, atributos y mejoras, con el marco de Blizzard. Clic en el título de una sección " ..
+            "para abrirla o plegarla (de las mejoras se ve una a la vez).")
+        y = y - 26
+        C:Check(p, 0, y, "Botón BiS arriba del modelo", function() return DB().bisButton end, function(v)
+            DB().bisButton = v
+            Apply()
+        end, "Abre la lista BiS de tu spec (lo mismo que /fhud bis).")
+        y = y - 26
+        C:Check(p, 0, y, "Rediseño anterior (modelo grande y estilo dorado)", function() return DB().enabled end, function(v)
             DB().enabled = v
             Apply()
-        end, "Nivel de objeto, atributos y mejoras. Clic en el título de una sección para abrirla o plegarla (de las mejoras se ve una a la vez).")
+            H:Print("el aspecto de la columna cambia del todo con /reload.")
+        end, "El de la v1.28: sin el cuadro de estadísticas de abajo y con el modelo más alto.")
+        y = y - 34
+        C:Text(p, 0, y, "|cff999999El nivel de objeto y el GearScore sobre cada objeto se configuran en la página Equipo.|r")
     end } }
 end

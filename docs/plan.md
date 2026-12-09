@@ -539,7 +539,7 @@ Regla: **el diseño de Blizzard no se toca** salvo que el usuario lo pida; en ca
 | Paso | Menú | Estado |
 |---|---|---|
 | 9.R | Volver al aspecto de Blizzard con los plus prendidos | **hecho, v1.29.0** (falta probar) |
-| 9.5a | Personaje (C): equipo, reputación, monedas | |
+| 9.5a | Personaje (C): equipo, reputación, monedas | **hecho, v1.30.0** (falta probar; el usuario manda foto) |
 | 9.5b | Hechizos, talentos y glifos (P, N) | |
 | 9.5c | Profesiones e instructores | |
 | 9.5d | Misiones, diálogos y cartas | |
@@ -556,6 +556,11 @@ Regla: **el diseño de Blizzard no se toca** salvo que el usuario lo pida; en ca
 - Chat: `chat.style` (apagado) separa borde, pestañas y caja de texto; canales cortos, colores de clase, links, canal fijo y copiar siguen. `hideButtons` vuelve a apagado.
 - Ventanas (`skins.enabled`), talentos (`talents.enabled`), panel de personaje (`charpanel.enabled`) y mapa (`worldmap.enabled`): apagados. Coordenadas, notas y marcas del mapa siguen.
 - `MigrateLook` en `Core.lua` hace el cambio una sola vez (también al copiar un perfil viejo).
+
+**Cómo quedó el 9.5a (v1.30.0):** pedido del usuario el 09/12: "tiene que mostrar GS e IL, las estadísticas se tienen que ver claras, cada ítem tiene que mostrar IL y GS como teníamos antes (aura de color y encima el IL), y un botón para el BiS".
+- `CharacterPanel.lua`: `charpanel.side` (prendido) = columna a la derecha del panel de Blizzard, con el marco de los cuadros de diálogo (`UI-DialogBox-Border`), etiquetas doradas y valores blancos: nivel de objeto (color por nivel) y GearScore (color del rango), atributos, y una de las mejoras por vez (cuerpo a cuerpo, distancia, hechizos, defensa; la de entrada sale de la clase y la rama). El cuadro de estadísticas y el modelo de Blizzard no se tocan. `charpanel.enabled` sigue siendo el rediseño de la v1.28 (apagado).
+- `charpanel.bisButton`: botón "BiS" (plantilla de Blizzard) al lado de los botones de girar el modelo; abre la lista BiS (`/fhud bis`).
+- `Gear.lua`: `gear.itemGS` = GearScore de cada objeto arriba del ícono (color del rango, escalado x17); el nivel sigue abajo y el borde de calidad (aura) igual; los avisos E/G/H pasan al medio del ícono.
 
 ### Cómo quedó el 9.1 (v1.26.0)
 
