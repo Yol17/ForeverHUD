@@ -4,7 +4,7 @@
 -- v1.36.0 (maqueta B2 elegida por el usuario):
 --   mapa      ! para tomar (celeste: repetible o diaria; gris: nivel bajo), ? para
 --             entregar, un número de color por misión y, de la elegida, los
---             puntos donde está cada PNJ u objeto más la zona sombreada;
+--             puntos donde está cada PNJ u objeto (v1.36.1: sin zona sombreada);
 --   lista     tus misiones de la zona, las de otras zonas y las que podés tomar;
 --   paneles   objetivos con su progreso, recompensa y descripción;
 --   minimapa  ! ? y puntos cercanos;
@@ -25,7 +25,7 @@ H.defaults.quests = {
     lowLevel = false,    -- ! grises (de nivel bajo)
     repeatable = true,   -- ! celestes (repetibles y diarias)
     turnIn = true,       -- ? entregas
-    objectives = true,   -- puntos, zona y números de los objetivos
+    objectives = true,   -- puntos y números de los objetivos
     allDots = false,     -- puntos de todas las misiones a la vez (no solo la elegida)
     minimap = true,
     minimapDots = true,
@@ -606,10 +606,10 @@ local function AvailColor(g)
 end
 
 local curState, curSel
+local GOLD = { 1, 0.80, 0.25 }
 
 local function Pins()
     curState, curSel = nil, nil
-    H.Map:DrawZone(nil)
     if not Data() then return end
     local key = MapKey()
     if not key then return end
@@ -624,7 +624,6 @@ local function Pins()
         for _, e in ipairs(s.own) do
             if #e.pts > 0 then
                 local mine = sel == e
-                if mine then H.Map:DrawZone(e.pts, e.color) end
                 if mine or db.allDots then
                     for _, p in ipairs(Thin(e.pts, 0.0092, mine and 220 or 90)) do
                         out[#out + 1] = { x = p[1], y = p[2], size = 7, icon = DOT, color = e.color, level = mine and 4 or 3,
@@ -659,16 +658,18 @@ local function Pins()
                     end }
             end
         end
-        -- la que está para tomar y elegiste: su zona, para saber adónde te va a mandar
+        -- la que está para tomar y elegiste: adónde te va a mandar
         if sel and selAvail then
-            local pts = QuestPoints(selId, nil, key)
-            if #pts > 0 then H.Map:DrawZone(pts, { 1, 0.80, 0.25 }) end
+            for _, p in ipairs(Thin(QuestPoints(selId, nil, key), 0.0092, 220)) do
+                out[#out + 1] = { x = p[1], y = p[2], size = 7, icon = DOT, color = GOLD, level = 4,
+                    title = p[3], lines = { QuestLine(selId) } }
+            end
         end
     end
 
     if db.available then
         for _, g in ipairs(s.avail) do
-            out[#out + 1] = { x = g.x, y = g.y, size = sel == g and 24 or 18, icon = ICON_AVAIL, color = AvailColor(g), level = 9,
+            out[#out + 1] = { x = g.x, y = g.y, size = sel == g and 24 or 18, icon = ICON_AVAIL, color = AvailColor(g), gray = g.low or g.rep, level = 9,
                 tip = AvailTip(g), onClick = function(_, button)
                     if button ~= "LeftButton" then return false end
                     if IsShiftKeyDown() then Hide(g.quests[1].id); return end
@@ -858,7 +859,12 @@ local function DrawList()
     local s = curState
     local n, y = 0, 0
     local pos = {}
-    local function next_() n = n + 1; return Row(n) end
+    local function next_()
+        n = n + 1
+        local r = Row(n)
+        r.icon:SetDesaturated(nil)
+        return r
+    end
     local heads = 0
     local function head(text)
         heads = heads + 1
@@ -944,6 +950,7 @@ local function DrawList()
             local col = AvailColor(g) or { 1, 1, 1 }
             local function icon(r)
                 r.icon:SetTexture(ICON_AVAIL); r.icon:SetWidth(19); r.icon:SetHeight(19)
+                r.icon:SetDesaturated((g.low or g.rep) and 1 or nil)
                 r.icon:SetVertexColor(col[1], col[2], col[3]); r.num:SetText("")
             end
             local function one(v, indent)
@@ -1172,7 +1179,7 @@ local function DrawDetail()
     ui.title:SetText(st and st.title or q[1])
     for _, size in ipairs({ 15, 13, 11 }) do -- nombres largos, en letra más chica
         ui.title:SetFont(H.FONT, size)
-        if ui.title:GetStringWidth() <= 212 then break end
+        if ui.title:GetStringWidth() <= 314 then break end
     end
     ui.meta:SetText(format("Nivel %d · %s", Level(q), st and (st.complete and "Lista para entregar" or "En tu registro") or "Para tomar"))
     local parts = {}
@@ -1222,13 +1229,12 @@ local function BuildUI(win)
     ui.rewardHead = Text(win.items, 12, RED, 212)
     ui.rewardHead:SetPoint("TOPLEFT", win.items, "TOPLEFT", 11, -66)
     ui.rewardText = Text(win.items, 10, INK, 212)
-    ui.title = Text(win.desc, 15, RED, 216)
+    ui.title = Text(win.desc, 15, RED, 320)
     ui.title:SetPoint("TOPLEFT", win.desc, "TOPLEFT", 12, -10)
     ui.title:SetHeight(18)
-    ui.meta = Text(win.desc, 9, INK2, 104)
-    ui.meta:SetJustifyH("RIGHT")
-    ui.meta:SetPoint("TOPRIGHT", win.desc, "TOPRIGHT", -10, -13)
-    ui.desc = Scroll("ForeverHUDMapDesc", win.desc, 12, 32, 300, 114)
+    ui.meta = Text(win.desc, 10, INK2, 320)
+    ui.meta:SetPoint("TOPLEFT", win.desc, "TOPLEFT", 12, -29)
+    ui.desc = Scroll("ForeverHUDMapDesc", win.desc, 12, 45, 300, 101)
     ui.body = Text(ui.desc.child, 11, INK, 298)
     ui.body:SetPoint("TOPLEFT", ui.desc.child, "TOPLEFT", 0, 0)
     ui.body:SetSpacing(2)
@@ -1314,13 +1320,15 @@ end
 
 local function MiniBuild(key, dims)
     local s, db, l = State(key), DB(), {}
-    local function add(x, y, size, icon, color, tip) l[#l + 1] = { x * dims[1], y * dims[2], size, icon, color, tip = tip } end
+    local function add(x, y, size, icon, color, tip, gray)
+        l[#l + 1] = { x * dims[1], y * dims[2], size, icon, color, tip = tip, gray = gray }
+    end
     if db.minimapDots and db.objectives then
         for _, e in ipairs(s.own) do
             for _, p in ipairs(Thin(e.pts, 9 / dims[1], 400)) do add(p[1], p[2], 7, DOT, e.color, DotTip(e, p)) end
         end
     end
-    if db.available then for _, g in ipairs(s.avail) do add(g.x, g.y, 13, ICON_AVAIL, AvailColor(g), AvailTip(g)) end end
+    if db.available then for _, g in ipairs(s.avail) do add(g.x, g.y, 13, ICON_AVAIL, AvailColor(g), AvailTip(g), g.low or g.rep) end end
     if db.turnIn then
         for _, e in ipairs(s.own) do
             if e.st.complete then for _, p in ipairs(e.ends) do add(p[1], p[2], 13, ICON_TURNIN, nil, EndTip(p[3], { e.id })) end end
@@ -1379,6 +1387,7 @@ local function MiniUpdate()
                 b.data = p
                 b:SetWidth(p[3]); b:SetHeight(p[3])
                 b.tex:SetTexture(p[4])
+                b.tex:SetDesaturated(p.gray and 1 or nil)
                 local c = p[5]
                 if c then b.tex:SetVertexColor(c[1], c[2], c[3]) else b.tex:SetVertexColor(1, 1, 1) end
             end
@@ -1676,7 +1685,7 @@ function F:ConfigPages()
         C:Check(p, 0, y, "? Dónde entregar tus misiones completas", Get("turnIn"), Set("turnIn"))
         y = y - 26
         C:Check(p, 0, y, "Objetivos de tus misiones", Get("objectives"), Set("objectives"),
-            "Un número de color por misión. De la que elijas en la lista se ven los puntos de cada PNJ u objeto y la zona sombreada.")
+            "Un número de color por misión. De la que elijas en la lista se ven los puntos de cada PNJ u objeto.")
         y = y - 26
         C:Check(p, 20, y, "Puntos de todas las misiones a la vez", Get("allDots"), Set("allDots"),
             "Apagado, solo los de la misión elegida.")

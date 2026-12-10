@@ -127,6 +127,7 @@ function M:Refresh()
                         b.tex:SetTexture(d.icon or "Interface\\Minimap\\ObjectIcons")
                         if d.coords then b.tex:SetTexCoord(unpack(d.coords)) else b.tex:SetTexCoord(0, 1, 0, 1) end
                         local c = d.color
+                        b.tex:SetDesaturated(d.gray and 1 or nil)
                         if c then b.tex:SetVertexColor(c[1], c[2], c[3]) else b.tex:SetVertexColor(1, 1, 1) end
                         b:SetFrameLevel(layer:GetFrameLevel() + (d.level or 2))
                         if d.text then
@@ -467,6 +468,120 @@ local function HideBlizzard()
     end
 end
 
+---------------------------------------------------------------------------
+-- Menús de continente, zona y piso (v1.36.1). Se deja el aspecto de los de
+-- Blizzard, pero la lista es propia: la de ellos es una sola para todo el juego
+-- y se cierra cada vez que el mapa se actualiza.
+---------------------------------------------------------------------------
+local menu
+local function CloseMenu() if menu then menu:Hide(); menu.catch:Hide() end end
+
+local function MenuRow(i)
+    local r = menu.rows[i]
+    if r then return r end
+    r = CreateFrame("Button", nil, menu)
+    r:SetWidth(170)
+    r:SetHeight(17)
+    local hl = r:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture(1, 0.82, 0, 0.22)
+    hl:SetAllPoints(r)
+    r.text = r:CreateFontString(nil, "OVERLAY")
+    r.text:SetFont(H.FONT, 11)
+    r.text:SetPoint("LEFT", r, "LEFT", 6, 0)
+    r.text:SetWidth(160)
+    r.text:SetHeight(13)
+    r.text:SetJustifyH("LEFT")
+    r:SetScript("OnClick", function(self)
+        CloseMenu()
+        H:Sound("igMainMenuOptionCheckBoxOn")
+        if self.pick then self.pick() end
+    end)
+    menu.rows[i] = r
+    return r
+end
+
+local function OpenMenu(owner, items)
+    if menu and menu:IsShown() and menu.owner == owner then CloseMenu(); return end
+    if not menu then
+        local catch = CreateFrame("Button", nil, win) -- clic afuera: cierra
+        catch:SetFrameStrata("FULLSCREEN")
+        catch:SetAllPoints(UIParent)
+        catch:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        catch:SetScript("OnClick", function() CloseMenu() end)
+        catch:Hide()
+        menu = CreateFrame("Frame", nil, win)
+        menu.catch = catch
+        menu.rows = {}
+        menu:SetFrameStrata("FULLSCREEN_DIALOG")
+        menu:EnableMouse(true)
+        menu:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 14,
+            insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+        menu:SetBackdropColor(0.06, 0.05, 0.04, 0.97)
+        menu:SetBackdropBorderColor(0.75, 0.58, 0.28, 1)
+        win:HookScript("OnHide", CloseMenu)
+    end
+    if #items == 0 then return end
+    menu.owner = owner
+    menu.catch:SetFrameStrata("FULLSCREEN") -- la ventana los arrastra a su capa al abrirse
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    local per = #items > 24 and math.ceil(#items / 2) or #items
+    for i, it in ipairs(items) do
+        local r = MenuRow(i)
+        local col, row = floor((i - 1) / per), (i - 1) % per
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", menu, "TOPLEFT", 7 + col * 172, -7 - row * 17)
+        r.text:SetText(it[1])
+        if it[3] then r.text:SetTextColor(1, 0.82, 0) else r.text:SetTextColor(1, 1, 1) end
+        r.pick = it[2]
+        r:Show()
+    end
+    for i = #items + 1, #menu.rows do menu.rows[i]:Hide() end
+    menu:SetWidth(14 + 172 * math.ceil(#items / per))
+    menu:SetHeight(14 + per * 17)
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 16, 4)
+    menu.catch:Show()
+    menu:Show()
+end
+
+local function ContinentItems()
+    local t, cur = {}, GetCurrentMapContinent()
+    for i, name in ipairs({ GetMapContinents() }) do t[i] = { name, function() SetMapZoom(i) end, i == cur } end
+    return t
+end
+local function ZoneItems()
+    local t, cont, cur = {}, GetCurrentMapContinent(), GetCurrentMapZone()
+    if not cont or cont < 1 then return t end
+    for i, name in ipairs({ GetMapZones(cont) }) do t[i] = { name, function() SetMapZoom(cont, i) end, i == cur } end
+    return t
+end
+local function LevelItems()
+    local t, cur = {}, GetCurrentMapDungeonLevel()
+    local map = strupper(GetMapInfo() or "")
+    local terrain = DungeonUsesTerrainMap and DungeonUsesTerrainMap()
+    for i = 1, GetNumDungeonMapLevels() or 0 do
+        local name = _G["DUNGEON_FLOOR_" .. map .. (terrain and i - 1 or i)] or format(FLOOR_NUMBER or "Piso %d", i)
+        t[i] = { name, function() SetDungeonMapLevel(i) end, i == cur }
+    end
+    return t
+end
+
+-- Un botón invisible encima de cada menú de Blizzard: se abre con un clic en
+-- cualquier parte, no solo en la flecha
+local function TakeMenu(dd, items)
+    if dd.fhudMenu then dd.fhudMenu:SetFrameLevel(WorldMapFrame:GetFrameLevel() + 20); return end
+    local b = CreateFrame("Button", nil, dd)
+    b:SetPoint("TOPLEFT", dd, "TOPLEFT", 16, -1)
+    b:SetPoint("BOTTOMRIGHT", dd, "BOTTOMRIGHT", -14, 5)
+    b:SetFrameLevel(WorldMapFrame:GetFrameLevel() + 20)
+    b:SetScript("OnClick", function()
+        H:Sound("igMainMenuOptionCheckBoxOn")
+        local ok, err = pcall(function() OpenMenu(dd, items()) end)
+        if not ok then H:Print("|cffff4040error al abrir el menú del mapa:|r " .. tostring(err)) end
+    end)
+    dd.fhudMenu = b
+end
+
 local guard, warned
 local function ApplyWindowBody()
     local f = WorldMapFrame
@@ -482,7 +597,7 @@ local function ApplyWindowBody()
     f:SetAttribute("UIPanelLayout-defined", true)
     f:SetAttribute("UIPanelLayout-enabled", false)
     f:SetParent(UIParent)
-    f:SetFrameStrata("HIGH")
+    if f:GetFrameStrata() ~= "HIGH" then f:SetFrameStrata("HIGH") end
     f:ClearAllPoints()
     f:SetWidth(WIN_W)
     f:SetHeight(WIN_H)
@@ -515,6 +630,14 @@ local function ApplyWindowBody()
     WorldMapLevelDropDown:ClearAllPoints()
     WorldMapLevelDropDown:SetPoint("LEFT", WorldMapZoomOutButton, "RIGHT", -8, -2)
     for _, d in ipairs({ WorldMapContinentDropDown, WorldMapZoneDropDown, WorldMapLevelDropDown }) do HideHeader(d) end
+    TakeMenu(WorldMapContinentDropDown, ContinentItems)
+    TakeMenu(WorldMapZoneDropDown, ZoneItems)
+    TakeMenu(WorldMapLevelDropDown, LevelItems)
+    -- el cambio de capa de la ventana arrastra a su tooltip: se lo vuelve arriba
+    -- de todo (si no, el mapa le tapa el fondo)
+    for _, n in ipairs({ "WorldMapTooltip", "WorldMapCompareTooltip1", "WorldMapCompareTooltip2", "WorldMapCompareTooltip3" }) do
+        if _G[n] then _G[n]:SetFrameStrata("TOOLTIP") end
+    end
     WorldMapContinentDropDown:Show()
     WorldMapZoneDropDown:Show()
     WorldMapZoomOutButton:Show()
@@ -536,93 +659,6 @@ local function ApplyWindow()
     end
 end
 M.ApplyWindow = ApplyWindow
-
----------------------------------------------------------------------------
--- Zona sombreada (la de la misión elegida): el mapa se divide en celdas, se
--- pintan las que están cerca de algún punto y cada fila se dibuja con tiras de
--- color parejo, con su borde. pts = { { x, y }, ... } de 0 a 1.
----------------------------------------------------------------------------
-local zoneLayer
-local ztex, zused = {}, 0
-local MAPW, MAPH = 1002, 668
-local MAX_STRIPS = 900 -- zonas enormes: celdas más grandes, para no cargar el juego
-local strips = {}
-local function Strip(x, y, w, h, c, a) strips[#strips + 1] = { x, y, w, h, c, a } end
-local function Paint(x, y, w, h, c, a)
-    zused = zused + 1
-    local t = ztex[zused]
-    if not t then
-        t = zoneLayer:CreateTexture(nil, "ARTWORK")
-        t:SetTexture(H.FLAT)
-        ztex[zused] = t
-    end
-    t:ClearAllPoints()
-    t:SetPoint("TOPLEFT", zoneLayer, "TOPLEFT", x, -y)
-    t:SetWidth(w)
-    t:SetHeight(h)
-    t:SetVertexColor(c[1], c[2], c[3], a)
-    t:Show()
-end
-
-function M:DrawZone(pts, color)
-    if not zoneLayer then return end
-    for i = 1, zused do ztex[i]:Hide() end
-    zused = 0
-    if not pts or #pts == 0 then return end
-    local CELL = 6
-    repeat
-        strips = {}
-        M.ZoneStrips(pts, color, CELL)
-        CELL = CELL * 1.5
-    until #strips <= MAX_STRIPS or CELL > 25
-    for _, t in ipairs(strips) do Paint(t[1], t[2], t[3], t[4], t[5], t[6]) end
-end
-
-function M.ZoneStrips(pts, color, CELL)
-    local cols, rows = math.ceil(MAPW / CELL), math.ceil(MAPH / CELL)
-    local R = 18.6 / CELL
-    local ir = math.ceil(R)
-    local g = {}
-    for _, p in ipairs(pts) do
-        local cx, cy = p[1] * MAPW / CELL, p[2] * MAPH / CELL
-        for r = max(0, floor(cy) - ir), min(rows - 1, floor(cy) + ir) do
-            for c = max(0, floor(cx) - ir), min(cols - 1, floor(cx) + ir) do
-                local dx, dy = c + 0.5 - cx, r + 0.5 - cy
-                if dx * dx + dy * dy <= R * R then g[r * 1000 + c] = true end
-            end
-        end
-    end
-    local B = 2.4
-    for r = 0, rows - 1 do
-        local c = 0
-        while c < cols do
-            if g[r * 1000 + c] then
-                local e = c
-                while e + 1 < cols and g[r * 1000 + e + 1] do e = e + 1 end
-                Strip(c * CELL, r * CELL, (e - c + 1) * CELL, CELL, color, 0.22)
-                Strip(c * CELL, r * CELL, B, CELL, color, 0.95)
-                Strip((e + 1) * CELL - B, r * CELL, B, CELL, color, 0.95)
-                -- borde de arriba y de abajo donde la fila de al lado no sigue
-                for side = -1, 1, 2 do
-                    local a = c
-                    while a <= e do
-                        if not g[(r + side) * 1000 + a] then
-                            local z = a
-                            while z + 1 <= e and not g[(r + side) * 1000 + z + 1] do z = z + 1 end
-                            Strip(a * CELL, side < 0 and r * CELL or (r + 1) * CELL - B, (z - a + 1) * CELL, B, color, 0.95)
-                            a = z + 1
-                        else
-                            a = a + 1
-                        end
-                    end
-                end
-                c = e + 1
-            else
-                c = c + 1
-            end
-        end
-    end
-end
 
 local function ApplyScale()
     if not WorldMapFrame then return end
@@ -658,9 +694,6 @@ function F:Create()
     layer = CreateFrame("Frame", nil, WorldMapButton)
     layer:SetAllPoints(WorldMapButton)
     layer:SetFrameLevel(WorldMapButton:GetFrameLevel() + 5)
-    zoneLayer = CreateFrame("Frame", nil, WorldMapButton)
-    zoneLayer:SetAllPoints(WorldMapButton)
-    zoneLayer:SetFrameLevel(WorldMapButton:GetFrameLevel() + 1)
     MakeCoords()
     if DB().enabled and not DB().single and not (H.db.skins and H.db.skins.enabled == false) then Skin() end
     local drv = CreateFrame("Frame", nil, WorldMapFrame)
@@ -702,6 +735,22 @@ function F:Create()
         H:After(2, ApplyWindow)
     end
     H.commands["nota"] = AddNote
+    -- Para encontrar qué cierra los menús del juego: anota en el chat quién los
+    -- abre y quién los cierra (hasta el próximo /reload)
+    H.commands["menus"] = function()
+        if M.spying then return end
+        M.spying = true
+        local left = 6
+        for _, e in ipairs({ "OnShow", "OnHide" }) do
+            DropDownList1:HookScript(e, function()
+                if left <= 0 then return end
+                left = left - 1
+                local st = (debugstack(2, 8, 0) or ""):gsub("Interface\\", ""):gsub("FrameXML\\", ""):gsub("%s*\n%s*", " < ")
+                H:Print((e == "OnShow" and "se abrió un menú: " or "se cerró: ") .. st:sub(1, 400))
+            end)
+        end
+        H:Print("listo: tocá ahora el botón que no abre y mandame una foto del chat.")
+    end
     H.commands["notas"] = function()
         local n = 0
         for _, l in pairs(DB().notes) do n = n + #l end

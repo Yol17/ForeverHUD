@@ -1,4 +1,4 @@
-ForeverHUD v1.36.0 - WotLK 3.3.5a
+ForeverHUD v1.36.1 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -56,7 +56,7 @@ INTERFAZ
 - Mapa del mundo: una sola ventana (se mueve, deja caminar, Ctrl + rueda en
   la barra de arriba cambia el tamaño), coordenadas y notas (/fhud nota).
 - Misiones (mapa): ! para tomar, ? para entregar, un color por misión con
-  sus puntos y su zona, lista propia, minimapa y tooltips. Mayus + clic en
+  sus puntos, lista propia, minimapa y tooltips. Mayus + clic en
   un ! lo esconde. /fhud misiones revisa que manda el servidor.
 - Botones de accion: borde dorado, color por rango y recurso, atajos
   cortos (S1, C2, A3) y numeros de cooldown.

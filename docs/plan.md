@@ -611,6 +611,8 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 - **Base regenerada:** más textos (600), sin cortar letras con tilde, y campo 21 con reputación, siguiente, madre, nivel máximo, hechizo, lugares de explorar y objetivos extra; `maps` (tamaño en metros, para el minimapa) y `factions`.
 - **Simulador:** se probó fuera del juego con marcos simulados y toda la base. Falta probar en el juego.
 
+- **v1.36.1 (probada la 1.36.0 en el juego, 10/12; el servidor manda 562 misiones hechas):** (1) "no me anda ningún botón que abra un menú": causa sin confirmar (los desplegables de Blizzard comparten una sola lista y `WorldMapFrame_UpdateMap` la cierra); continente, zona y piso usan ahora un menú propio (`TakeMenu`/`OpenMenu`), y `/fhud menus` anota en el chat quién abre y quién cierra los menús del juego, por si pasa en otro lado. (2) Sin zona sombreada (quedaba cuadrada y, con puntos sueltos, un recuadro en cada uno): se sacó `DrawZone`. (3) El fondo del tooltip quedaba detrás del mapa (`SetFrameStrata` de la ventana arrastra a sus hijos): se vuelve a `TOOLTIP`. (4) Los ! celestes y grises se veían verdes: primero `SetDesaturated`. (5) Título a todo el ancho, con el nivel debajo.
+
 | Función de Questie | Estado |
 |---|---|
 | !, ?, objetivos, repetibles, nivel bajo, esconder una misión, Mayús para más datos, cadena | hecho, v1.36.0 |
