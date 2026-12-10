@@ -397,8 +397,8 @@ local function ToggleButton()
     else
         toggle:SetPoint("TOPRIGHT", CharacterFrame, "TOPRIGHT", -56, -8)
     end
-    toggle:SetFrameStrata(CharacterFrame:GetFrameStrata())
-    toggle:SetFrameLevel((close and close:GetFrameLevel() or CharacterFrame:GetFrameLevel()) + 1)
+    toggle:SetFrameStrata("HIGH")
+    toggle:SetFrameLevel(100)
     toggle:SetScript("OnClick", function()
         DB().collapsed = not DB().collapsed
         PlaySound("igMainMenuOptionCheckBoxOn")
@@ -416,19 +416,23 @@ end
 
 local function PaintToggle()
     if not toggle then return end
-    -- abierta: botón de achicar; plegada: botón de agrandar. Esas texturas no
-    -- están en todos los clientes 3.3.5: se prueban con una textura oculta
-    -- (SetTexture devuelve nil si el archivo no existe) y, si faltan, se usan
-    -- las flechas del libro de hechizos.
+    -- abierta: botón de achicar; plegada: botón de agrandar (los del mapa).
+    -- Texturas propias del botón (no Set*Texture con ruta), siempre arriba.
     local base = DB().collapsed and "Interface\Buttons\UI-Panel-BiggerButton-" or "Interface\Buttons\UI-Panel-SmallerButton-"
-    toggle.probe = toggle.probe or toggle:CreateTexture(nil, "BACKGROUND")
-    toggle.probe:Hide()
-    if not toggle.probe:SetTexture(base .. "Up") then
-        base = DB().collapsed and "Interface\Buttons\UI-SpellbookIcon-PrevPage-" or "Interface\Buttons\UI-SpellbookIcon-NextPage-"
+    if not toggle.up then
+        toggle.up = toggle:CreateTexture(nil, "ARTWORK")
+        toggle.up:SetAllPoints(toggle)
+        toggle.down = toggle:CreateTexture(nil, "ARTWORK")
+        toggle.down:SetAllPoints(toggle)
+        toggle.down:Hide()
+        toggle:SetScript("OnMouseDown", function(self) self.up:Hide(); self.down:Show() end)
+        toggle:SetScript("OnMouseUp", function(self) self.down:Hide(); self.up:Show() end)
     end
-    toggle:SetNormalTexture(base .. "Up")
-    toggle:SetPushedTexture(base .. "Down")
-    toggle:SetDisabledTexture(base .. "Disabled")
+    toggle.up:SetTexture(base .. "Up")
+    toggle.down:SetTexture(base .. "Down")
+    toggle:SetFrameStrata("HIGH")
+    toggle:SetFrameLevel(100)
+    toggle:Show()
 end
 
 -- Botón BiS abajo de la columna (con la columna apagada, arriba del modelo)

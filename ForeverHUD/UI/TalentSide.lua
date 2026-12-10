@@ -177,8 +177,10 @@ local function Place(frame, y, pad)
     frame:SetPoint("TOPRIGHT", side, "TOPRIGHT", -pad, y)
 end
 
+local MoveSpecTabs
 local function Update()
     if not side or not side:IsShown() then return end
+    if MoveSpecTabs then MoveSpecTabs(true) end
     local y, pad = -16, 14
 
     -- Specs
@@ -434,33 +436,54 @@ end
 ---------------------------------------------------------------------------
 local Apply
 
-local function MoveSpecTabs(shown)
+-- Pestañas de spec de Blizzard (al costado): con la columna abierta se
+-- corren a su borde y van arriba de ella; Blizzard a veces las vuelve a
+-- ubicar, así que se reaplica después de cada actualización.
+local specShown = false
+MoveSpecTabs = function(shown)
+    specShown = shown
     local tab = PlayerSpecTab1
     if not tab then return end
     if not specTabPoint then specTabPoint = { tab:GetPoint(1) } end
     tab:ClearAllPoints()
     if shown and side then
-        tab:SetPoint("TOPLEFT", side, "TOPRIGHT", -4, -51)
+        tab:SetPoint("TOPLEFT", side, "TOPRIGHT", -6, -40)
     else
         tab:SetPoint(unpack(specTabPoint))
+    end
+    for i = 1, 4 do
+        local t = _G["PlayerSpecTab" .. i]
+        if t then
+            t.fhudStrata = t.fhudStrata or t:GetFrameStrata()
+            if shown then
+                t:SetFrameStrata("HIGH")
+                t:SetFrameLevel(90)
+            else
+                t:SetFrameStrata(t.fhudStrata)
+            end
+        end
     end
 end
 
 local function PaintToggle()
     if not toggle then return end
-    -- abierta: botón de achicar; plegada: botón de agrandar. Esas texturas no
-    -- están en todos los clientes 3.3.5: se prueban con una textura oculta
-    -- (SetTexture devuelve nil si el archivo no existe) y, si faltan, se usan
-    -- las flechas del libro de hechizos.
+    -- abierta: botón de achicar; plegada: botón de agrandar (los del mapa).
+    -- Texturas propias del botón (no Set*Texture con ruta), siempre arriba.
     local base = DB().collapsed and "Interface\Buttons\UI-Panel-BiggerButton-" or "Interface\Buttons\UI-Panel-SmallerButton-"
-    toggle.probe = toggle.probe or toggle:CreateTexture(nil, "BACKGROUND")
-    toggle.probe:Hide()
-    if not toggle.probe:SetTexture(base .. "Up") then
-        base = DB().collapsed and "Interface\Buttons\UI-SpellbookIcon-PrevPage-" or "Interface\Buttons\UI-SpellbookIcon-NextPage-"
+    if not toggle.up then
+        toggle.up = toggle:CreateTexture(nil, "ARTWORK")
+        toggle.up:SetAllPoints(toggle)
+        toggle.down = toggle:CreateTexture(nil, "ARTWORK")
+        toggle.down:SetAllPoints(toggle)
+        toggle.down:Hide()
+        toggle:SetScript("OnMouseDown", function(self) self.up:Hide(); self.down:Show() end)
+        toggle:SetScript("OnMouseUp", function(self) self.down:Hide(); self.up:Show() end)
     end
-    toggle:SetNormalTexture(base .. "Up")
-    toggle:SetPushedTexture(base .. "Down")
-    toggle:SetDisabledTexture(base .. "Disabled")
+    toggle.up:SetTexture(base .. "Up")
+    toggle.down:SetTexture(base .. "Down")
+    toggle:SetFrameStrata("HIGH")
+    toggle:SetFrameLevel(100)
+    toggle:Show()
 end
 
 local function ToggleButton()
@@ -476,8 +499,8 @@ local function ToggleButton()
     else
         toggle:SetPoint("TOPRIGHT", PlayerTalentFrame, "TOPRIGHT", -56, -8)
     end
-    toggle:SetFrameStrata(PlayerTalentFrame:GetFrameStrata())
-    toggle:SetFrameLevel((close and close:GetFrameLevel() or PlayerTalentFrame:GetFrameLevel()) + 1)
+    toggle:SetFrameStrata("HIGH")
+    toggle:SetFrameLevel(100)
     toggle:SetScript("OnClick", function()
         DB().collapsed = not DB().collapsed
         PlaySound("igMainMenuOptionCheckBoxOn")
