@@ -541,7 +541,7 @@ Regla: **el diseño de Blizzard no se toca** salvo que el usuario lo pida; en ca
 | 9.R | Volver al aspecto de Blizzard con los plus prendidos | **hecho, v1.29.0** (falta probar) |
 | 9.5a | Personaje (C): equipo, reputación, monedas | **terminado y probado, v1.32.5** |
 | 9.5b | Hechizos, talentos y glifos (P, N) | **talentos terminados y probados, v1.32.5** (el usuario lo dio por cerrado el 09/12); libro de hechizos (opción C) sin pedir |
-| 9.5c | Profesiones e instructores | |
+| 9.5c | Profesiones e instructores | **profesiones (opción A) hecha, v1.33.0** (falta probar); instructor (D) sin pedir |
 | 9.5d | Misiones, diálogos y cartas | |
 | 9.5e | Social (amigos, hermandad, banda) | |
 | 9.5f | Buscador de grupo y JcJ | |
@@ -581,6 +581,11 @@ Regla: **el diseño de Blizzard no se toca** salvo que el usuario lo pida; en ca
 - **v1.32.4** (el usuario marcó con recuadros blancos dónde quiere las pestañas de spec: pegadas a la derecha de la barrita, desde su borde de arriba; estaban mucho más abajo): `Follow` leía `bar` antes de que se declarara el `local` (quedaba como global nil). Ahora `fold, bar` se declaran arriba y la primera pestaña se ancla a la barrita (plegada, `TOPRIGHT` -1, +2) o a la columna (abierta, -6, -40), elegido por `DB().collapsed`. Revisar siempre con `luac -l` que no queden lecturas globales de variables locales.
 - **v1.32.5**: aclaración del usuario: los recuadros blancos no eran una marca, eran el hueco de donde recortó las pestañas en Paint para mostrarlas más abajo. Lo que quería: con la columna plegada, las pestañas de spec **debajo** de la barrita, alineadas con su borde izquierdo (`TOPLEFT` a `BOTTOMLEFT` de la barrita, +2, -22). Abierta, siguen al borde derecho de la columna.
 - La opción C (libro de hechizos con buscador, solo último rango y aviso de lo que falta entrenar) queda para cuando el usuario la pida.
+
+**Cómo quedó el 9.5c, profesiones (v1.33.0):** maquetas A (datos en la lista), B (columna), C (ventana más alta) y D (instructor con filtro y aprender todo); el usuario pidió maquetas más grandes y eligió la A.
+- `TradeSkill.lua` (nuevo, `tradeskill`; archivo nuevo = reiniciar el juego): `hooksecurefunc("TradeSkillFrame_Update")` y en cada fila de receta (`TradeSkillSkill1..8`, índice con `GetID`) un texto a la derecha: el cooldown que falta (`GetTradeSkillCooldown`, en rojo) o el costo de los materiales comprados a un vendedor. El nombre se acorta si no entra. Blizzard ya muestra `[n]` (cuántas podés hacer).
+- Precios: WoW no da el precio de compra sin el vendedor abierto; en `MERCHANT_SHOW/UPDATE` se anota `precio / cantidad` de lo que se paga con oro en `tradeskill.prices[itemID]` (cuenta entera). Si falta el precio de algún material, la receta no muestra costo.
+- Fuente de Blizzard 3.3.5 para consultar: repo `wowgaming/3.3.5-interface-files` (FrameXML y Blizzard_*).
 
 ### Cómo quedó el 9.1 (v1.26.0)
 
