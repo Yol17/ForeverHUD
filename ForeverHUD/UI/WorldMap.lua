@@ -395,7 +395,7 @@ local function BuildWindow()
     win.title:SetPoint("TOP", win, "TOP", 0, -12)
     win.title:SetText(WORLD_MAP or "Mapa del mundo")
 
-    win.list = Parchment(win, 598, MAP_Y - 3, 290, 546)
+    win.list = Parchment(win, 598, MAP_Y + 21, 290, 522) -- arriba van las pestañas
     win.items = Parchment(win, 11, 453, 236, 154)
     win.desc = Parchment(win, 250, 453, 343, 154)
 

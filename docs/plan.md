@@ -621,6 +621,12 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 
 - **v1.37.1** (el usuario: "cada vez que mato un enemigo me da un tirón, solo con enemigos de misión; lo demás anda bien"): con cada baja se recalculaba todo, y si había zonas plegadas en el registro se desplegaban y plegaban (Blizzard redibuja el seguimiento en cada una). Ahora un cambio de número se anota en el lugar, sin recalcular; terminar un objetivo recalcula solo tus misiones (`DirtyOwn`), y tomar o dejar una, también las disponibles (`Dirty`). Las zonas plegadas se despliegan solo si hace falta (`WithOpenLog`); su avance sale de `UI_INFO_MESSAGE`. La reputación solo cuenta al cruzar un valor que pide alguna misión. En el simulador, 15 bajas: de 159 ms a 5 ms.
 
+**10.6 (v1.38.0): pestañas Ahora / Toda la zona / Buscar / Diario** (maqueta "opción 1", elegida por el usuario; la 1.37.1 probada: "no hubo tirones"). Todo en `QuestPins.lua`, tabla `T` dentro de un bloque `do ... end` (el archivo llegó al tope de 200 locales de Lua: lo nuevo va en bloques o tablas). `T.other` = lo elegido en esas pestañas (misión, PNJ, objeto o ítem); con `T.other` no corre `CheckSelection`. `T.Status(id)` devuelve estado, motivo y previas que faltan.
+- **Zona:** la base trae `zones` (área de Questie → mapa) y `zoneNames` (nombre en español). Las repetibles no cuentan para el total; lo que no es para el personaje no aparece. Si no cambió nada, la lista no se redibuja (`T.drawn`).
+- **Buscar:** desde 3 letras, sin tildes ni mayúsculas, o por número; 40 por grupo. `/fhud buscar texto`.
+- **Diario:** `db.quests.diary`, hasta 600 entradas, se muestran 200; anota desde esta versión (aceptadas, entregadas, abandonadas, niveles y notas).
+- Falta probar en el juego.
+
 | Función de Questie | Estado |
 |---|---|
 | !, ?, objetivos, repetibles, nivel bajo, esconder una misión, Mayús para más datos, cadena | hecho, v1.36.0 |
@@ -628,8 +634,8 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 | Tooltips de bichos, objetos e ítems | hecho, v1.36.0 |
 | Aceptar y entregar solo, avisar avances al grupo, sonidos, ícono en las nameplates | hecho, v1.37.0 |
 | Progreso de los compañeros en los tooltips (necesita que ellos también lo usen) | hecho, v1.37.0 |
-| Diario (Mi viaje), misiones por zona y buscador | 10.6 |
-| Rutas de los PNJ que caminan; instructores, buzones, vuelos, posadas, etc. | 10.7 |
+| Diario (Mi viaje), misiones por zona y buscador | hecho, v1.38.0 |
+| Rutas de los PNJ que caminan; instructores, buzones, vuelos, posadas, etc. | 10.7 (v1.39) |
 | Seguimiento de misiones | lo trae Blizzard (hasta 25): no se hace salvo que lo pida |
 | Texto de misión instantáneo, nivel en el mapa, seguir solo al aceptar | los trae Blizzard (Interfaz) |
 | Flecha de TomTom, HUD de DBM, runas de SoD | dependen de otros addons o versiones: no van |

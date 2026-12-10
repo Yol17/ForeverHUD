@@ -435,6 +435,35 @@ do
     table.sort(ks)
     for _, k in ipairs(ks) do f:write("[", k, "]=", L(mm[k]), ",") end
 end
+f:write("}\n-- Zona de la misión (campo 17) -> mapa\nForeverHUDQuestsDB.zones = {")
+do
+    local ks = {}
+    local seen = {}
+    for _, q in pairs(quests) do
+        if type(q.zone) == "number" and q.zone > 0 and not seen[q.zone] then seen[q.zone] = true; ks[#ks + 1] = q.zone end
+    end
+    table.sort(ks)
+    for _, z in ipairs(ks) do local k = MapKey(z); if k then f:write("[", z, "]=", k, ",") end end
+end
+f:write("}\n-- Nombre de cada mapa en español\nForeverHUDQuestsDB.zoneNames = {")
+do
+    l10nMod.translations = rawget(l10nMod, "translations") or {}
+    for _, n in ipairs({ "Battlegrounds", "Dungeons", "EasternKingdoms", "Kalimdor", "Northrend", "Outland", "Raids" }) do
+        load("Localization/Translations/Zones/" .. n .. ".lua")
+    end
+    local tr = rawget(l10nMod, "translations") or {}
+    local names, ks = {}, {}
+    for _, md in pairs(QuestieCompat.UiMapData) do
+        if type(md) == "table" and type(md.mapID) == "number" and md.mapID > 0 and type(md.name) == "string" then
+            local k = math.floor(md.mapID * 10 + 0.5)
+            local t = tr[md.name]
+            local es = type(t) == "table" and type(t.esES) == "string" and t.esES or md.name
+            if not names[k] then ks[#ks + 1] = k; names[k] = es end
+        end
+    end
+    table.sort(ks)
+    for _, k in ipairs(ks) do f:write("[", k, "]=", S(names[k]), ",") end
+end
 f:write("}\n-- Nombre de facción (esES) -> número\nForeverHUDQuestsDB.factions = {")
 do
     load("Compat/FactionId.lua")

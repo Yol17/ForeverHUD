@@ -5,6 +5,7 @@
 --   mapa      ! para tomar (celeste: repetible o diaria; gris: nivel bajo), ? para
 --             entregar, un número de color por misión y, de la elegida, los
 --             puntos donde está cada PNJ u objeto (v1.36.1: sin zona sombreada);
+--   pestañas  (v1.38.0) Ahora, Toda la zona, Buscar y Diario;
 --   lista     tus misiones de la zona, las de otras zonas y las que podés tomar;
 --   paneles   objetivos con su progreso, recompensa y descripción;
 --   minimapa  ! ? y puntos cercanos;
@@ -34,6 +35,7 @@ H.defaults.quests = {
     tooltips = true,
     others = false,      -- lista: misiones de otras zonas desplegadas
     hidden = {},         -- misiones que escondiste (Mayús + clic en un !)
+    diary = {},          -- diario: lo que aceptaste, entregaste, tus niveles y notas
     done = {},           -- última lista de misiones hechas que mandó el servidor
 }
 local function DB() return H.db.quests end
@@ -59,6 +61,7 @@ local SKILL_SPELL = { [171] = 2259, [164] = 2018, [333] = 7411, [202] = 4036, [1
 local rev = 0            -- sube cada vez que cambia algo que afecta a las marcas
 local states = {}        -- estado por mapa (se arma de nuevo cuando cambia rev)
 local X = {}             -- ayudas (v1.37.0, más abajo): avisos, sonidos, compañeros, nameplates
+local T = { tab = "now" }  -- pestañas de la lista (v1.38.0)
 local Refresh            -- vuelve a dibujar (se define abajo)
 local availRev = 0       -- ídem, solo para las que se pueden tomar
 local availOf = {}       -- por mapa: { rev, lista, cantidad }
@@ -657,6 +660,7 @@ local scrollTo
 
 local function Select(id, avail)
     selId, selAvail = id, avail and true or false
+    T.tab, T.other = "now", nil
     Refresh()
 end
 
@@ -754,9 +758,13 @@ local function Pins()
     curState, curSel = nil, nil
     if not Data() then return end
     local key = MapKey()
-    if not key then return end
+    if not key then
+        if T.other then T.Sel({ own = {}, avail = {} }) end
+        return
+    end
     local s = State(key)
-    local sel = CheckSelection(s)
+    local sel
+    if T.other then sel = T.Sel(s) else sel = CheckSelection(s) end
     curState, curSel = s, sel
     local db = DB()
     local out = {}
@@ -801,7 +809,7 @@ local function Pins()
             end
         end
         -- la que está para tomar y elegiste: adónde te va a mandar
-        if sel and selAvail then
+        if selId and selAvail then
             for _, p in ipairs(Thin(QuestPoints(selId, nil, key), 0.0092, 220)) do
                 out[#out + 1] = { x = p[1], y = p[2], size = 7, icon = DOT, color = GOLD, level = 4,
                     title = p[3], lines = { QuestLine(selId) } }
@@ -842,6 +850,7 @@ local function Pins()
                 end }
         end
     end
+    T.AddPins(out, s, key)
     return out
 end
 
@@ -1206,10 +1215,715 @@ local function Givers(q, from)
     return names[1] .. (#names > 1 and format(" (o %d más)", #names - 1) or "")
 end
 
+local Index -- (más abajo: para qué sirve cada PNJ, objeto o ítem)
+
+---------------------------------------------------------------------------
+-- Pestañas de la lista (v1.38.0, maqueta "opción 1"): Ahora, Toda la zona,
+-- Buscar y Diario. Lo que se elige en las tres últimas va en T.other
+-- ({ type = "quest" / "n" / "o" / "i", id }) y se ve en el mapa y abajo.
+---------------------------------------------------------------------------
+do -- (bloque aparte: Lua no deja más de 200 locales en un archivo)
+local READY, NOTREADY = "Interface\\RaidFrame\\ReadyCheck-Ready", "Interface\\RaidFrame\\ReadyCheck-NotReady"
+local LOCK = "Interface\\LFGFrame\\UI-LFG-ICON-LOCK"
+local ENT_ICON = { n = "Interface\\GossipFrame\\GossipGossipIcon", o = "Interface\\Icons\\INV_Misc_Gear_01",
+    i = "Interface\\Icons\\INV_Misc_Bag_10" }
+local ENT_NAME = { n = "PNJ", o = "Objeto del mundo", i = "Ítem" }
+local ZQ                    -- [mapa] = { misión, ... }
+T.open = { log = true, avail = true, lock = true, done = false, q = true, n = true, o = true, i = true }
+
+local function ZoneName(key) return key and ForeverHUDQuestsDB.zoneNames and ForeverHUDQuestsDB.zoneNames[key] end
+
+local function MyBits()
+    raceBit = raceBit or RACE_BIT[select(2, UnitRace("player"))] or 0
+    classBit = classBit or CLASS_BIT[select(2, UnitClass("player"))] or 0
+end
+local function ForMe(q)
+    MyBits()
+    return not (q[4] and q[4] ~= 0 and band(q[4], raceBit) == 0) and not (q[5] and q[5] ~= 0 and band(q[5], classBit) == 0)
+end
+local function Repeats(q) return q[19] or (q[21] and q[21].flags and (band(q[21].flags, 4096) > 0 or band(q[21].flags, 32768) > 0)) end
+
+-- En qué estado está cualquier misión: log, turn, done, avail, lock (falta algo
+-- antes) o no (no es para vos). Además: por qué, y las previas que faltan.
+T.Status = function(id)
+    local q, st = Q[id], log[id]
+    if st and not st.failed then return st.complete and "turn" or "log" end
+    if done[id] then return "done" end
+    MyBits()
+    local level = UnitLevel("player") or 1
+    if Available(id, q, level) then return "avail" end
+    if DB().hidden[id] then return "no", "La escondiste con Mayús + clic." end
+    if q[5] and q[5] ~= 0 and band(q[5], classBit) == 0 then return "no", "Es de otra clase." end
+    if not ForMe(q) then return "no", "Es de la otra facción o de otra raza." end
+    local x = q[21] or {}
+    if q[16] then for _, e in ipairs(q[16]) do
+        if done[e] or log[e] then return "no", "La reemplaza otra que elegiste: " .. (Q[e] and Q[e][1] or "?") .. "." end
+    end end
+    if x.next and (done[x.next] or log[x.next]) then
+        return "no", "Ya seguiste con la siguiente: " .. (Q[x.next] and Q[x.next][1] or "?") .. "."
+    end
+    if x.maxLvl and level > x.maxLvl then return "no", "Era hasta nivel " .. x.maxLvl .. "." end
+    if q[18] then
+        local sp = SKILL_SPELL[q[18][1]]
+        local name = sp and GetSpellInfo(sp)
+        if not name or (skills[name] or 0) < (q[18][2] or 1) then
+            return "no", "Pide la profesión " .. (name or "?") .. " (" .. (q[18][2] or 1) .. ")."
+        end
+    end
+    local pre, any = {}, false
+    if q[15] then
+        if not AnyDone(q[15]) then
+            for _, p in ipairs(q[15]) do if Q[p] and ForMe(Q[p]) then pre[#pre + 1] = p end end
+            any = #pre > 1
+            if #pre == 0 then return "no", "No se puede tomar con tu personaje." end
+        end
+    elseif q[14] then
+        local miss = false
+        for _, p in ipairs(q[14]) do
+            local e = Q[p] and Q[p][16]
+            if not done[p] and not (e and AnyDone(e)) then miss = true end
+            if Q[p] then pre[#pre + 1] = p end
+        end
+        if not miss then pre = {} end
+    end
+    if #pre > 0 then
+        local first, n = nil, 0
+        for _, p in ipairs(pre) do if not done[p] then first = first or p; n = n + 1 end end
+        local name = first and Q[first][1] or "otra misión"
+        return "lock", "Falta: " .. name .. (n > 1 and (any and format(" (u otra de %d)", n - 1) or format(" y %d más", n - 1)) or ""), pre, any
+    end
+    if x.parent and not log[x.parent] then
+        return "lock", "Se toma mientras hacés " .. (Q[x.parent] and Q[x.parent][1] or "otra"), { x.parent }
+    end
+    if q[3] and q[3] > level then return "lock", "Falta: nivel " .. q[3] end
+    for _, r in ipairs({ x.minRep or false, x.maxRep or false }) do
+        if r then
+            for name, f in pairs(ForeverHUDQuestsDB.factions or {}) do
+                if f == r[1] then return "lock", "Depende de tu reputación con " .. name end
+            end
+        end
+    end
+    return "no", "No se puede tomar con tu personaje."
+end
+
+-- Mapas ------------------------------------------------------------------
+local function Best(sp, cur) -- el mapa con más puntos (o el que se está viendo, si tiene)
+    local best
+    for key, pts in pairs(sp or {}) do
+        if key == cur then return key end
+        if not best or #pts > #sp[best] then best = key end
+    end
+    return best
+end
+
+local function Sources(id) -- de dónde sale un ítem: { tipo, id }
+    local it, out = I[id], {}
+    if not it then return out end
+    for _, f in ipairs({ 2, 3, 4 }) do
+        if it[f] then for _, e in ipairs(it[f]) do out[#out + 1] = { f == 3 and "o" or "n", e } end end
+    end
+    return out
+end
+
+local function SpotsOf(kind, id) local e = Entity(kind, id); return e and e[kind == "n" and 5 or 2] end
+
+T.MapFor = function(o, cur)
+    if o.type == "quest" then
+        local st = log[o.id]
+        if st then return FindMap(o.id, st) end
+        local best
+        for f = 6, 7 do
+            for _, id in ipairs(Q[o.id][f] or {}) do
+                local k = Best(SpotsOf(f == 6 and "n" or "o", id), cur)
+                if k == cur and k then return k end
+                best = best or k
+            end
+        end
+        return best or FindMap(o.id, { boards = {} })
+    elseif o.type == "i" then
+        local best, n
+        for _, s in ipairs(Sources(o.id)) do
+            local sp = SpotsOf(s[1], s[2])
+            local k = Best(sp, cur)
+            if k and k == cur then return k end
+            if k and (not n or #sp[k] > n) then best, n = k, #sp[k] end
+        end
+        return best
+    end
+    return Best(SpotsOf(o.type, o.id), cur)
+end
+
+T.Pick = function(type_, id)
+    H:Sound("igMainMenuOptionCheckBoxOn")
+    T.other = { type = type_, id = id }
+    local cur = MapKey()
+    local key = T.MapFor(T.other, cur)
+    if key and key ~= cur then
+        SetMapByID(floor(key / 10) - 1)
+        if key % 10 > 0 and SetDungeonMapLevel then SetDungeonMapLevel(key % 10) end
+    end
+    Refresh()
+end
+
+-- Qué queda elegido en el mapa cuando viene de una de estas pestañas
+T.Sel = function(s)
+    local o = T.other
+    selId, selAvail = nil, false
+    if o.type ~= "quest" then return end
+    selId, selAvail = o.id, not log[o.id]
+    for _, e in ipairs(s.own) do if e.id == o.id then return e end end
+    for _, g in ipairs(s.avail) do if g.seen[o.id] then return g end end
+end
+
+T.AddPins = function(out, s, key)
+    local o = T.other
+    if not o then return end
+    if o.type == "quest" then
+        if log[o.id] then return end
+        for _, g in ipairs(s.avail) do if g.seen[o.id] then return end end
+        local code = T.Status(o.id)
+        for f = 6, 7 do
+            for _, id in ipairs(Q[o.id][f] or {}) do
+                local kind = f == 6 and "n" or "o"
+                local pts = Spots(kind, id, key)
+                if pts and pts[1] then
+                    out[#out + 1] = { x = pts[1] / 1000, y = pts[2] / 1000, size = 24, icon = ICON_AVAIL, level = 11, gray = true,
+                        color = { 0.75, 0.75, 0.75 }, title = Name(kind, id),
+                        lines = { QuestLine(o.id), code == "done" and "Ya la hiciste" or "Todavía no se puede tomar" } }
+                end
+            end
+        end
+        return
+    end
+    local list = o.type == "i" and Sources(o.id) or { { o.type, o.id } }
+    local pts = {}
+    for _, e in ipairs(list) do
+        local sp = Spots(e[1], e[2], key)
+        if sp then for i = 1, #sp - 1, 2 do pts[#pts + 1] = { sp[i] / 1000, sp[i + 1] / 1000, Name(e[1], e[2]) } end end
+    end
+    for _, p in ipairs(Thin(pts, 0.0092, 220)) do
+        out[#out + 1] = { x = p[1], y = p[2], size = #pts < 4 and 11 or 8, icon = DOT, color = { 1, 0.35, 0.28 }, level = 11, title = p[3],
+            lines = o.type == "i" and { I[o.id][1] } or nil }
+    end
+end
+
+-- Renglones ----------------------------------------------------------------
+local function Begin()
+    local L = { n = 0, s = 0, y = 0 }
+    function L.row()
+        L.n = L.n + 1
+        local r = Row(L.n)
+        r.icon:SetDesaturated(nil)
+        r.icon:SetVertexColor(1, 1, 1)
+        r.icon:SetWidth(19); r.icon:SetHeight(19)
+        r.num:SetText(""); r.tip, r.onClick = nil, nil
+        return r
+    end
+    function L.section(text, count, key)
+        L.s = L.s + 1
+        local b = ui.secs[L.s]
+        if not b then
+            b = CreateFrame("Button", nil, ui.list.child)
+            b:SetWidth(LIST_W); b:SetHeight(19)
+            b.text = Text(b, 12, RED, LIST_W - 50)
+            b.text:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -4)
+            b.count = Text(b, 12, RED, 44)
+            b.count:SetJustifyH("RIGHT")
+            b.count:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -4)
+            b:SetScript("OnClick", function(self)
+                if not self.key then return end
+                T.open[self.key] = not T.open[self.key]
+                Refresh()
+            end)
+            ui.secs[L.s] = b
+        end
+        b.key = key
+        b.text:SetText((key and (T.open[key] and "- " or "+ ") or "") .. text)
+        b.count:SetText(count or "")
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", ui.list.child, "TOPLEFT", 0, -L.y)
+        b:Show()
+        L.y = L.y + 22
+        return not key or T.open[key]
+    end
+    function L.text(title, line)
+        local r = L.row()
+        r.icon:SetTexture(nil)
+        L.y = FillRow(r, L.y, false, title, line and { { line } } or {})
+    end
+    function L.done()
+        for i = L.n + 1, #ui.rows do ui.rows[i]:Hide() end
+        for i = L.s + 1, #ui.secs do ui.secs[i]:Hide() end
+        for _, h in ipairs(ui.heads) do h:Hide() end
+        ui.list.child:SetHeight(max(1, L.y))
+        ui.list:UpdateScrollChildRect()
+    end
+    return L
+end
+
+local function QuestIcon(r, id, code)
+    if code == "log" or code == "turn" then
+        for _, e in ipairs(curState and curState.own or {}) do if e.id == id then Badge(r, e); return end end
+    end
+    r.icon:SetTexture(code == "done" and READY or code == "lock" and LOCK or code == "avail" and ICON_AVAIL or
+        code == "turn" and ICON_TURNIN or code == "log" and DOT or NOTREADY)
+    if code == "log" then r.icon:SetVertexColor(0.7, 0.7, 0.7); r.icon:SetWidth(12); r.icon:SetHeight(12) end
+end
+
+local function IsOther(type_, id) return T.other and T.other.type == type_ and T.other.id == id end
+
+local function QuestRow(L, id, code, line)
+    local r = L.row()
+    QuestIcon(r, id, code)
+    r.onClick = function() T.Pick("quest", id) end
+    if Q[id][20] then r.tip = function(tt) tt:SetText(QuestLine(id), 1, 1, 1); Wrap(tt, Q[id][20]) end end
+    L.y = FillRow(r, L.y, IsOther("quest", id), format("[%d] %s", Level(Q[id]), Q[id][1]), line and { { line } } or {})
+end
+
+-- Toda la zona ---------------------------------------------------------------
+local function ZoneQuests(key)
+    if not ZQ then
+        ZQ = {}
+        local zones = ForeverHUDQuestsDB.zones or {}
+        for id, q in pairs(Q) do
+            if ForMe(q) and (q[6] or q[7]) then
+                local k = q[17] and q[17] > 0 and zones[q[17]]
+                if not k then
+                    local sp = SpotsOf(q[6] and "n" or "o", (q[6] or q[7])[1])
+                    k = Best(sp)
+                end
+                if k then ZQ[k] = ZQ[k] or {}; table.insert(ZQ[k], id) end
+            end
+        end
+        for _, l in pairs(ZQ) do
+            table.sort(l, function(a, b)
+                local x, y = Q[a][2] or 0, Q[b][2] or 0
+                if x ~= y then return x < y end
+                return a < b
+            end)
+        end
+    end
+    return ZQ[key]
+end
+
+local zoneCache = {}
+local function ZoneState(key)
+    local c = zoneCache[key]
+    if c and c.rev == rev then return c end
+    c = { rev = rev, log = {}, avail = {}, lock = {}, done = {}, total = 0, finished = 0, why = {} }
+    for _, id in ipairs(ZoneQuests(key) or {}) do
+        local code, why = T.Status(id)
+        if code ~= "no" then
+            local list = c[code == "turn" and "log" or code]
+            list[#list + 1] = id
+            c.why[id] = why
+            if not Repeats(Q[id]) then
+                c.total = c.total + 1
+                if code == "done" then c.finished = c.finished + 1 end
+            end
+        end
+    end
+    zoneCache[key] = c
+    return c
+end
+
+T.DrawZone = function()
+    local key = MapKey()
+    local L = Begin()
+    local c = key and ZoneQuests(key) and ZoneState(key)
+    -- son cientos de renglones: si no cambió nada, quedan los que están
+    local o = T.open
+    local sig = table.concat({ key or 0, rev, availRev, T.other and T.other.type .. T.other.id or "", tostring(o.log), tostring(o.avail),
+        tostring(o.lock), tostring(o.done) }, "/")
+    if T.drawn == sig then if c and c.finished > 0 then ui.barFill:Show() end return end
+    T.drawn = sig
+    ui.zoneName:SetText(ZoneName(key) or "Toda la zona")
+    if not c then
+        ui.barFill:Hide(); ui.barText:SetText("")
+        L.text("Elegí una zona en el mapa", "En los continentes y en algunos mapas no hay misiones propias.")
+        L.done()
+        return
+    end
+    local f = c.total > 0 and c.finished / c.total or 0
+    if f > 0 then ui.barFill:SetWidth(max(1, (LIST_W - 4) * f)); ui.barFill:Show() else ui.barFill:Hide() end
+    ui.barText:SetText(format("%d de %d hechas", c.finished, c.total))
+    if #c.log > 0 and L.section("En tu registro", #c.log, "log") then
+        for _, id in ipairs(c.log) do
+            local st, line = log[id], nil
+            if st.complete then line = "Lista para entregar"
+            else for _, b in ipairs(st.boards) do if not b[2] then line = b[1]; break end end end
+            QuestRow(L, id, st.complete and "turn" or "log", line)
+        end
+    end
+    if #c.avail > 0 and L.section("Para tomar", #c.avail, "avail") then
+        for _, id in ipairs(c.avail) do
+            local who = Givers(Q[id], 6)
+            QuestRow(L, id, "avail", (who or "?") .. (Repeats(Q[id]) and " · repetible" or ""))
+        end
+    end
+    if #c.lock > 0 and L.section("Te falta algo antes", #c.lock, "lock") then
+        for _, id in ipairs(c.lock) do QuestRow(L, id, "lock", c.why[id]) end
+    end
+    if #c.done > 0 and L.section("Hechas", #c.done, "done") then
+        for _, id in ipairs(c.done) do QuestRow(L, id, "done") end
+    end
+    L.done()
+end
+
+-- Buscar -----------------------------------------------------------------------
+local ACC = { ["á"] = "a", ["é"] = "e", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["ü"] = "u", ["ñ"] = "n",
+    ["Á"] = "a", ["É"] = "e", ["Í"] = "i", ["Ó"] = "o", ["Ú"] = "u", ["Ü"] = "u", ["Ñ"] = "n" }
+local function Plain(t)
+    if t:find("\195", 1, true) then t = t:gsub("\195[\128-\191]", ACC) end
+    return t:lower()
+end
+
+local plain
+T.Search = function(text)
+    text = Plain((text or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+    T.found = nil
+    T.query = text
+    local num = tonumber(text)
+    if #text < 3 and not num then return end
+    if not plain then -- una sola vez: nombres sin tildes ni mayúsculas
+        plain = { q = {}, n = {}, o = {}, i = {} }
+        for k, t in pairs({ q = Q, n = N, o = O, i = I }) do
+            for id, e in pairs(t) do if e[1] then plain[k][id] = Plain(e[1]) end end
+        end
+    end
+    local res = {}
+    for k, t in pairs(plain) do
+        local l = {}
+        for id, name in pairs(t) do
+            if num and id == num or not num and name:find(text, 1, true) then
+                local q = k == "q" and Q[id]
+                if not q or log[id] or ForMe(q) and (q[6] or q[7] or q[8]) then l[#l + 1] = id end
+            end
+        end
+        table.sort(l, function(a, b)
+            local x, y = t[a], t[b]
+            local p, r = x:sub(1, #text) == text, y:sub(1, #text) == text
+            if p ~= r then return p end
+            if x ~= y then return x < y end
+            return a < b
+        end)
+        res[k] = l
+    end
+    T.found = res
+end
+
+local MAXR = 40
+T.DrawFind = function()
+    local L, f = Begin(), T.found
+    if not f then
+        L.text("Escribí al menos 3 letras", "Busca misiones, PNJ, objetos del mundo e ítems de misión. También por su número.")
+        L.done()
+        return
+    end
+    local any = false
+    for _, d in ipairs({ { "q", "Misiones" }, { "n", "PNJ" }, { "o", "Objetos del mundo" }, { "i", "Ítems" } }) do
+        local k, l = d[1], f[d[1]]
+        if #l > 0 then
+            any = true
+            if L.section(d[2], #l, k) then
+                for i = 1, min(#l, MAXR) do
+                    local id = l[i]
+                    if k == "q" then
+                        local code, why = T.Status(id)
+                        local zone = ZoneName(ForeverHUDQuestsDB.zones and ForeverHUDQuestsDB.zones[Q[id][17] or 0])
+                        local line = code == "done" and "ya la hiciste" or code == "avail" and "para tomar" or
+                            code == "log" and "en tu registro" or code == "turn" and "lista para entregar" or why
+                        QuestRow(L, id, code, (zone and zone .. " · " or "") .. (line or ""))
+                    else
+                        local r = L.row()
+                        r.icon:SetTexture(k == "i" and GetItemIcon and GetItemIcon(id) or ENT_ICON[k])
+                        r.onClick = function() T.Pick(k, id) end
+                        local line
+                        if k == "i" then
+                            local src = Sources(id)
+                            line = #src == 0 and "No cae de ningún bicho conocido" or
+                                format("%s%s", Name(src[1][1], src[1][2]), #src > 1 and format(" y %d más", #src - 1) or "")
+                        else
+                            line = ZoneName(Best(SpotsOf(k, id), MapKey())) or "Sin lugar conocido"
+                        end
+                        L.y = FillRow(r, L.y, IsOther(k, id), (k == "n" and N or k == "o" and O or I)[id][1], { { line } })
+                    end
+                end
+                if #l > MAXR then L.text(format("Hay %d más", #l - MAXR), "Escribí un poco más para achicar la lista.") end
+            end
+        end
+    end
+    if not any then L.text("No encontré nada con ese nombre", "Algunos objetos del mundo están en inglés en la base.") end
+    L.done()
+end
+
+-- Detalle de un PNJ, objeto o ítem
+T.DrawEntity = function()
+    local o = T.other
+    local k, id = o.type, o.id
+    local e = (k == "n" and N or k == "o" and O or I)[id]
+    ui.track:Hide()
+    ui.objHead:SetText("Te sirve para")
+    local mine = {}
+    local ix = Index()
+    for _, v in ipairs((k == "n" and ix.n[id] or k == "o" and ix.o[e[1]] or k == "i" and ix.i[id]) or {}) do
+        mine[#mine + 1] = (log[v[1]] and log[v[1]].title or "?") .. (v[2] and "\n   " .. v[2][1] or "")
+    end
+    ui.rewardText:ClearAllPoints()
+    ui.rewardText:SetPoint("TOPLEFT", ui.items, "TOPLEFT", 12, -30)
+    ui.rewardText:SetText(#mine > 0 and table.concat(mine, "\n") or "Ninguna de las misiones que tenés ahora.")
+    ui.title:SetFont(H.FONT, #e[1] > 34 and 12 or 15)
+    ui.title:SetText(e[1])
+    local key = T.MapFor(o, MapKey())
+    local lv = k == "n" and e[3] and e[3] > 0 and (e[4] and e[4] ~= e[3] and format(" · nivel %d a %d", e[3], e[4]) or " · nivel " .. e[3]) or ""
+    ui.meta:SetText(ENT_NAME[k] .. lv .. " · " .. (ZoneName(key) or "sin lugar conocido"))
+    local parts = {}
+    if k == "n" and e[2] and e[2] ~= "" then parts[#parts + 1] = "<" .. e[2] .. ">" end
+    if k == "i" then
+        local src, names, seen = Sources(id), {}, {}
+        for _, s in ipairs(src) do
+            local nm = Name(s[1], s[2])
+            if not seen[nm] then seen[nm] = true; names[#names + 1] = nm end
+        end
+        if #names > 0 then
+            local more = #names - 8
+            parts[#parts + 1] = "|cff5c1a08Sale de: |r" .. table.concat(names, ", ", 1, min(8, #names)) .. (more > 0 and format(" y %d más", more) or "")
+        end
+        if e[5] and e[5] > 0 and Q[e[5]] then parts[#parts + 1] = "|cff5c1a08Empieza la misión: |r" .. Q[e[5]][1] end
+    else
+        local give = {}
+        for _, qid in ipairs(starterOf[k .. id] or {}) do
+            local code = T.Status(qid)
+            if code ~= "no" then
+                give[#give + 1] = "   " .. Q[qid][1] .. (code == "done" and " (hecha)" or code == "avail" and " (para tomar)" or
+                    code == "lock" and " (todavía no)" or " (la tenés)")
+            end
+        end
+        if #give > 0 then parts[#parts + 1] = "|cff5c1a08Da estas misiones:|r\n" .. table.concat(give, "\n") end
+    end
+    parts[#parts + 1] = key and "Los puntos rojos del mapa son los lugares donde aparece." or "La base no tiene su lugar."
+    ui.body:SetText(table.concat(parts, "\n\n"))
+    ui.desc.child:SetHeight(ui.body:GetHeight() + 4)
+    ui.desc:UpdateScrollChildRect()
+end
+
+-- Lo que hay que hacer antes (en lugar de objetivos y recompensa)
+T.DrawPre = function(pre, any)
+    ui.objHead:SetText(any and "Alcanza con una de estas" or "Antes tenés que hacer")
+    local list = {}
+    for _, p in ipairs(pre) do if Q[p] then list[#list + 1] = p end end
+    for i = 1, min(#list, 5) do
+        local id = list[i]
+        local b = ui.pre[i]
+        if not b then
+            b = CreateFrame("Button", nil, ui.items)
+            b:SetWidth(214); b:SetHeight(22)
+            b:SetPoint("TOPLEFT", ui.items, "TOPLEFT", 11, -28 - (i - 1) * 24)
+            b:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 8, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+            b:SetBackdropColor(0.97, 0.92, 0.80, 0.95)
+            b:SetBackdropBorderColor(0.62, 0.50, 0.30, 0.9)
+            b.icon = b:CreateTexture(nil, "ARTWORK")
+            b.icon:SetPoint("CENTER", b, "LEFT", 13, 0)
+            b.num = b:CreateFontString(nil, "OVERLAY")
+            b.num:SetFont(H.FONT, 9)
+            b.num:SetTextColor(0.08, 0.05, 0.02)
+            b.num:SetPoint("CENTER", b.icon, "CENTER", 0, 0)
+            b.title = Text(b, 10, INK, 184)
+            b.title:SetHeight(12)
+            b.title:SetPoint("LEFT", b, "LEFT", 26, 0)
+            b:SetScript("OnClick", function(self) T.Pick("quest", self.id) end)
+            ui.pre[i] = b
+        end
+        b.id = id
+        b.num:SetText("")
+        b.icon:SetVertexColor(1, 1, 1)
+        QuestIcon(b, id, (T.Status(id)))
+        b.icon:SetWidth(16); b.icon:SetHeight(16)
+        b.title:SetText((i == 5 and #list > 5) and format("%s (y %d más)", Q[id][1], #list - 5) or Q[id][1])
+        b:Show()
+    end
+end
+
+-- Diario --------------------------------------------------------------------------
+local MONTH = { "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+    "noviembre", "diciembre" }
+local WHAT = { A = { "Aceptaste ", ICON_AVAIL }, T = { "Entregaste ", READY }, X = { "Abandonaste ", NOTREADY },
+    L = { "Subiste a nivel ", "Interface\\Icons\\Spell_Holy_SurgeOfLight" }, N = { "", "Interface\\Icons\\INV_Misc_Note_01" } }
+
+-- { momento, qué, misión / nivel / texto, zona, nombre de la misión }
+T.Log = function(what, value, title)
+    local d = DB().diary
+    d[#d + 1] = { time(), what, value, GetRealZoneText() or "", title }
+    while #d > 600 do table.remove(d, 1) end
+    if T.tab == "diary" then Refresh() end
+end
+
+T.When = function(id) -- cuándo la entregaste, si el diario lo sabe
+    local d = DB().diary
+    for i = #d, 1, -1 do if d[i][2] == "T" and d[i][3] == id then return date("%d/%m, %H:%M", d[i][1]) end end
+end
+
+T.DrawDiary = function()
+    local L, d = Begin(), DB().diary
+    if #d == 0 then
+        L.text("Todavía no hay nada anotado", "Desde ahora se anotan las misiones que aceptás, entregás o abandonás, tus niveles y tus notas.")
+    end
+    local today, yesterday = date("%Y%m%d"), date("%Y%m%d", time() - 86400)
+    local day
+    for i = #d, max(1, #d - 199), -1 do
+        local e = d[i]
+        local k = date("%Y%m%d", e[1])
+        if k ~= day then
+            day = k
+            local text = tonumber(date("%d", e[1])) .. " de " .. MONTH[tonumber(date("%m", e[1]))]
+            L.section((k == today and "Hoy, " or k == yesterday and "Ayer, " or "") .. text)
+        end
+        local w = WHAT[e[2]] or WHAT.N
+        local r = L.row()
+        r.icon:SetTexture(w[2])
+        local quest = (e[2] == "A" or e[2] == "T" or e[2] == "X") and Q[e[3]]
+        if quest then
+            r.onClick = function() T.Pick("quest", e[3]) end
+        elseif e[2] == "N" then
+            r.tip = function(tt) tt:SetText("Mayús + clic: borrar la nota", 0.8, 0.8, 0.8) end
+            r.onClick = function()
+                if not IsShiftKeyDown() then return end
+                for j, v in ipairs(d) do if v == e then table.remove(d, j); break end end
+                Refresh()
+            end
+        end
+        local name = (e[2] == "L" or e[2] == "N") and tostring(e[3]) or (quest and quest[1] or e[5] or "?")
+        L.y = FillRow(r, L.y, quest and IsOther("quest", e[3]) and T.row == e, w[1] .. name, { { date("%H:%M", e[1]) .. " · " .. (e[4] or "") } })
+        if quest then
+            local pick = r.onClick
+            r.onClick = function() T.row = e; pick() end
+        end
+    end
+    L.done()
+end
+
+-- Barra de pestañas y lo que va arriba de la lista ---------------------------------
+local TABS = { { "now", "Ahora", 58 }, { "zone", "Toda la zona", 96 }, { "find", "Buscar", 64 }, { "diary", "Diario", 60 } }
+T.Set = function(tab)
+    T.tab = tab
+    T.other = nil
+    ui.find:ClearFocus(); ui.note:ClearFocus()
+    local bar = _G["ForeverHUDMapListScrollBar"]
+    if bar then bar:SetValue(0) end
+    ui.list:SetVerticalScroll(0)
+    Refresh()
+end
+
+T.Layout = function()
+    for _, b in ipairs(ui.tabs) do
+        local on = b.tab == T.tab
+        b:SetBackdropColor(on and 0.48 or 0.12, on and 0.35 or 0.09, on and 0.13 or 0.06, 1)
+        b:SetBackdropBorderColor(on and 0.95 or 0.55, on and 0.82 or 0.45, on and 0.5 or 0.28, 1)
+        if on then b.text:SetTextColor(1, 1, 1) else b.text:SetTextColor(1, 0.82, 0) end
+    end
+    local top = T.tab == "now" and 8 or 50
+    ui.list:ClearAllPoints()
+    ui.list:SetPoint("TOPLEFT", ui.listPanel, "TOPLEFT", 8, -top)
+    ui.list:SetHeight(514 - top)
+    local function show(f, v) if v then f:Show() else f:Hide() end end
+    for _, f in ipairs({ ui.zoneName, ui.bar, ui.barText }) do show(f, T.tab == "zone") end
+    if T.tab ~= "zone" then ui.barFill:Hide() end
+    show(ui.find, T.tab == "find")
+    show(ui.note, T.tab == "diary")
+    show(ui.hint, T.tab == "find" or T.tab == "diary")
+    ui.hint:SetText(T.tab == "find" and "Buscar misión, PNJ, objeto o ítem" or "Escribí una nota y apretá Enter")
+    show(ui.low, T.tab == "now")
+end
+
+local function Edit(name, panel)
+    local e = CreateFrame("EditBox", name, panel, "InputBoxTemplate")
+    e:SetAutoFocus(false)
+    e:SetWidth(LIST_W - 6)
+    e:SetHeight(20)
+    e:SetPoint("TOPLEFT", panel, "TOPLEFT", 15, -25)
+    e:SetMaxLetters(80)
+    e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    e:SetScript("OnHide", function(self) self:ClearFocus() end)
+    return e
+end
+
+T.Build = function(win)
+    local panel = win.list
+    ui.listPanel, ui.secs, ui.pre, ui.tabs = panel, {}, {}, {}
+    local x = 600
+    for i, t in ipairs(TABS) do
+        local b = CreateFrame("Button", nil, win)
+        b:SetWidth(t[3]); b:SetHeight(26)
+        b:SetPoint("TOPLEFT", win, "TOPLEFT", x, -60)
+        x = x + t[3] + 3
+        b:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+        b.text = b:CreateFontString(nil, "OVERLAY")
+        b.text:SetFont(H.FONT, 11)
+        b.text:SetPoint("CENTER", b, "CENTER", 0, 1)
+        b.text:SetText(t[2])
+        b.tab = t[1]
+        b:SetScript("OnClick", function(self) H:Sound("igCharacterInfoTab"); T.Set(self.tab) end)
+        ui.tabs[i] = b
+    end
+    ui.zoneName = Text(panel, 13, RED, LIST_W)
+    ui.zoneName:SetPoint("TOPLEFT", panel, "TOPLEFT", 11, -9)
+    ui.bar = panel:CreateTexture(nil, "ARTWORK")
+    ui.bar:SetTexture(0.23, 0.17, 0.09, 1)
+    ui.bar:SetPoint("TOPLEFT", panel, "TOPLEFT", 9, -27)
+    ui.bar:SetWidth(LIST_W); ui.bar:SetHeight(17)
+    ui.barFill = panel:CreateTexture(nil, "OVERLAY")
+    ui.barFill:SetTexture(H.BAR_TEX)
+    ui.barFill:SetVertexColor(0.25, 0.62, 0.2)
+    ui.barFill:SetPoint("TOPLEFT", ui.bar, "TOPLEFT", 2, -2)
+    ui.barFill:SetHeight(13)
+    local over = CreateFrame("Frame", nil, panel)
+    over:SetAllPoints(panel)
+    ui.barText = over:CreateFontString(nil, "OVERLAY")
+    ui.barText:SetFont(H.FONT, 10, "OUTLINE")
+    ui.barText:SetPoint("CENTER", ui.bar, "CENTER", 0, 0)
+    ui.hint = Text(panel, 10, INK2, LIST_W)
+    ui.hint:SetPoint("TOPLEFT", panel, "TOPLEFT", 11, -10)
+
+    ui.find = Edit("ForeverHUDMapFind", panel)
+    local turn = 0
+    ui.find:SetScript("OnTextChanged", function(self)
+        turn = turn + 1
+        local my = turn
+        H:After(0.3, function()
+            if my ~= turn or not Q then return end
+            T.Search(self:GetText())
+            T.other = nil
+            Refresh()
+        end)
+    end)
+    ui.find:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    ui.note = Edit("ForeverHUDMapNote", panel)
+    ui.note:SetScript("OnEnterPressed", function(self)
+        local text = self:GetText()
+        self:ClearFocus()
+        if text and text:find("%S") then self:SetText(""); T.Log("N", text) end
+    end)
+end
+
+T.Draw = function()
+    T.Layout()
+    if T.tab ~= "zone" then T.drawn = nil end
+    if T.tab == "zone" then T.DrawZone()
+    elseif T.tab == "find" then T.DrawFind()
+    elseif T.tab == "diary" then T.DrawDiary()
+    else
+        for _, b in ipairs(ui.secs) do b:Hide() end
+        DrawList()
+    end
+end
+end
+
 local function DrawDetail()
     for _, b in ipairs(ui.objs) do b:Hide() end
     for _, b in ipairs(ui.rewards) do b:Hide() end
+    for _, b in ipairs(ui.pre) do b:Hide() end
     ui.rewardHead:Hide(); ui.rewardText:SetText("")
+    if T.other and T.other.type ~= "quest" then T.DrawEntity(); return end
     local q = selId and Q and Q[selId]
     local st = selId and not selAvail and log[selId]
     if not q or (not st and not selAvail) then
@@ -1222,9 +1936,16 @@ local function DrawDetail()
         return
     end
 
+    local code, why, pre, any
+    if not st then code, why, pre, any = T.Status(selId) end
+    local locked = code == "lock" and pre and #pre > 0
+    if locked then T.DrawPre(pre, any) end
+
     -- objetivos
     local list = {}
-    if st then
+    if locked then
+        -- en su lugar, lo que hay que hacer antes
+    elseif st then
         for _, b in ipairs(st.boards) do
             local name, have, need = b[1]:match("^(.-)%s*:%s*(%d+)%s*/%s*(%d+)")
             local icon, iid
@@ -1242,7 +1963,7 @@ local function DrawDetail()
         if q[12] then list[#list + 1] = { KIND_ICON.object, "", false,
             Name("o", q[12][1]) .. (#q[12] > 1 and format(" y %d más", #q[12] - 1) or "") } end
     end
-    ui.objHead:SetText(#list > 0 and "Objetivos de la misión" or "Sin objetivos: se entrega directo")
+    if not locked then ui.objHead:SetText(#list > 0 and "Objetivos de la misión" or "Sin objetivos: se entrega directo") end
     for i = 1, min(#list, 6) do
         local l = list[i]
         local b = Slot(ui.objs, ui.items, i)
@@ -1259,7 +1980,7 @@ local function DrawDetail()
     end
 
     -- recompensa
-    ui.rewardHead:Show()
+    if not locked then ui.rewardHead:Show() end
     local desc
     local index = st and LogIndex(selId)
     local function fill(index)
@@ -1318,11 +2039,11 @@ local function DrawDetail()
         fill(index)
     elseif st then
         WithOpenLog(function() local ix = LogIndex(selId); if ix then fill(ix) end end)
-    else
+    elseif not locked then
         ui.rewardHead:SetText("Recompensa")
         ui.rewardText:ClearAllPoints()
         ui.rewardText:SetPoint("TOPLEFT", ui.items, "TOPLEFT", 12, -86)
-        ui.rewardText:SetText("El juego recién la muestra cuando hablás con " .. (Givers(q, 6) or "quien te la da") .. ".")
+        ui.rewardText:SetText(code == "done" and "Ya la cobraste." or "El juego recién la muestra cuando hablás con " .. (Givers(q, 6) or "quien te la da") .. ".")
     end
 
     -- descripción
@@ -1331,9 +2052,12 @@ local function DrawDetail()
         ui.title:SetFont(H.FONT, size)
         if ui.title:GetStringWidth() <= 314 then break end
     end
-    ui.meta:SetText(format("Nivel %d · %s", Level(q), st and (st.complete and "Lista para entregar" or "En tu registro") or "Para tomar"))
+    ui.meta:SetText(format("Nivel %d · %s", Level(q), st and (st.complete and "Lista para entregar" or "En tu registro") or
+        code == "done" and ("Ya la hiciste" .. (T.When(selId) and " (" .. T.When(selId) .. ")" or "")) or
+        code == "lock" and "Todavía no se puede tomar" or code == "no" and "No la podés tomar" or "Para tomar"))
     local parts = {}
     local goal = desc and desc[1] and desc[1] ~= "" and desc[1] or q[20]
+    if why and not locked then parts[#parts + 1] = "|cff5c1a08" .. why .. "|r" end
     if goal then parts[#parts + 1] = goal end
     local a, b = Givers(q, 6), Givers(q, 9)
     if a and a == b then
@@ -1373,7 +2097,8 @@ end
 
 local function BuildUI(win)
     ui = { rows = {}, heads = {}, objs = {}, rewards = {}, items = win.items }
-    ui.list = Scroll("ForeverHUDMapList", win.list, 8, 8, LIST_W, 530)
+    ui.list = Scroll("ForeverHUDMapList", win.list, 8, 8, LIST_W, 506)
+    T.Build(win)
     ui.objHead = Text(win.items, 12, RED, 212)
     ui.objHead:SetPoint("TOPLEFT", win.items, "TOPLEFT", 11, -10)
     ui.rewardHead = Text(win.items, 12, RED, 212)
@@ -1432,7 +2157,7 @@ local function DrawUI()
     ui.show:SetChecked(DB().objectives)
     ui.low:SetChecked(DB().lowLevel)
     if not Q then return end
-    DrawList()
+    T.Draw()
     DrawDetail()
 end
 
@@ -1553,7 +2278,7 @@ end
 -- Tooltips de bichos, objetos del mundo e ítems
 ---------------------------------------------------------------------------
 local idx, idxRev = nil, -1
-local function Index()
+Index = function()
     if idxRev == rev and idx then return idx end
     idx, idxRev = { n = {}, o = {}, i = {} }, rev
     local function put(t, k, qid, b)
@@ -1883,6 +2608,7 @@ X.LogChanged = function(old, new)
         local o = old[id]
         local changed = not o or o.complete ~= st.complete
         if not o then
+            T.Log("A", id, st.title)
             if HB().annAccept then Say("acepté " .. Link(id)) end
         else
             for i, b in ipairs(st.boards) do
@@ -1903,7 +2629,14 @@ X.LogChanged = function(old, new)
         end
         if changed then toSend[id] = true end
     end
-    for id in pairs(old) do if not new[id] then toSend[id] = true end end
+    for id, st in pairs(old) do
+        if not new[id] then
+            toSend[id] = true
+            -- diario: entregada (recién se cobró) o abandonada
+            if T.leaving == st.title then T.Log("X", id, st.title); T.leaving, T.turning = nil, nil
+            elseif T.turning == id then T.Log("T", id, st.title); T.turning = nil end
+        end
+    end
     -- un solo sonido: el del cambio más importante
     if complete then Play("sndComplete") elseif objective then Play("sndObjective") elseif progress then Play("sndProgress") end
     if next(toSend) then H:After(1, Flush) end
@@ -2122,6 +2855,7 @@ X.Create = function(safe)
     ev:SetScript("OnEvent", function(_, e, ...) on[e](...) end)
     hooksecurefunc("AbandonQuest", function()
         local name = GetAbandonQuestName and GetAbandonQuestName()
+        T.leaving = name
         if name and HB().annAbandon then Say("abandoné " .. name) end
     end)
     H:After(10, PartyChanged)
@@ -2227,6 +2961,7 @@ function F:Create()
         elseif e == "UI_INFO_MESSAGE" then
             if X.Message(msg or "") then Soon("log", 0.5, function() if ReadLog(true) then Refresh() end end) end
         elseif e == "PLAYER_LEVEL_UP" then
+            T.Log("L", tonumber(msg) or UnitLevel("player"))
             Soon("level", 1, function() Dirty(); Refresh() end)
         else
             if GetTime() < ignoreUntil then return end
@@ -2239,13 +2974,13 @@ function F:Create()
     if GetQuestReward then
         hooksecurefunc("GetQuestReward", function()
             local title = GetTitleText and GetTitleText()
-            for id, st in pairs(log) do if st.title == title then MarkDone(id); break end end
+            for id, st in pairs(log) do if st.title == title then T.turning = id; MarkDone(id); break end end
         end)
     end
     -- Botón "Mostrar mapa" del registro: queda elegida esa misión
     if WorldMap_OpenToQuest then
         hooksecurefunc("WorldMap_OpenToQuest", function(id)
-            if log[id] then selId, selAvail, scrollTo = id, false, id; Refresh() end
+            if log[id] then selId, selAvail, scrollTo, T.tab, T.other = id, false, id, "now", nil; Refresh() end
         end)
     end
 
@@ -2271,6 +3006,14 @@ function F:Create()
     X.Create(Safe)
 
     H.commands["misiones"] = Cmd
+    H.commands["buscar"] = function(arg)
+        if not Data() or not H.db.worldmap.single then return end
+        if not WorldMapFrame:IsShown() then ToggleFrame(WorldMapFrame) end
+        if not ui then return end
+        T.Set("find")
+        ui.find:SetText(arg or "")
+    end
+    H.commandHelp[#H.commandHelp + 1] = "  /fhud buscar texto - busca una misión, PNJ, objeto o ítem y lo muestra en el mapa"
     H.commandHelp[#H.commandHelp + 1] = "  /fhud misiones   - cuántas misiones hechas mandó el servidor y cuántas hay para tomar acá"
 end
 
