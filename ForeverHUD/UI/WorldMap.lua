@@ -353,6 +353,10 @@ local function ApplyWindow()
         WorldMapFrame_SetQuestMapView()
     end
     -- ventana: no pantalla completa, sin fondo negro, deja caminar
+    -- "defined" primero: si no, la primera vez que Blizzard pregunta por el
+    -- panel copia UIPanelWindows y vuelve a prender el modo pantalla completa,
+    -- que esconde toda la interfaz (UIParent) y con ella el mapa
+    f:SetAttribute("UIPanelLayout-defined", true)
     f:SetAttribute("UIPanelLayout-enabled", false)
     f:SetParent(UIParent)
     f:ClearAllPoints()
@@ -414,6 +418,11 @@ function F:Create()
     ev:RegisterEvent("WORLD_MAP_UPDATE")
     ev:SetScript("OnEvent", function() M:Refresh() end)
     WorldMapFrame:HookScript("OnShow", function() ApplyScale(); M:Refresh() end)
+    -- Si igual quedó la interfaz escondida por el modo pantalla completa, se
+    -- vuelve a mostrar al cerrar el mapa
+    WorldMapFrame:HookScript("OnHide", function()
+        if DB().single and not UIParent:IsShown() and not InCombatLockdown() then UIParent:Show() end
+    end)
     -- Mapa único: se cierra con Esc aunque ya no sea un panel de Blizzard
     if DB().single then
         local found

@@ -291,6 +291,8 @@ function F:Create()
             if not completedReady and QueryQuestsCompleted then
                 H:After(3, function() QueryQuestsCompleted() end)
             end
+            -- la base se carga unos segundos después de entrar, no al abrir el mapa
+            if not Q then H:After(6, function() if not Q then Data() end end) end
             ReadLog()
         elseif e == "QUEST_QUERY_COMPLETE" then
             if GetQuestsCompleted then
@@ -317,12 +319,7 @@ function F:Create()
             if id and id > 0 then completed[id] = true end
         end)
     end
-    -- La base se carga la primera vez que se abre el mapa
-    if WorldMapFrame then
-        WorldMapFrame:HookScript("OnShow", function()
-            if not Q and Data() then Refresh() end
-        end)
-    end
+
 end
 
 function F:Refresh() Refresh() end
