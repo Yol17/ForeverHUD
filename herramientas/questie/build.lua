@@ -1,0 +1,401 @@
+-- ForeverHUD - herramientas/questie/build.lua
+-- Arma la base de datos de ForeverHUD_Quests a partir de Questie-335
+-- (https://github.com/corang/questie, GPLv3), con las mismas correcciones
+-- que aplica Questie en WotLK y los nombres en español (esES).
+--
+-- Uso (desde una copia de Questie-335 con Database/, Compat/, Modules/ y
+-- Localization/lookups/Wotlk/*/esES.lua):
+--   lua5.1 build.lua RUTA_QUESTIE CARPETA_SALIDA
+-- Escribe en CARPETA_SALIDA: Quests.lua, Npcs.lua, Objects.lua, Items.lua.
+
+local QZ, OUT = arg[1], arg[2]
+assert(QZ and OUT, "uso: lua5.1 build.lua RUTA_QUESTIE CARPETA_SALIDA")
+
+---------------------------------------------------------------------------
+-- Entorno mínimo para poder cargar los archivos de Questie
+---------------------------------------------------------------------------
+local dummy
+dummy = setmetatable({}, {
+    __index = function() return dummy end,
+    __call = function() return dummy end,
+})
+setmetatable(_G, { __index = function(_, k) return dummy end })
+
+GetLocale = function() return "esES" end
+local modules = {}
+QuestieLoader = {
+    CreateModule = function(_, name) modules[name] = modules[name] or {}; return modules[name] end,
+    ImportModule = function(_, name) modules[name] = modules[name] or {}; return modules[name] end,
+}
+Questie = {
+    IsWotlk = true, IsTBC = false, IsClassic = false, IsSoD = false, IsEra = false, IsHardcore = false,
+    db = { global = {}, profile = {}, char = {} },
+    Debug = function() end, Warning = function() end, Error = function() end,
+}
+local corrections, blacklists = {}, {}
+QuestieCompat = setmetatable({
+    Is335 = true,
+    WOW_PROJECT_ID = 11, WOW_PROJECT_CLASSIC = 2, WOW_PROJECT_BURNING_CRUSADE_CLASSIC = 5, WOW_PROJECT_WRATH_CLASSIC = 11,
+    RegisterCorrection = function(db, fn) corrections[#corrections + 1] = { db, fn } end,
+    RegisterBlacklist = function(kind, fn) blacklists[#blacklists + 1] = { kind, fn } end,
+}, { __index = function() return dummy end })
+WOW_PROJECT_ID = 11
+WOW_PROJECT_CLASSIC = 2
+WOW_PROJECT_BURNING_CRUSADE_CLASSIC = 5
+WOW_PROJECT_WRATH_CLASSIC = 11
+
+local function load(path, required)
+    local f, err = loadfile(QZ .. "/" .. path)
+    if not f then
+        if required then error(err) end
+        io.stderr:write("aviso: " .. tostring(err) .. "\n")
+        return
+    end
+    local ok, e = pcall(f)
+    if not ok then
+        if required then error(path .. ": " .. tostring(e)) end
+        io.stderr:write("aviso: " .. path .. ": " .. tostring(e) .. "\n")
+    end
+end
+
+local l10nMod = QuestieLoader:CreateModule("l10n")
+l10nMod.questLookup, l10nMod.npcNameLookup, l10nMod.objectLookup, l10nMod.itemLookup = {}, {}, {}, {}
+setmetatable(l10nMod, { __call = function(_, text) return text end })
+
+-- Claves y constantes (las zonas primero: QuestieDB.lua las usa)
+load("Database/Zones/zoneTables.lua", true)
+do
+    local Zm = modules.ZoneDB
+    if Zm and Zm.private and not Zm.zoneIDs then Zm.zoneIDs = Zm.private.zoneIDs end
+end
+load("Database/QuestieDB.lua")
+load("Database/questDB.lua")
+load("Database/npcDB.lua")
+load("Database/objectDB.lua")
+load("Database/itemDB.lua")
+load("Database/Constants.lua")
+load("Database/Zones/zoneTables.lua", true)
+load("Modules/QuestieProfessions.lua")
+do
+    local Zm = modules.ZoneDB
+    if Zm and Zm.private and not Zm.zoneIDs then Zm.zoneIDs = Zm.private.zoneIDs end
+end
+-- Base de WotLK (incluye Vanilla y TBC)
+for _, f in ipairs({ "wotlkQuestDB", "wotlkNpcDB", "wotlkObjectDB", "wotlkItemDB" }) do
+    load("Database/Wotlk/" .. f .. ".lua", true)
+end
+-- Correcciones
+for _, f in ipairs({ "QuestieCorrections", "classicQuestReputationFixes", "classicQuestFixes", "classicNPCFixes",
+    "classicItemFixes", "classicObjectFixes", "tbcQuestFixes", "tbcNPCFixes", "tbcItemFixes", "tbcObjectFixes",
+    "wotlkQuestFixes", "wotlkNPCFixes", "wotlkItemFixes", "wotlkObjectFixes", "QuestieQuestBlacklist",
+    "QuestieNPCBlacklist", "QuestieItemBlacklist" }) do
+    local p = "Database/Corrections/" .. f .. ".lua"
+    if f == "classicQuestReputationFixes" then p = "Database/Corrections/Automatic/" .. f .. ".lua" end
+    load(p)
+end
+load("Database/Corrections/Automatic/itemStartFixes.lua")
+load("Compat/Corrections.lua")
+load("Compat/UiMapData.lua", true)
+QuestieCompat.LoadUiMapData(11)
+-- Nombres en español
+for _, f in ipairs({ "lookupQuests", "lookupNpcs", "lookupObjects", "lookupItems" }) do
+    load("Localization/lookups/Wotlk/" .. f .. "/esES.lua")
+end
+
+local DB = modules.QuestieDB
+local ZoneDB = modules.ZoneDB
+local l10n = modules.l10n
+
+local function data(s)
+    if type(s) == "string" then return assert(loadstring(s))() end
+    return s
+end
+DB.questData = data(DB.questData)
+DB.npcData = data(DB.npcData)
+DB.objectData = data(DB.objectData)
+DB.itemData = data(DB.itemData)
+
+local function apply(name, fixes, noOverwrite, noNew)
+    if type(fixes) ~= "table" then return end
+    local t = DB[name]
+    for id, d in pairs(fixes) do
+        if not t[id] and not noNew then t[id] = {} end
+        if t[id] then
+            for k, v in pairs(d) do
+                if not noOverwrite or t[id][k] == nil then t[id][k] = v end
+            end
+        end
+    end
+end
+local function call(mod, fn)
+    local m = modules[mod]
+    if not m or type(m[fn]) ~= "function" then io.stderr:write("aviso: falta " .. mod .. ":" .. fn .. "\n"); return nil end
+    local ok, r = pcall(m[fn], m)
+    if not ok then io.stderr:write("aviso: " .. mod .. ":" .. fn .. ": " .. tostring(r) .. "\n"); return nil end
+    return r
+end
+
+-- Mismo orden que QuestieCorrections:Initialize en WotLK
+call("QuestieQuestFixes", "LoadMissingQuests")
+apply("questData", call("QuestieClassicQuestReputationFixes", "Load"))
+apply("questData", call("QuestieQuestFixes", "Load"))
+apply("npcData", call("QuestieNPCFixes", "Load"))
+apply("itemData", call("QuestieItemFixes", "Load"))
+apply("objectData", call("QuestieObjectFixes", "Load"))
+apply("questData", call("QuestieTBCQuestFixes", "Load"))
+apply("npcData", call("QuestieTBCNpcFixes", "Load"))
+apply("itemData", call("QuestieTBCItemFixes", "Load"))
+apply("objectData", call("QuestieTBCObjectFixes", "Load"))
+apply("questData", call("QuestieWotlkQuestFixes", "Load"))
+apply("npcData", call("QuestieWotlkNpcFixes", "LoadAutomatics"))
+apply("npcData", call("QuestieWotlkNpcFixes", "Load"))
+apply("itemData", call("QuestieWotlkItemFixes", "Load"))
+apply("objectData", call("QuestieWotlkObjectFixes", "Load"))
+apply("itemData", call("QuestieItemStartFixes", "LoadAutomaticQuestStarts"), true, true)
+for _, c in ipairs(corrections) do
+    local ok, r = pcall(c[2])
+    if ok then apply(c[1], r) end
+end
+
+-- Misiones ocultas
+local hidden = {}
+local function addHidden(t, onlyIfNil)
+    if type(t) ~= "table" then return end
+    for id, v in pairs(t) do
+        if not onlyIfNil or hidden[id] == nil then hidden[id] = v end
+    end
+end
+local QB = modules.QuestieQuestBlacklist
+if QB then
+    if type(QB.Load) == "function" then local ok, r = pcall(QB.Load, QB); if ok then addHidden(r) end end
+    if type(QB.LoadAutoBlacklistWotlk) == "function" then
+        local ok, r = pcall(QB.LoadAutoBlacklistWotlk); if ok then addHidden(r, true) end
+    end
+end
+for _, b in ipairs(blacklists) do
+    if b[1] == "hiddenQuests" then local ok, r = pcall(b[2]); if ok then addHidden(r) end end
+end
+
+-- Facción por el dador (como Questie)
+local QK, NK, OK_, IK = DB.questKeys, DB.npcKeys, DB.objectKeys, DB.itemKeys
+local ALL_ALLIANCE = DB.raceKeys and DB.raceKeys.ALL_ALLIANCE or 1101
+local ALL_HORDE = DB.raceKeys and DB.raceKeys.ALL_HORDE or 690
+for _, q in pairs(DB.questData) do
+    local r = q[QK.requiredRaces]
+    if (not r or r == 0) and q[QK.startedBy] and q[QK.startedBy][1] then
+        local a, h = false, false
+        for _, id in pairs(q[QK.startedBy][1]) do
+            local n = DB.npcData[id]
+            local f = n and n[NK.friendlyToFaction]
+            if f == "H" then h = true elseif f == "A" then a = true elseif f == "AH" then a, h = true, true end
+        end
+        if a ~= h then q[QK.requiredRaces] = a and ALL_ALLIANCE or ALL_HORDE end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Zonas de Questie (AreaTable) -> mapa de 3.3.5 (GetCurrentMapAreaID*10 + piso)
+---------------------------------------------------------------------------
+local Z = ZoneDB.private
+local mapKeyCache = {}
+local function MapKey(areaId)
+    if mapKeyCache[areaId] ~= nil then return mapKeyCache[areaId] or nil end
+    local a = areaId
+    if Z.subZoneToParentZone and Z.subZoneToParentZone[a] then a = Z.subZoneToParentZone[a] end
+    local ui = Z.areaIdToUiMapId and Z.areaIdToUiMapId[a]
+    local md = ui and QuestieCompat.UiMapData[ui]
+    local key = md and md.mapID and md.mapID > 0 and math.floor(md.mapID * 10 + 0.5) or false
+    mapKeyCache[areaId] = key
+    return key or nil
+end
+
+-- Lugares: { [mapKey] = { x1, y1, x2, y2, ... } } con x, y en 0-1000
+local function Spawns(sp)
+    if type(sp) ~= "table" then return nil end
+    local out, any = {}, false
+    for zone, list in pairs(sp) do
+        local key = MapKey(zone)
+        if key and type(list) == "table" then
+            local t = out[key] or {}
+            for _, c in ipairs(list) do
+                local x, y = c[1], c[2]
+                if type(x) == "number" and type(y) == "number" and x >= 0 and y >= 0 then
+                    t[#t + 1] = math.floor(x * 10 + 0.5)
+                    t[#t + 1] = math.floor(y * 10 + 0.5)
+                end
+            end
+            if #t > 0 then out[key] = t; any = true end
+        end
+    end
+    return any and out or nil
+end
+
+---------------------------------------------------------------------------
+-- Qué se exporta
+---------------------------------------------------------------------------
+local needNpc, needObj, needItem = {}, {}, {}
+local function ids(t, into)
+    if type(t) ~= "table" then return nil end
+    local r = {}
+    for _, id in pairs(t) do
+        if type(id) == "number" then r[#r + 1] = id; if into then into[id] = true end end
+    end
+    table.sort(r)
+    return #r > 0 and r or nil
+end
+local function objIds(list, into)
+    if type(list) ~= "table" then return nil end
+    local r = {}
+    for _, o in pairs(list) do
+        local id = type(o) == "table" and o[1] or o
+        if type(id) == "number" then r[#r + 1] = id; into[id] = true end
+    end
+    return #r > 0 and r or nil
+end
+
+local Lq = l10n.questLookup and l10n.questLookup.esES or {}
+local Ln = l10n.npcNameLookup and l10n.npcNameLookup.esES or {}
+local Lo = l10n.objectLookup and l10n.objectLookup.esES or {}
+local Li = l10n.itemLookup and l10n.itemLookup.esES or {}
+
+local quests, nq = {}, 0
+for id, q in pairs(DB.questData) do
+    if not hidden[id] and type(q[QK.name]) == "string" then
+        local st, en, ob = q[QK.startedBy] or {}, q[QK.finishedBy] or {}, q[QK.objectives] or {}
+        local kc = {}
+        if type(ob[5]) == "table" then
+            for _, k in pairs(ob[5]) do
+                if type(k) == "table" and type(k[1]) == "table" then
+                    for _, n in pairs(k[1]) do if type(n) == "number" then kc[#kc + 1] = n end end
+                end
+            end
+        end
+        local oN = objIds(ob[1], needNpc) or {}
+        for _, n in ipairs(kc) do oN[#oN + 1] = n; needNpc[n] = true end
+        local es = Lq[id]
+        local text = es and es[3] and es[3][1] or (q[QK.objectivesText] and q[QK.objectivesText][1])
+        if type(text) == "string" and #text > 220 then text = text:sub(1, 217) .. "..." end
+        quests[id] = {
+            name = es and es[1] or q[QK.name],
+            lvl = q[QK.questLevel], min = q[QK.requiredLevel],
+            races = q[QK.requiredRaces], classes = q[QK.requiredClasses],
+            sN = ids(st[1], needNpc), sO = ids(st[2], needObj), sI = ids(st[3], needItem),
+            eN = ids(en[1], needNpc), eO = ids(en[2], needObj),
+            oN = #oN > 0 and oN or nil, oO = objIds(ob[2], needObj), oI = objIds(ob[3], needItem),
+            preG = ids(q[QK.preQuestGroup]), preS = ids(q[QK.preQuestSingle]), excl = ids(q[QK.exclusiveTo]),
+            zone = q[QK.zoneOrSort], skill = type(q[QK.requiredSkill]) == "table" and q[QK.requiredSkill] or nil,
+            rep = q[QK.specialFlags] and (q[QK.specialFlags] % 2 == 1) or nil,
+            text = text,
+        }
+        nq = nq + 1
+    end
+end
+
+-- Objetos de misión: de dónde caen (y esos bichos y objetos también se exportan)
+local items = {}
+for id in pairs(needItem) do
+    local it = DB.itemData[id]
+    if it then
+        items[id] = {
+            name = Li[id] or it[IK.name],
+            nD = ids(it[IK.npcDrops], needNpc), oD = ids(it[IK.objectDrops], needObj),
+            vD = ids(it[IK.vendors], needNpc), sQ = it[IK.startQuest],
+        }
+    end
+end
+
+local npcs = {}
+for id in pairs(needNpc) do
+    local n = DB.npcData[id]
+    if n then
+        local es = Ln[id]
+        npcs[id] = { name = es and es[1] or n[NK.name], sub = es and es[2] or n[NK.subName],
+            lmin = n[NK.minLevel], lmax = n[NK.maxLevel], sp = Spawns(n[NK.spawns]) }
+    end
+end
+local objs = {}
+for id in pairs(needObj) do
+    local o = DB.objectData[id]
+    if o then objs[id] = { name = Lo[id] or o[OK_.name], sp = Spawns(o[OK_.spawns]) } end
+end
+
+---------------------------------------------------------------------------
+-- Escritura (Lua compacto)
+---------------------------------------------------------------------------
+local function S(v)
+    if type(v) == "string" then return string.format("%q", v):gsub("\\\n", "\\n") end
+    if type(v) == "number" then return tostring(v) end
+    if type(v) == "boolean" then return v and "true" or "false" end
+    if v == nil then return "nil" end
+    error("tipo " .. type(v))
+end
+local function L(t) -- lista de números
+    if not t then return "nil" end
+    local r = {}
+    for i, v in ipairs(t) do r[i] = tostring(v) end
+    return "{" .. table.concat(r, ",") .. "}"
+end
+local function SP(sp)
+    if not sp then return "nil" end
+    local keys = {}
+    for k in pairs(sp) do keys[#keys + 1] = k end
+    table.sort(keys)
+    local r = {}
+    for _, k in ipairs(keys) do r[#r + 1] = "[" .. k .. "]=" .. L(sp[k]) end
+    return "{" .. table.concat(r, ",") .. "}"
+end
+local function sorted(t)
+    local k = {}
+    for id in pairs(t) do k[#k + 1] = id end
+    table.sort(k)
+    return k
+end
+local HEAD = "-- Generado por herramientas/questie/build.lua a partir de Questie-335 (GPLv3). No editar a mano.\n"
+
+local f = assert(io.open(OUT .. "/Quests.lua", "w"))
+f:write(HEAD, "local Q = {}\nForeverHUDQuestsDB.quests = Q\n")
+-- campos: 1 nombre, 2 nivel, 3 nivel mínimo, 4 razas, 5 clases, 6 dadores (pnj), 7 dadores (objeto),
+-- 8 dadores (ítem), 9 entrega (pnj), 10 entrega (objeto), 11 objetivo pnj, 12 objetivo objeto,
+-- 13 objetivo ítem, 14 previas (todas), 15 previa (alguna), 16 excluyentes, 17 zona, 18 profesión {id, nivel},
+-- 19 repetible, 20 texto
+for _, id in ipairs(sorted(quests)) do
+    local q = quests[id]
+    local sk = q.skill and ("{" .. S(q.skill[1]) .. "," .. S(q.skill[2]) .. "}") or "nil"
+    f:write("Q[", id, "]={", S(q.name), ",", S(q.lvl), ",", S(q.min), ",", S(q.races), ",", S(q.classes), ",",
+        L(q.sN), ",", L(q.sO), ",", L(q.sI), ",", L(q.eN), ",", L(q.eO), ",", L(q.oN), ",", L(q.oO), ",", L(q.oI), ",",
+        L(q.preG), ",", L(q.preS), ",", L(q.excl), ",", S(q.zone), ",", sk, ",", S(q.rep), ",", S(q.text), "}\n")
+end
+f:close()
+
+f = assert(io.open(OUT .. "/Npcs.lua", "w"))
+f:write(HEAD, "local N = {}\nForeverHUDQuestsDB.npcs = N\n-- campos: 1 nombre, 2 subtítulo, 3 nivel mín, 4 nivel máx, 5 lugares { [mapa*10+piso] = { x, y, ... } (0-1000) }\n")
+local nn = 0
+for _, id in ipairs(sorted(npcs)) do
+    local n = npcs[id]
+    f:write("N[", id, "]={", S(n.name), ",", S(n.sub), ",", S(n.lmin), ",", S(n.lmax), ",", SP(n.sp), "}\n")
+    nn = nn + 1
+end
+f:close()
+
+f = assert(io.open(OUT .. "/Objects.lua", "w"))
+f:write(HEAD, "local O = {}\nForeverHUDQuestsDB.objects = O\n-- campos: 1 nombre, 2 lugares\n")
+local no = 0
+for _, id in ipairs(sorted(objs)) do
+    f:write("O[", id, "]={", S(objs[id].name), ",", SP(objs[id].sp), "}\n")
+    no = no + 1
+end
+f:close()
+
+f = assert(io.open(OUT .. "/Items.lua", "w"))
+f:write(HEAD, "local I = {}\nForeverHUDQuestsDB.items = I\n-- campos: 1 nombre, 2 cae de pnj, 3 cae de objeto, 4 lo venden, 5 empieza misión\n")
+local ni = 0
+for _, id in ipairs(sorted(items)) do
+    local it = items[id]
+    f:write("I[", id, "]={", S(it.name), ",", L(it.nD), ",", L(it.oD), ",", L(it.vD), ",", S(it.sQ), "}\n")
+    ni = ni + 1
+end
+f:close()
+
+local nh = 0
+for _ in pairs(hidden) do nh = nh + 1 end
+print(string.format("misiones %d (ocultas %d), pnj %d, objetos %d, ítems %d", nq, nh, nn, no, ni))

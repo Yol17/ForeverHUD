@@ -595,11 +595,16 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 | Paso | Qué | Estado |
 |---|---|---|
 | 10.1 | Un solo mapa en ventana con la vista de misiones de Blizzard (es casi su dibujo), sin fondo negro, movible, Ctrl + rueda para el tamaño, deja caminar | **hecho, v1.34.0** (falta probar) |
-| 10.2 | Base de datos de pfQuest en un addon aparte (LoadOnDemand), como el BiS | |
-| 10.3 | En el mapa: ! para tomar, ? para entregar, puntos de los objetivos, con tooltips | |
+| 10.2 | Base de datos de misiones en un addon aparte (LoadOnDemand), como el BiS: **Questie-335** en vez de pfQuest | **hecho, v1.35.0** |
+| 10.3 | En el mapa: ! para tomar, ? para entregar, puntos de los objetivos, con tooltips | **hecho, v1.35.0** (falta probar) |
 | 10.4 | Lista: misiones disponibles cerca, minimapa y filtros | |
 
 **10.1 (v1.34.0), `WorldMap.lua`, `worldmap.single`:** se fuerza la vista grande con lista (`WorldMap_ToggleSizeUp` + `WorldMapFrame_SetQuestMapView` aunque la zona no tenga misiones) y después se la hace ventana: `UIPanelLayout-enabled` en false (ya no es panel de pantalla completa: `ShowUIPanel` solo lo muestra), padre `UIParent`, 1024 x 768 con escala `winScale` (0,72), posición guardada en `winPos`, sin `BlackoutWorld`, `EnableKeyboard(false)` para poder caminar, en `UISpecialFrames` para cerrar con Esc, sin los botones de agrandar/achicar. Barra de arrastre arriba (Ctrl + rueda cambia el tamaño). `SetupFullscreenScale` del `OnShow` de Blizzard se pisa en nuestro `OnShow`.
+
+**10.2 y 10.3 (v1.35.0):** al revisar pfQuest se vio que el original no trae Rasganorte y que pfQuest Reforged lo completa con datos de Questie (GPL) y solo en inglés; el usuario aprobó usar **Questie-335** (https://github.com/corang/questie): base completa de WotLK + nombres esES. Licencia: el equipo de Questie acepta forks/copias bajo GPLv3 y pide no usar su nombre ni logo (LICENSE.md de Questie/Questie).
+- `ForeverHUD_Quests` (addon nuevo, LoadOnDemand, GPLv3 con `gpl-3.0.md` y `Questie-LICENSE.md`): `Quests.lua`, `Npcs.lua`, `Objects.lua`, `Items.lua` (~3,6 MB de archivo, ~17 MB en memoria; solo se carga al abrir el mapa). Se generan con `herramientas/questie/build.lua` (lua5.1): carga los archivos de Questie con un entorno simulado, aplica las correcciones en el orden de `QuestieCorrections:Initialize` para WotLK (classic, tbc, wotlk, `Compat/Corrections.lua`), las listas negras y la facción por el dador, y exporta solo los PNJ/objetos/ítems que usan las misiones. Lugares por mapa con clave `GetCurrentMapAreaID()*10 + piso` (zona de Questie -> `subZoneToParentZone` -> `areaIdToUiMapId` -> `UiMapData[ui].mapID`), coordenadas 0-1000. Revisión de Questie usada: 4c5e04d (08/02/2026). 7724 misiones (1503 ocultas), 10827 PNJ, 1489 objetos, 3226 ítems.
+- `UI/QuestPins.lua` (`quests`): proveedor de marcas de `H.Map`. ! (`GossipFrame\AvailableQuestIcon`) donde hay dadores con misiones disponibles (nivel, raza y clase con `bit.band`, previas `preQuestGroup`/`preQuestSingle`, excluyentes, sin las de profesión; grises opcionales), ? (`ActiveQuestIcon`) en las entregas de tus misiones completas, y puntos (`Media\Dot.tga`, nuevo) en los objetivos de las incompletas (rojo bichos, azul objetos, naranja de dónde cae el ítem; hasta 40 por objetivo). Misiones hechas: `QueryQuestsCompleted` / `QUEST_QUERY_COMPLETE` + `GetQuestReward` hookeado. Página de configuración "Misiones en el mapa".
+- Pendiente 10.4: disponibles cerca en la lista, minimapa, filtros.
 
 ### Cómo quedó el 9.1 (v1.26.0)
 

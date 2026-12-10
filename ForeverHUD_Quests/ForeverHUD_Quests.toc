@@ -1,0 +1,13 @@
+## Interface: 30300
+## Title: |cffe6c34cForever|rHUD |cff999999- Misiones|r
+## Notes: Base de datos de misiones (dadores, entregas y objetivos) para el mapa de ForeverHUD. Datos de Questie-335 (GPLv3), en español. Se carga sola cuando hace falta.
+## Author: Yoel
+## Version: 1.0.0
+## Dependencies: ForeverHUD
+## LoadOnDemand: 1
+
+Init.lua
+Quests.lua
+Npcs.lua
+Objects.lua
+Items.lua

@@ -1,0 +1,16 @@
+ForeverHUD_Quests - base de datos de misiones para el mapa de ForeverHUD
+
+Que es
+  Dadores de misiones, a quien se entregan y donde estan los objetivos (bichos,
+  objetos y de donde caen los items) de todas las misiones de WotLK 3.3.5a, con
+  los nombres en espanol. ForeverHUD la carga sola cuando la necesita.
+
+De donde salen los datos
+  De Questie-335 (https://github.com/corang/questie), con las mismas correcciones
+  que aplica Questie para WotLK. Se regeneran con herramientas/questie/build.lua
+  del repositorio de ForeverHUD.
+
+Licencia
+  Esta carpeta (y solo esta carpeta) se distribuye bajo la GNU GPL v3, como los
+  datos de Questie de los que deriva: ver gpl-3.0.md y Questie-LICENSE.md.
+  No es Questie ni esta hecha por el equipo de Questie.
