@@ -386,30 +386,19 @@ local toggle
 local Apply
 local function ToggleButton()
     if toggle or not CharacterFrame then return toggle end
-    -- Pestañita colgada del borde derecho (como las de spec de Blizzard):
-    -- del panel cuando está plegada, de la columna cuando está abierta
+    -- Botón de Blizzard al lado de la X (el de achicar/agrandar del mapa)
     toggle = CreateFrame("Button", "ForeverHUDCharacterStatsToggle", PaperDollFrame)
-    toggle:SetWidth(28)
-    toggle:SetHeight(40)
-    toggle:SetBackdrop({
-        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        tile = true, tileSize = 16, edgeSize = 12,
-        insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    toggle:SetBackdropColor(0.08, 0.06, 0.03, 0.95)
-    toggle:SetBackdropBorderColor(0.8, 0.65, 0.3)
-    toggle.arrow = toggle:CreateTexture(nil, "ARTWORK")
-    toggle.arrow:SetWidth(24)
-    toggle.arrow:SetHeight(24)
-    toggle.arrow:SetPoint("CENTER", toggle, "CENTER", 0, 0)
-    local hl = toggle:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetTexture("Interface\\Buttons\\UI-Common-MouseHilight")
-    hl:SetBlendMode("ADD")
-    hl:SetPoint("TOPLEFT", 3, -3)
-    hl:SetPoint("BOTTOMRIGHT", -3, 3)
-    toggle:SetFrameStrata("HIGH")
-    toggle:SetFrameLevel(60)
+    toggle:SetWidth(32)
+    toggle:SetHeight(32)
+    toggle:SetHighlightTexture("Interface\Buttons\UI-Panel-MinimizeButton-Highlight", "ADD")
+    local close = CharacterFrameCloseButton
+    if close then
+        toggle:SetPoint("RIGHT", close, "LEFT", 8, 0)
+    else
+        toggle:SetPoint("TOPRIGHT", CharacterFrame, "TOPRIGHT", -56, -8)
+    end
+    toggle:SetFrameStrata(CharacterFrame:GetFrameStrata())
+    toggle:SetFrameLevel((close and close:GetFrameLevel() or CharacterFrame:GetFrameLevel()) + 1)
     toggle:SetScript("OnClick", function()
         DB().collapsed = not DB().collapsed
         PlaySound("igMainMenuOptionCheckBoxOn")
@@ -427,15 +416,11 @@ end
 
 local function PaintToggle()
     if not toggle then return end
-    -- desplegada: flecha a la izquierda (plegar); plegada: a la derecha (mostrar)
-    local base = DB().collapsed and "Interface\\Buttons\\UI-SpellbookIcon-NextPage-" or "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-"
-    toggle.arrow:SetTexture(base .. "Up")
-    toggle:ClearAllPoints()
-    if side and side:IsShown() then
-        toggle:SetPoint("LEFT", side, "TOPRIGHT", -8, -56)
-    else
-        toggle:SetPoint("LEFT", CharacterFrame, "TOPRIGHT", -38, -56)
-    end
+    -- abierta: botón de achicar; plegada: botón de agrandar
+    local base = DB().collapsed and "Interface\Buttons\UI-Panel-BiggerButton-" or "Interface\Buttons\UI-Panel-SmallerButton-"
+    toggle:SetNormalTexture(base .. "Up")
+    toggle:SetPushedTexture(base .. "Down")
+    toggle:SetDisabledTexture(base .. "Disabled")
 end
 
 -- Botón BiS abajo de la columna (con la columna apagada, arriba del modelo)
@@ -470,13 +455,8 @@ local function PlaceBiS()
         bisBtn:SetPoint("BOTTOM", side, "BOTTOM", 0, 16)
         bisBtn:SetFrameLevel(side:GetFrameLevel() + 5)
     elseif toggle and toggle:IsShown() then
-        -- plegada: otra pestañita colgada, debajo de la flecha
-        bisBtn:SetParent(PaperDollFrame)
-        bisBtn:SetFrameStrata("HIGH")
-        bisBtn:SetWidth(40)
-        bisBtn:SetText("BiS")
-        bisBtn:SetPoint("TOPLEFT", toggle, "BOTTOMLEFT", 0, -6)
-        bisBtn:SetFrameLevel(60)
+        -- plegada: sin botón (queda en la columna)
+        bisBtn:Hide()
         return
     else
         bisBtn:SetParent(PaperDollFrame)
@@ -505,7 +485,7 @@ Apply = function()
     if toggle and hasSide then PaintToggle() end
     if DB().bisButton then
         local b = BiSButton()
-        if b then PlaceBiS(); b:Show() end
+        if b then b:Show(); PlaceBiS() end
     elseif bisBtn then
         bisBtn:Hide()
     end
