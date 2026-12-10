@@ -390,7 +390,7 @@ local function ToggleButton()
     toggle = CreateFrame("Button", "ForeverHUDCharacterStatsToggle", PaperDollFrame)
     toggle:SetWidth(32)
     toggle:SetHeight(32)
-    toggle:SetHighlightTexture("Interface\Buttons\UI-Panel-MinimizeButton-Highlight", "ADD")
+    toggle:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
     local close = CharacterFrameCloseButton
     if close then
         toggle:SetPoint("RIGHT", close, "LEFT", 8, 0)
@@ -417,10 +417,18 @@ end
 local function PaintToggle()
     if not toggle then return end
     -- abierta: botón de achicar; plegada: botón de agrandar
-    local base = DB().collapsed and "Interface\Buttons\UI-Panel-BiggerButton-" or "Interface\Buttons\UI-Panel-SmallerButton-"
+    local base = DB().collapsed and "Interface\\Buttons\\UI-Panel-BiggerButton-" or "Interface\\Buttons\\UI-Panel-SmallerButton-"
     toggle:SetNormalTexture(base .. "Up")
     toggle:SetPushedTexture(base .. "Down")
     toggle:SetDisabledTexture(base .. "Disabled")
+    -- Si el cliente no tiene esas texturas, las flechas del libro de hechizos
+    local t = toggle:GetNormalTexture()
+    if not t or not t:GetTexture() then
+        base = DB().collapsed and "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-" or "Interface\\Buttons\\UI-SpellbookIcon-NextPage-"
+        toggle:SetNormalTexture(base .. "Up")
+        toggle:SetPushedTexture(base .. "Down")
+        toggle:SetDisabledTexture(base .. "Disabled")
+    end
 end
 
 -- Botón BiS abajo de la columna (con la columna apagada, arriba del modelo)

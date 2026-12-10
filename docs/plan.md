@@ -570,6 +570,7 @@ Regla: **el diseño de Blizzard no se toca** salvo que el usuario lo pida; en ca
 - Las pestañas de spec de Blizzard (`PlayerSpecTab1`, las demás cuelgan de esa) se corren al borde derecho de la columna y vuelven a su lugar al plegarla.
 - **v1.31.2** (captura: "pasa algo parecido acá con la flecha, la cambiaría de lugar y podría ser más estética"): la flecha de la columna de talentos pasa a ser la misma pestañita colgada que la del personaje, debajo de la última pestaña de spec de Blizzard (si no hay, a la altura de arriba del borde).
 - **v1.31.3** (captura de las dos ventanas: "no me convence la flecha; no pondría el botón BiS cuando el menú está plegado"): en las dos ventanas el plegado pasa a ser el botón de Blizzard de achicar/agrandar (`UI-Panel-SmallerButton` / `UI-Panel-BiggerButton`, como el del mapa), pegado a la izquierda de la X. Con la columna plegada no hay botón BiS (solo está abajo de la columna abierta).
+- **v1.31.4** (el usuario no veía el botón: "¿cómo se abre el menú?"): las rutas de textura del botón de plegar estaban con barras simples (`"Interface\Buttons\..."` quedó sin escapar al generar el código) y el botón salía invisible. Arreglado en los dos archivos; si el cliente no tuviera `UI-Panel-SmallerButton/BiggerButton`, usa las flechas del libro de hechizos.
 - La opción C (libro de hechizos con buscador, solo último rango y aviso de lo que falta entrenar) queda para cuando el usuario la pida.
 
 ### Cómo quedó el 9.1 (v1.26.0)
