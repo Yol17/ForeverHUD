@@ -541,14 +541,14 @@ Regla: **el diseño de Blizzard no se toca** salvo que el usuario lo pida; en ca
 | 9.R | Volver al aspecto de Blizzard con los plus prendidos | **hecho, v1.29.0** (falta probar) |
 | 9.5a | Personaje (C): equipo, reputación, monedas | **terminado y probado, v1.32.5** |
 | 9.5b | Hechizos, talentos y glifos (P, N) | **talentos terminados y probados, v1.32.5** (el usuario lo dio por cerrado el 09/12); libro de hechizos (opción C) sin pedir |
-| 9.5c | Profesiones e instructores | **ventana más alta, v1.33.1** (falta probar); instructor (D) sin pedir |
-| 9.5d | Misiones, diálogos y cartas | |
-| 9.5e | Social (amigos, hermandad, banda) | |
-| 9.5f | Buscador de grupo y JcJ | |
-| 9.5g | Vendedor, correo, subasta y comercio | |
-| 9.5h | Logros e inspeccionar | |
-| 9.5i | Menú Esc, opciones, atajos y macros | |
-| 9.5j | Minimapa, chat, botones y mapa del mundo | |
+| 9.5c | Profesiones e instructores | **ventana más alta, v1.33.1** (cerrado así) |
+| 9.5d | Misiones, diálogos y cartas | quedan como están (pedido del usuario el 09/12) |
+| 9.5e | Social (amigos, hermandad, banda) | quedan como están (pedido del usuario el 09/12) |
+| 9.5f | Buscador de grupo y JcJ | quedan como están (pedido del usuario el 09/12) |
+| 9.5g | Vendedor, correo, subasta y comercio | quedan como están (pedido del usuario el 09/12) |
+| 9.5h | Logros e inspeccionar | quedan como están (pedido del usuario el 09/12) |
+| 9.5i | Menú Esc, opciones, atajos y macros | quedan como están (pedido del usuario el 09/12) |
+| 9.5j | Minimapa, chat, botones y mapa del mundo | quedan como están (pedido del usuario el 09/12) |
 
 **Cómo quedó el 9.R (v1.29.0):**
 - Botones: `buttons.style` (apagado) separa el borde dorado y el ícono recortado; con el estilo apagado los botones de Blizzard igual tienen color por rango y recurso, atajos cortos y números de cooldown (`enabled`).
@@ -587,6 +587,19 @@ Regla: **el diseño de Blizzard no se toca** salvo que el usuario lo pida; en ca
 - Precios: WoW no da el precio de compra sin el vendedor abierto; en `MERCHANT_SHOW/UPDATE` se anota `precio / cantidad` de lo que se paga con oro en `tradeskill.prices[itemID]` (cuenta entera). Si falta el precio de algún material, la receta no muestra costo.
 - **v1.33.1** (el usuario: "hiciste cambios con los que el juego ya cuenta; lo único que buscaba era que se pueda ver todo más claro, menos compacto"): error de las maquetas, se marcaron como nuevas cosas de Blizzard (`[n]`, buscador, "Tengo materiales", cooldown en el detalle). Se sacó todo lo de la A (costo y cooldown en la lista, precios de vendedor). Ahora `tradeskill.tall`: la ventana de Blizzard 144 px más alta: la lista pasa de 8 a 13 filas (se crean `TradeSkillSkill9..13` con `TradeSkillSkillButtonTemplate` y se sube `TRADE_SKILLS_DISPLAYED`), la barra horizontal y el detalle bajan 80, el detalle crece 64, Crear y Salir bajan 144; el hueco entre las esquinas de arriba (256) y las de abajo se rellena con la franja 236-250 de `UI-ClassTrainer-TopLeft/TopRight`. **Regla para maquetas:** antes de marcar algo como nuevo, revisar en la fuente de Blizzard 3.3.5 que el juego no lo tenga.
 - Fuente de Blizzard 3.3.5 para consultar: repo `wowgaming/3.3.5-interface-files` (FrameXML y Blizzard_*).
+
+### Etapa 10: mapa del mundo con misiones (estilo Mapster + Questie)
+
+Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es el mapa del mundo "con las misiones, muy similar a Mapster y Questie". Le molestaban las franjas negras del mapa grande y el botón suelto del chico. Dibujó en Paint su diseño: mapa arriba a la izquierda, misiones a la derecha (en recuadros), abajo a la izquierda casillas de objetos y la recompensa, abajo al centro la descripción. Eligió la opción 3 (Questie completo) y pidió que el mapa grande y el chico sean uno solo y que se pueda usar caminando. Base de datos: **pfQuest** (versión 3.3.5, con nombres en español, licencia MIT; Questie-335 es GPL). Maqueta aprobada: `Maqueta mapa.html` (hecha con su captura).
+
+| Paso | Qué | Estado |
+|---|---|---|
+| 10.1 | Un solo mapa en ventana con la vista de misiones de Blizzard (es casi su dibujo), sin fondo negro, movible, Ctrl + rueda para el tamaño, deja caminar | **hecho, v1.34.0** (falta probar) |
+| 10.2 | Base de datos de pfQuest en un addon aparte (LoadOnDemand), como el BiS | |
+| 10.3 | En el mapa: ! para tomar, ? para entregar, puntos de los objetivos, con tooltips | |
+| 10.4 | Lista: misiones disponibles cerca, minimapa y filtros | |
+
+**10.1 (v1.34.0), `WorldMap.lua`, `worldmap.single`:** se fuerza la vista grande con lista (`WorldMap_ToggleSizeUp` + `WorldMapFrame_SetQuestMapView` aunque la zona no tenga misiones) y después se la hace ventana: `UIPanelLayout-enabled` en false (ya no es panel de pantalla completa: `ShowUIPanel` solo lo muestra), padre `UIParent`, 1024 x 768 con escala `winScale` (0,72), posición guardada en `winPos`, sin `BlackoutWorld`, `EnableKeyboard(false)` para poder caminar, en `UISpecialFrames` para cerrar con Esc, sin los botones de agrandar/achicar. Barra de arrastre arriba (Ctrl + rueda cambia el tamaño). `SetupFullscreenScale` del `OnShow` de Blizzard se pisa en nuestro `OnShow`.
 
 ### Cómo quedó el 9.1 (v1.26.0)
 

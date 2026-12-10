@@ -31,6 +31,9 @@ H.defaults.worldmap = {
     fade = false,       -- transparente al moverte
     fadeAlpha = 0.55,
     bigScale = 1,       -- tamaño del mapa grande (1 = el de Blizzard)
+    single = true,      -- v1.34.0: un solo mapa en ventana (sin grande/chico), con la lista de misiones
+    winScale = 0.72,    -- tamaño de esa ventana
+    winPos = nil,       -- { punto, punto de UIParent, x, y }
     pins = {},          -- proveedores apagados (clave = false)
     notes = {},         -- tus notas: ["mapa:piso"] = { { x, y, texto }, ... }
 }
@@ -291,8 +294,88 @@ local function IsSmall()
     return WORLDMAP_SETTINGS and WORLDMAP_WINDOWED_SIZE and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE
 end
 
+---------------------------------------------------------------------------
+-- Mapa único en ventana (v1.34.0, etapa 10.1)
+-- Se usa la vista grande de Blizzard con la lista de misiones (mapa arriba a
+-- la izquierda, misiones a la derecha, objetivos y recompensa abajo a la
+-- izquierda, descripción abajo), pero como ventana: sin el fondo negro, se
+-- mueve arrastrando la barra de arriba, se agranda o achica con Ctrl + rueda,
+-- y deja caminar con el mapa abierto. No hay más mapa chico.
+---------------------------------------------------------------------------
+local handle
+local function SavePos()
+    local p, _, rp, x, y = WorldMapFrame:GetPoint(1)
+    if p then DB().winPos = { p, rp, x, y } end
+end
+
+local function Handle()
+    if handle or not WorldMapPositioningGuide then return end
+    handle = CreateFrame("Frame", nil, WorldMapFrame)
+    handle:SetPoint("TOPLEFT", WorldMapPositioningGuide, "TOPLEFT", 10, 0)
+    handle:SetPoint("TOPRIGHT", WorldMapPositioningGuide, "TOPRIGHT", -60, 0)
+    handle:SetHeight(28)
+    handle:SetFrameLevel(WorldMapFrame:GetFrameLevel() + 30)
+    handle:EnableMouse(true)
+    handle:EnableMouseWheel(true)
+    handle:RegisterForDrag("LeftButton")
+    handle:SetScript("OnDragStart", function() WorldMapFrame:StartMoving() end)
+    handle:SetScript("OnDragStop", function()
+        WorldMapFrame:StopMovingOrSizing()
+        SavePos()
+    end)
+    handle:SetScript("OnMouseWheel", function(_, d)
+        if not IsControlKeyDown() then return end
+        local s = DB().winScale or 0.72
+        s = max(0.4, min(1.2, s + d * 0.04))
+        DB().winScale = s
+        WorldMapFrame:SetScale(s)
+    end)
+    handle:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Mapa del mundo", 1, 0.82, 0)
+        GameTooltip:AddLine("Arrastrá para moverlo. Ctrl + rueda del mouse: más grande o más chico.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    handle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+local guard
+local function ApplyWindow()
+    local f = WorldMapFrame
+    if not f or not DB().single or guard then return end
+    guard = true
+    -- siempre la vista con la lista de misiones
+    if WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE and WorldMap_ToggleSizeUp then
+        SetCVar("miniWorldMap", 0)
+        WorldMap_ToggleSizeUp()
+    end
+    if WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size == WORLDMAP_FULLMAP_SIZE and WorldMapFrame_SetQuestMapView then
+        WorldMapFrame_SetQuestMapView()
+    end
+    -- ventana: no pantalla completa, sin fondo negro, deja caminar
+    f:SetAttribute("UIPanelLayout-enabled", false)
+    f:SetParent(UIParent)
+    f:ClearAllPoints()
+    f:SetWidth(1024)
+    f:SetHeight(768)
+    local p = DB().winPos
+    if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end
+    f:SetScale(DB().winScale or 0.72)
+    f:SetMovable(true)
+    f:SetClampedToScreen(true)
+    f:EnableKeyboard(false)
+    f:EnableMouse(true)
+    if BlackoutWorld then BlackoutWorld:Hide() end
+    if WorldMapFrameSizeDownButton then WorldMapFrameSizeDownButton:Hide() end
+    if WorldMapFrameSizeUpButton then WorldMapFrameSizeUpButton:Hide() end
+    Handle()
+    guard = false
+end
+
 local function ApplyScale()
-    if not WorldMapFrame or InCombatLockdown() then return end
+    if not WorldMapFrame then return end
+    if DB().single then ApplyWindow(); return end
+    if InCombatLockdown() then return end
     -- 1.28.3: vuelve al tamaño de Blizzard (achicarlo rompía las zonas de
     -- misión y la lista de misiones); quien lo quiera más chico usa la barra
     if not DB().scaleReset then DB().scaleReset = true; DB().bigScale = 1 end
@@ -331,6 +414,13 @@ function F:Create()
     ev:RegisterEvent("WORLD_MAP_UPDATE")
     ev:SetScript("OnEvent", function() M:Refresh() end)
     WorldMapFrame:HookScript("OnShow", function() ApplyScale(); M:Refresh() end)
+    -- Mapa único: se cierra con Esc aunque ya no sea un panel de Blizzard
+    if DB().single then
+        local found
+        for _, n in ipairs(UISpecialFrames) do if n == "WorldMapFrame" then found = true end end
+        if not found then table.insert(UISpecialFrames, "WorldMapFrame") end
+        ApplyWindow()
+    end
     for _, fn in ipairs({ "WorldMapFrame_SetFullMapView", "WorldMapFrame_SetQuestMapView", "WorldMap_ToggleSizeDown",
         "WorldMap_ToggleSizeUp" }) do
         if _G[fn] then hooksecurefunc(fn, function() ApplyScale(); if panel then panel.key = nil end; M:Refresh() end) end
@@ -363,6 +453,16 @@ function F:ConfigPages()
         C:Check(p, 0, y, "Estilo dorado", function() return db().enabled end, Set("enabled"),
             "Panel oscuro con borde dorado en el mapa grande y en el chico. Apagado, vuelve el de Blizzard con /reload.")
         y = y - 26
+        C:Check(p, 0, y, "Un solo mapa en ventana, con la lista de misiones", function() return db().single end, function(v)
+            db().single = v
+            H:Print("el cambio del mapa se ve con /reload.")
+        end, "Mapa, misiones de la zona, objetivos, recompensa y descripción en una ventana que se mueve y deja caminar. " ..
+            "Arrastrá la barra de arriba para moverlo; Ctrl + rueda sobre esa barra para cambiar el tamaño.")
+        y = y - 30
+        C:Slider(p, 20, y, "Tamaño de la ventana del mapa", 0.4, 1.2, 0.02, function() return db().winScale end,
+            function(v) db().winScale = v; if WorldMapFrame and db().single then WorldMapFrame:SetScale(v) end end,
+            function(v) return floor(v * 100 + 0.5) .. "%" end, 180)
+        y = y - 48
         C:Check(p, 0, y, "Coordenadas (tuyas y del cursor)", function() return db().coords end, Set("coords"))
         y = y - 26
         C:Check(p, 0, y, "Transparente mientras caminás", function() return db().fade end, Set("fade"),
