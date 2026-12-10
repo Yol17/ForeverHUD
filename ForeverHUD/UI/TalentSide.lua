@@ -29,7 +29,7 @@ local _, CLASS = UnitClass("player")
 local SIDE_W, ROW, HEAD_STEP, GAP = 214, 14, 20, 6
 local MAX_BUILDS = 6
 
-local side, toggle, heads = nil, nil, {}
+local side, heads = nil, {}
 local specRows, glyphRows, buildRows = {}, {}, {}
 local saveBtn, hint
 
@@ -180,7 +180,7 @@ local MoveSpecTabs
 local function Update()
     if not side or not side:IsShown() then return end
     if MoveSpecTabs then MoveSpecTabs(true) end
-    local y, pad = -16, 14
+    local y, pad = -24, 14
 
     -- Specs
     Place(heads.spec, y, pad)
@@ -452,10 +452,12 @@ end
 -- vez que actualiza las specs: con la columna abierta se la pasa al borde de
 -- la columna.
 local function Follow(tab)
-    if moving or not specShown or not side or not side:IsShown() then return end
+    if moving or not specShown then return end
+    local target = (side and side:IsShown() and side) or (bar and bar:IsShown() and bar)
+    if not target then return end
     moving = true
     tab:ClearAllPoints()
-    tab:SetPoint("TOPLEFT", side, "TOPRIGHT", -6, -40)
+    tab:SetPoint("TOPLEFT", target, "TOPRIGHT", -6, -40)
     moving = false
 end
 
@@ -507,75 +509,34 @@ MoveSpecTabs = function(shown)
     end
 end
 
-local function PaintToggle()
-    if not toggle then return end
-    -- abierta: botón de achicar; plegada: botón de agrandar (los del mapa)
-    local base = DB().collapsed and "Interface\Buttons\UI-Panel-BiggerButton-" or "Interface\Buttons\UI-Panel-SmallerButton-"
-    toggle:SetNormalTexture(base .. "Up")
-    toggle:SetPushedTexture(base .. "Down")
-    toggle:SetFrameStrata("HIGH")
-    toggle:SetFrameLevel(100)
-    toggle:Show()
+local fold, bar
+local function SetCollapsed(v)
+    DB().collapsed = v
+    Apply()
 end
-
--- Si algo falla al dibujarlo, se avisa una vez en el chat (los errores de Lua
--- están ocultos por defecto y así el botón quedaba invisible sin explicación)
-local paintWarned
-local function SafePaint()
-    local ok, err = pcall(PaintToggle)
-    if not ok and not paintWarned then
-        paintWarned = true
-        H:Print("|cffff4040error al dibujar el botón de plegar:|r " .. tostring(err))
+local function FoldParts()
+    if side and not fold then
+        fold = H:FoldButton(side, "Plegar la columna", function() SetCollapsed(true) end)
     end
-end
-
-local function ToggleButton()
-    if toggle or not PlayerTalentFrame then return toggle end
-    -- Botón de Blizzard al lado de la X (el de achicar/agrandar del mapa)
-    toggle = CreateFrame("Button", "ForeverHUDTalentSideToggle", PlayerTalentFrame)
-    toggle:SetWidth(32)
-    toggle:SetHeight(32)
-    toggle:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
-    local close = PlayerTalentFrameCloseButton
-    if close then
-        toggle:SetPoint("RIGHT", close, "LEFT", 8, 0)
-    else
-        toggle:SetPoint("TOPRIGHT", PlayerTalentFrame, "TOPRIGHT", -56, -8)
+    if not bar and PlayerTalentFrame then
+        bar = H:FoldBar(PlayerTalentFrame, PlayerTalentFrame, "Specs y glifos", "Mostrar specs, glifos y builds",
+            function() SetCollapsed(false) end)
     end
-    toggle:SetFrameStrata("HIGH")
-    toggle:SetFrameLevel(100)
-    toggle:SetScript("OnClick", function()
-        DB().collapsed = not DB().collapsed
-        PlaySound("igMainMenuOptionCheckBoxOn")
-        Apply()
-    end)
-    toggle:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(DB().collapsed and "Mostrar specs, glifos y builds" or "Plegar la columna", 1, 0.82, 0)
-        GameTooltip:Show()
-    end)
-    toggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    return toggle
 end
 
 Apply = function()
     if not PlayerTalentFrame then return end
     local on = DB().enabled
     local show = on and not DB().collapsed
-    if on then
-        ToggleButton()
-        toggle:Show()
-    elseif toggle then
-        toggle:Hide()
-    end
     if show then Build() end
+    FoldParts()
     if side then
         if show then side:Show(); Update() else side:Hide() end
     end
-    MoveSpecTabs(show)
-    if on and toggle then SafePaint() end
+    if bar then if on and not show then bar:Show() else bar:Hide() end end
+    MoveSpecTabs(on)
     if type(UIPanelWindows) == "table" and type(UIPanelWindows.PlayerTalentFrame) == "table" then
-        UIPanelWindows.PlayerTalentFrame.width = show and (384 + SIDE_W - 40) or nil
+        UIPanelWindows.PlayerTalentFrame.width = show and (384 + SIDE_W - 40) or (on and (384 + H.FOLD_BAR_W - 40)) or nil
     end
 end
 
@@ -624,7 +585,7 @@ function F:ConfigPages()
             C:Check(p, 0, y, "Columna a la derecha con specs, glifos y builds", function() return DB().enabled end, function(v)
                 DB().enabled = v
                 Apply()
-            end, "La ventana de Blizzard no cambia. Se pliega con el botón de achicar, al lado de la X.")
+            end, "La ventana de Blizzard no cambia. Se pliega con « arriba a la derecha de la columna; plegada queda una barrita que la abre con un clic.")
             y = y - 34
             C:Text(p, 0, y, "|cff999999Builds: clic para cargarla en la vista previa (con los puntos libres), clic derecho para borrarla.|r")
         end } }

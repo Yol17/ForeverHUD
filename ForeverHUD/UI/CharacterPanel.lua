@@ -19,7 +19,7 @@ H.defaults.charpanel = {
     side = true,       -- columna de estadísticas con el marco de Blizzard
     hideBlizzStats = true, -- con la columna, sin el cuadro de estadísticas de abajo (no repetir datos)
     bisButton = true,  -- botón Lista BiS
-    collapsed = false, -- columna plegada (botón de flecha arriba a la derecha del panel)
+    collapsed = false, -- columna plegada (queda una barrita; « la pliega, clic en la barrita la abre)
     closed = {},
 }
 local function DB() return H.db.charpanel end
@@ -252,7 +252,7 @@ local function Layout()
     if not side then return end
     local blizz = not DB().enabled
     local pad = blizz and 14 or 10
-    local y = blizz and -16 or -14
+    local y = blizz and -24 or -22
     for i, sec in ipairs(SECTIONS) do
         local h = heads[i]
         h:ClearAllPoints()
@@ -381,58 +381,20 @@ local function Build()
     Layout()
 end
 
--- Botón de flecha para plegar y desplegar la columna
-local toggle
+-- Plegado (opción 4 de las maquetas): "«" en la columna y barrita al plegar
+local fold, bar
 local Apply
-local function ToggleButton()
-    if toggle or not CharacterFrame then return toggle end
-    -- Botón de Blizzard al lado de la X (el de achicar/agrandar del mapa)
-    toggle = CreateFrame("Button", "ForeverHUDCharacterStatsToggle", PaperDollFrame)
-    toggle:SetWidth(32)
-    toggle:SetHeight(32)
-    toggle:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
-    local close = CharacterFrameCloseButton
-    if close then
-        toggle:SetPoint("RIGHT", close, "LEFT", 8, 0)
-    else
-        toggle:SetPoint("TOPRIGHT", CharacterFrame, "TOPRIGHT", -56, -8)
+local function SetCollapsed(v)
+    DB().collapsed = v
+    Apply()
+end
+local function FoldParts()
+    if side and not fold then
+        fold = H:FoldButton(side, "Plegar la columna", function() SetCollapsed(true) end)
     end
-    toggle:SetFrameStrata("HIGH")
-    toggle:SetFrameLevel(100)
-    toggle:SetScript("OnClick", function()
-        DB().collapsed = not DB().collapsed
-        PlaySound("igMainMenuOptionCheckBoxOn")
-        Apply()
-    end)
-    toggle:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(DB().collapsed and "Mostrar estadísticas" or "Plegar estadísticas", 1, 0.82, 0)
-        GameTooltip:AddLine("Muestra u oculta la columna de la derecha. Plegada, vuelve el cuadro de estadísticas de Blizzard.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    toggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    return toggle
-end
-
-local function PaintToggle()
-    if not toggle then return end
-    -- abierta: botón de achicar; plegada: botón de agrandar (los del mapa)
-    local base = DB().collapsed and "Interface\Buttons\UI-Panel-BiggerButton-" or "Interface\Buttons\UI-Panel-SmallerButton-"
-    toggle:SetNormalTexture(base .. "Up")
-    toggle:SetPushedTexture(base .. "Down")
-    toggle:SetFrameStrata("HIGH")
-    toggle:SetFrameLevel(100)
-    toggle:Show()
-end
-
--- Si algo falla al dibujarlo, se avisa una vez en el chat (los errores de Lua
--- están ocultos por defecto y así el botón quedaba invisible sin explicación)
-local paintWarned
-local function SafePaint()
-    local ok, err = pcall(PaintToggle)
-    if not ok and not paintWarned then
-        paintWarned = true
-        H:Print("|cffff4040error al dibujar el botón de plegar:|r " .. tostring(err))
+    if not bar and PaperDollFrame and CharacterFrame then
+        bar = H:FoldBar(PaperDollFrame, CharacterFrame, "Estadísticas", "Mostrar las estadísticas",
+            function() SetCollapsed(false) end)
     end
 end
 
@@ -467,7 +429,7 @@ local function PlaceBiS()
         bisBtn:SetWidth(SIDE_W - 60)
         bisBtn:SetPoint("BOTTOM", side, "BOTTOM", 0, 16)
         bisBtn:SetFrameLevel(side:GetFrameLevel() + 5)
-    elseif toggle and toggle:IsShown() then
+    elseif bar and bar:IsShown() then
         -- plegada: sin botón (queda en la columna)
         bisBtn:Hide()
         return
@@ -487,15 +449,10 @@ Apply = function()
     local redesign = DB().enabled
     local hasSide = redesign or DB().side
     local wantSide = hasSide and not DB().collapsed
-    if hasSide then
-        ToggleButton()
-        if toggle then toggle:Show() end
-    elseif toggle then
-        toggle:Hide()
-    end
     if wantSide then Build() end
+    FoldParts()
     if side then if wantSide then side:Show(); Layout(); Update() else side:Hide() end end
-    if toggle and hasSide then SafePaint() end
+    if bar then if hasSide and not wantSide then bar:Show() else bar:Hide() end end
     if DB().bisButton then
         local b = BiSButton()
         if b then b:Show(); PlaceBiS() end
@@ -513,7 +470,7 @@ Apply = function()
         CharacterModelFrame:SetHeight(on and 302 or CharacterModelFrame.fhudH)
     end
     if type(UIPanelWindows) == "table" and type(UIPanelWindows.CharacterFrame) == "table" then
-        UIPanelWindows.CharacterFrame.width = wantSide and (384 + SIDE_W - 40) or nil
+        UIPanelWindows.CharacterFrame.width = wantSide and (384 + SIDE_W - 40) or (hasSide and (384 + H.FOLD_BAR_W - 40)) or nil
     end
 end
 
