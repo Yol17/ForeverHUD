@@ -32,7 +32,6 @@ local MAX_BUILDS = 6
 local side, toggle, heads = nil, nil, {}
 local specRows, glyphRows, buildRows = {}, {}, {}
 local saveBtn, hint
-local specTabPoint
 
 ---------------------------------------------------------------------------
 -- Datos
@@ -440,16 +439,59 @@ local Apply
 -- corren a su borde y van arriba de ella; Blizzard a veces las vuelve a
 -- ubicar, así que se reaplica después de cada actualización.
 local specShown = false
+local moving = false
+local function FirstSpecTab()
+    for i = 1, 4 do
+        local t = _G["PlayerSpecTab" .. i]
+        if t and t:IsShown() then return t end
+    end
+    return PlayerSpecTab1
+end
+
+-- Blizzard ubica la primera pestaña visible contra el borde de la ventana cada
+-- vez que actualiza las specs: con la columna abierta se la pasa al borde de
+-- la columna.
+local function Follow(tab)
+    if moving or not specShown or not side or not side:IsShown() then return end
+    moving = true
+    tab:ClearAllPoints()
+    tab:SetPoint("TOPLEFT", side, "TOPRIGHT", -6, -40)
+    moving = false
+end
+
+local hookedTabs = {}
+local function HookTabs()
+    for i = 1, 4 do
+        local t = _G["PlayerSpecTab" .. i]
+        if t and not hookedTabs[t] then
+            hookedTabs[t] = true
+            hooksecurefunc(t, "SetPoint", function(self, _, rel)
+                if moving then return end
+                if rel == PlayerTalentFrame or rel == "PlayerTalentFrame" then
+                    self.fhudHome = { self:GetPoint(1) }
+                    Follow(self)
+                end
+            end)
+        end
+    end
+end
+
 MoveSpecTabs = function(shown)
     specShown = shown
-    local tab = PlayerSpecTab1
+    HookTabs()
+    local tab = FirstSpecTab()
     if not tab then return end
-    if not specTabPoint then specTabPoint = { tab:GetPoint(1) } end
-    tab:ClearAllPoints()
-    if shown and side then
-        tab:SetPoint("TOPLEFT", side, "TOPRIGHT", -6, -40)
-    else
-        tab:SetPoint(unpack(specTabPoint))
+    if not tab.fhudHome then
+        local p, rel, rp, x, y = tab:GetPoint(1)
+        if rel == PlayerTalentFrame then tab.fhudHome = { p, rel, rp, x, y } end
+    end
+    if shown then
+        Follow(tab)
+    elseif tab.fhudHome then
+        moving = true
+        tab:ClearAllPoints()
+        tab:SetPoint(unpack(tab.fhudHome))
+        moving = false
     end
     for i = 1, 4 do
         local t = _G["PlayerSpecTab" .. i]
@@ -467,23 +509,24 @@ end
 
 local function PaintToggle()
     if not toggle then return end
-    -- abierta: botón de achicar; plegada: botón de agrandar (los del mapa).
-    -- Texturas propias del botón (no Set*Texture con ruta), siempre arriba.
+    -- abierta: botón de achicar; plegada: botón de agrandar (los del mapa)
     local base = DB().collapsed and "Interface\Buttons\UI-Panel-BiggerButton-" or "Interface\Buttons\UI-Panel-SmallerButton-"
-    if not toggle.up then
-        toggle.up = toggle:CreateTexture(nil, "ARTWORK")
-        toggle.up:SetAllPoints(toggle)
-        toggle.down = toggle:CreateTexture(nil, "ARTWORK")
-        toggle.down:SetAllPoints(toggle)
-        toggle.down:Hide()
-        toggle:SetScript("OnMouseDown", function(self) self.up:Hide(); self.down:Show() end)
-        toggle:SetScript("OnMouseUp", function(self) self.down:Hide(); self.up:Show() end)
-    end
-    toggle.up:SetTexture(base .. "Up")
-    toggle.down:SetTexture(base .. "Down")
+    toggle:SetNormalTexture(base .. "Up")
+    toggle:SetPushedTexture(base .. "Down")
     toggle:SetFrameStrata("HIGH")
     toggle:SetFrameLevel(100)
     toggle:Show()
+end
+
+-- Si algo falla al dibujarlo, se avisa una vez en el chat (los errores de Lua
+-- están ocultos por defecto y así el botón quedaba invisible sin explicación)
+local paintWarned
+local function SafePaint()
+    local ok, err = pcall(PaintToggle)
+    if not ok and not paintWarned then
+        paintWarned = true
+        H:Print("|cffff4040error al dibujar el botón de plegar:|r " .. tostring(err))
+    end
 end
 
 local function ToggleButton()
@@ -530,7 +573,7 @@ Apply = function()
         if show then side:Show(); Update() else side:Hide() end
     end
     MoveSpecTabs(show)
-    if on and toggle then PaintToggle() end
+    if on and toggle then SafePaint() end
     if type(UIPanelWindows) == "table" and type(UIPanelWindows.PlayerTalentFrame) == "table" then
         UIPanelWindows.PlayerTalentFrame.width = show and (384 + SIDE_W - 40) or nil
     end

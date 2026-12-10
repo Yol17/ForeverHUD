@@ -416,23 +416,24 @@ end
 
 local function PaintToggle()
     if not toggle then return end
-    -- abierta: botón de achicar; plegada: botón de agrandar (los del mapa).
-    -- Texturas propias del botón (no Set*Texture con ruta), siempre arriba.
+    -- abierta: botón de achicar; plegada: botón de agrandar (los del mapa)
     local base = DB().collapsed and "Interface\Buttons\UI-Panel-BiggerButton-" or "Interface\Buttons\UI-Panel-SmallerButton-"
-    if not toggle.up then
-        toggle.up = toggle:CreateTexture(nil, "ARTWORK")
-        toggle.up:SetAllPoints(toggle)
-        toggle.down = toggle:CreateTexture(nil, "ARTWORK")
-        toggle.down:SetAllPoints(toggle)
-        toggle.down:Hide()
-        toggle:SetScript("OnMouseDown", function(self) self.up:Hide(); self.down:Show() end)
-        toggle:SetScript("OnMouseUp", function(self) self.down:Hide(); self.up:Show() end)
-    end
-    toggle.up:SetTexture(base .. "Up")
-    toggle.down:SetTexture(base .. "Down")
+    toggle:SetNormalTexture(base .. "Up")
+    toggle:SetPushedTexture(base .. "Down")
     toggle:SetFrameStrata("HIGH")
     toggle:SetFrameLevel(100)
     toggle:Show()
+end
+
+-- Si algo falla al dibujarlo, se avisa una vez en el chat (los errores de Lua
+-- están ocultos por defecto y así el botón quedaba invisible sin explicación)
+local paintWarned
+local function SafePaint()
+    local ok, err = pcall(PaintToggle)
+    if not ok and not paintWarned then
+        paintWarned = true
+        H:Print("|cffff4040error al dibujar el botón de plegar:|r " .. tostring(err))
+    end
 end
 
 -- Botón BiS abajo de la columna (con la columna apagada, arriba del modelo)
@@ -494,7 +495,7 @@ Apply = function()
     end
     if wantSide then Build() end
     if side then if wantSide then side:Show(); Layout(); Update() else side:Hide() end end
-    if toggle and hasSide then PaintToggle() end
+    if toggle and hasSide then SafePaint() end
     if DB().bisButton then
         local b = BiSButton()
         if b then b:Show(); PlaceBiS() end
