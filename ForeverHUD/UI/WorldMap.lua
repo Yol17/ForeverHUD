@@ -339,11 +339,9 @@ local function Handle()
     handle:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
-local guard
-local function ApplyWindow()
+local guard, warned
+local function ApplyWindowBody()
     local f = WorldMapFrame
-    if not f or not DB().single or guard then return end
-    guard = true
     -- siempre la vista con la lista de misiones
     if WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE and WorldMap_ToggleSizeUp then
         SetCVar("miniWorldMap", 0)
@@ -373,7 +371,18 @@ local function ApplyWindow()
     if WorldMapFrameSizeDownButton then WorldMapFrameSizeDownButton:Hide() end
     if WorldMapFrameSizeUpButton then WorldMapFrameSizeUpButton:Hide() end
     Handle()
+end
+
+-- Siempre con pcall: si algo falla, que no quede trabado (y que se vea el error)
+local function ApplyWindow()
+    if not WorldMapFrame or not DB().single or guard then return end
+    guard = true
+    local ok, err = pcall(ApplyWindowBody)
     guard = false
+    if not ok and not warned then
+        warned = true
+        H:Print("|cffff4040error al armar el mapa:|r " .. tostring(err))
+    end
 end
 
 local function ApplyScale()
@@ -423,16 +432,18 @@ function F:Create()
     WorldMapFrame:HookScript("OnHide", function()
         if DB().single and not UIParent:IsShown() and not InCombatLockdown() then UIParent:Show() end
     end)
-    -- Mapa único: se cierra con Esc aunque ya no sea un panel de Blizzard
+    for _, fn in ipairs({ "WorldMapFrame_SetFullMapView", "WorldMapFrame_SetQuestMapView", "WorldMap_ToggleSizeDown",
+        "WorldMap_ToggleSizeUp" }) do
+        if _G[fn] then hooksecurefunc(fn, function() ApplyScale(); if panel then panel.key = nil end; M:Refresh() end) end
+    end
+    -- Mapa único: se cierra con Esc aunque ya no sea un panel de Blizzard.
+    -- Se arma un rato después de entrar, cuando el mapa de Blizzard ya terminó
+    -- de cargar su configuración (y otra vez cada vez que se abre).
     if DB().single then
         local found
         for _, n in ipairs(UISpecialFrames) do if n == "WorldMapFrame" then found = true end end
         if not found then table.insert(UISpecialFrames, "WorldMapFrame") end
-        ApplyWindow()
-    end
-    for _, fn in ipairs({ "WorldMapFrame_SetFullMapView", "WorldMapFrame_SetQuestMapView", "WorldMap_ToggleSizeDown",
-        "WorldMap_ToggleSizeUp" }) do
-        if _G[fn] then hooksecurefunc(fn, function() ApplyScale(); if panel then panel.key = nil end; M:Refresh() end) end
+        H:After(2, ApplyWindow)
     end
     H.commands["nota"] = AddNote
     H.commands["notas"] = function()
