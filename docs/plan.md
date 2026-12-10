@@ -539,8 +539,8 @@ Regla: **el diseño de Blizzard no se toca** salvo que el usuario lo pida; en ca
 | Paso | Menú | Estado |
 |---|---|---|
 | 9.R | Volver al aspecto de Blizzard con los plus prendidos | **hecho, v1.29.0** (falta probar) |
-| 9.5a | Personaje (C): equipo, reputación, monedas | **hecho, v1.30.0** (falta probar; el usuario manda foto) |
-| 9.5b | Hechizos, talentos y glifos (P, N) | **talentos hechos, v1.31.0** (falta probar); libro de hechizos pendiente |
+| 9.5a | Personaje (C): equipo, reputación, monedas | **terminado y probado, v1.32.5** |
+| 9.5b | Hechizos, talentos y glifos (P, N) | **talentos terminados y probados, v1.32.5** (el usuario lo dio por cerrado el 09/12); libro de hechizos (opción C) sin pedir |
 | 9.5c | Profesiones e instructores | |
 | 9.5d | Misiones, diálogos y cartas | |
 | 9.5e | Social (amigos, hermandad, banda) | |
