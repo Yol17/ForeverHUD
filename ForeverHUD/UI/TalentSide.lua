@@ -445,20 +445,54 @@ local function MoveSpecTabs(shown)
     end
 end
 
+-- La flecha es una pestañita colgada del borde derecho, debajo de las
+-- pestañas de spec de Blizzard (o arriba si no hay ninguna)
+local function LastSpecTab()
+    local last
+    for i = 1, 4 do
+        local t = _G["PlayerSpecTab" .. i]
+        if t and t:IsShown() then last = t end
+    end
+    return last
+end
+
 local function PaintToggle()
     if not toggle then return end
     local base = DB().collapsed and "Interface\\Buttons\\UI-SpellbookIcon-NextPage-" or "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-"
-    toggle:SetNormalTexture(base .. "Up")
-    toggle:SetPushedTexture(base .. "Down")
-    toggle:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    toggle.arrow:SetTexture(base .. "Up")
+    toggle:ClearAllPoints()
+    local last = LastSpecTab()
+    if last then
+        toggle:SetPoint("TOPLEFT", last, "BOTTOMLEFT", -2, -12)
+    elseif side and side:IsShown() then
+        toggle:SetPoint("LEFT", side, "TOPRIGHT", -8, -56)
+    else
+        toggle:SetPoint("LEFT", PlayerTalentFrame, "TOPRIGHT", -38, -56)
+    end
 end
 
 local function ToggleButton()
     if toggle or not PlayerTalentFrame then return toggle end
     toggle = CreateFrame("Button", "ForeverHUDTalentSideToggle", PlayerTalentFrame)
-    toggle:SetWidth(24)
-    toggle:SetHeight(24)
-    toggle:SetPoint("LEFT", PlayerTalentFrame, "TOPRIGHT", -46, -40)
+    toggle:SetWidth(28)
+    toggle:SetHeight(40)
+    toggle:SetBackdrop({
+        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        tile = true, tileSize = 16, edgeSize = 12,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    toggle:SetBackdropColor(0.08, 0.06, 0.03, 0.95)
+    toggle:SetBackdropBorderColor(0.8, 0.65, 0.3)
+    toggle.arrow = toggle:CreateTexture(nil, "ARTWORK")
+    toggle.arrow:SetWidth(24)
+    toggle.arrow:SetHeight(24)
+    toggle.arrow:SetPoint("CENTER", toggle, "CENTER", 0, 0)
+    local hl = toggle:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+    hl:SetBlendMode("ADD")
+    hl:SetPoint("TOPLEFT", 3, -3)
+    hl:SetPoint("BOTTOMRIGHT", -3, 3)
     toggle:SetFrameStrata("HIGH")
     toggle:SetFrameLevel(60)
     toggle:SetScript("OnClick", function()
@@ -481,7 +515,6 @@ Apply = function()
     local show = on and not DB().collapsed
     if on then
         ToggleButton()
-        PaintToggle()
         toggle:Show()
     elseif toggle then
         toggle:Hide()
@@ -491,6 +524,7 @@ Apply = function()
         if show then side:Show(); Update() else side:Hide() end
     end
     MoveSpecTabs(show)
+    if on and toggle then PaintToggle() end
     if type(UIPanelWindows) == "table" and type(UIPanelWindows.PlayerTalentFrame) == "table" then
         UIPanelWindows.PlayerTalentFrame.width = show and (384 + SIDE_W - 40) or nil
     end
