@@ -619,6 +619,8 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 - Compañeros: mensajes de addon `FHUDQ` solo en grupo de 5 (`S;id:a/b,...`, `C` completa, `X` fuera, `Q` pide todo).
 - No se hizo: ícono en el marco de objetivo (hay tres estilos de marco; ver si lo pide).
 
+- **v1.37.1** (el usuario: "cada vez que mato un enemigo me da un tirón, solo con enemigos de misión; lo demás anda bien"): con cada baja se recalculaba todo, y si había zonas plegadas en el registro se desplegaban y plegaban (Blizzard redibuja el seguimiento en cada una). Ahora un cambio de número se anota en el lugar, sin recalcular; terminar un objetivo recalcula solo tus misiones (`DirtyOwn`), y tomar o dejar una, también las disponibles (`Dirty`). Las zonas plegadas se despliegan solo si hace falta (`WithOpenLog`); su avance sale de `UI_INFO_MESSAGE`. La reputación solo cuenta al cruzar un valor que pide alguna misión. En el simulador, 15 bajas: de 159 ms a 5 ms.
+
 | Función de Questie | Estado |
 |---|---|
 | !, ?, objetivos, repetibles, nivel bajo, esconder una misión, Mayús para más datos, cadena | hecho, v1.36.0 |

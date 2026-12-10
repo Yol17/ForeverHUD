@@ -60,9 +60,15 @@ local rev = 0            -- sube cada vez que cambia algo que afecta a las marca
 local states = {}        -- estado por mapa (se arma de nuevo cuando cambia rev)
 local X = {}             -- ayudas (v1.37.0, más abajo): avisos, sonidos, compañeros, nameplates
 local Refresh            -- vuelve a dibujar (se define abajo)
-local function Dirty()
+local availRev = 0       -- ídem, solo para las que se pueden tomar
+local availOf = {}       -- por mapa: { rev, lista, cantidad }
+local function DirtyOwn() -- cambió qué falta en tus misiones
     rev = rev + 1
     states = {}
+end
+local function Dirty()    -- cambió también lo que podés tomar
+    availRev = availRev + 1
+    DirtyOwn()
 end
 
 ---------------------------------------------------------------------------
@@ -70,6 +76,7 @@ end
 ---------------------------------------------------------------------------
 local Q, N, O, I, MAPS
 local failed
+local startersIn = {}    -- [mapa] = { { tipo, id, lugares, misiones, clave }, ... }
 local starterOf          -- ["n123"] = { id de misión, ... }
 local function Data()
     if Q then return true end
@@ -168,47 +175,119 @@ local function ScanLog()
     return new, order, found, total or found, collapsed
 end
 
--- El juego no devuelve las misiones de las zonas plegadas en el registro: se
--- despliegan un instante, se leen y se vuelven a plegar.
-local function ReadLog()
-    local new, order, found, total, collapsed = ScanLog()
-    if found < total and next(collapsed) and ExpandQuestHeader and CollapseQuestHeader then
-        ignoreUntil = GetTime() + 1
-        local sel = GetQuestLogSelection and GetQuestLogSelection() or 0
-        local selId = sel > 0 and select(9, GetQuestLogTitle(sel))
-        ExpandQuestHeader(0)
-        new, order = ScanLog()
-        for i = (GetNumQuestLogEntries()), 1, -1 do
-            local title, _, _, _, header = GetQuestLogTitle(i)
-            if header and collapsed[title] then CollapseQuestHeader(i) end
-        end
-        if selId and SelectQuestLogEntry then
-            for i = 1, (GetNumQuestLogEntries()) do
-                if select(9, GetQuestLogTitle(i)) == selId then SelectQuestLogEntry(i); break end
-            end
-        end
-    end
-    local sig = {}
-    for _, id in ipairs(order) do
-        local q = new[id]
-        sig[#sig + 1] = id .. (q.complete and "c" or "") .. (q.failed and "f" or "")
-        for _, b in ipairs(q.boards) do sig[#sig + 1] = b[1] .. (b[2] and "+" or "") end
-    end
-    sig = table.concat(sig, "|")
-    local old, first = log, logSig == nil
-    log, logOrder = new, order
-    if sig == logSig then return false end
-    logSig = sig
-    Dirty()
-    if not first then X.LogChanged(old, new) end
-    return true
-end
-
 -- El lugar en el registro cambia al plegar o entregar: se busca siempre de nuevo
 local function LogIndex(id)
     for i = 1, (GetNumQuestLogEntries()) do
         local _, _, _, _, header, _, _, _, qid = GetQuestLogTitle(i)
         if not header and qid == id then return i end
+    end
+end
+
+-- El juego no devuelve las misiones de las zonas plegadas en el registro: se
+-- despliegan un instante, se hace lo que haga falta y se vuelven a plegar. Es
+-- lento (Blizzard redibuja el seguimiento cada vez): solo cuando es necesario.
+local function WithOpenLog(fn)
+    local collapsed
+    for i = 1, (GetNumQuestLogEntries()) do
+        local title, _, _, _, header, isCollapsed = GetQuestLogTitle(i)
+        if header and isCollapsed then collapsed = collapsed or {}; collapsed[title] = true end
+    end
+    if not collapsed or not ExpandQuestHeader or not CollapseQuestHeader then return fn() end
+    ignoreUntil = GetTime() + 1
+    local sel = GetQuestLogSelection and GetQuestLogSelection() or 0
+    local selQuest = sel > 0 and select(9, GetQuestLogTitle(sel))
+    ExpandQuestHeader(0)
+    local ok, err = pcall(fn)
+    for i = (GetNumQuestLogEntries()), 1, -1 do
+        local title, _, _, _, header = GetQuestLogTitle(i)
+        if header and collapsed[title] then CollapseQuestHeader(i) end
+    end
+    if selQuest and SelectQuestLogEntry then
+        for i = 1, (GetNumQuestLogEntries()) do
+            if select(9, GetQuestLogTitle(i)) == selQuest then SelectQuestLogEntry(i); break end
+        end
+    end
+    if not ok then error(err, 0) end
+end
+
+-- Lee el registro. Si cambió solo un número (lo de cada baja), se anota en el
+-- lugar y no se recalcula nada; si cambió qué falta hacer, se recalculan tus
+-- misiones; si tomaste o dejaste una, también las que podés tomar.
+local logTotal = 0
+local logStale = false     -- hay misiones de zonas plegadas sin releer
+local function ReadLog(force)
+    local new, order, found, total = ScanLog()
+    if found < total then
+        local known = not force and logSig ~= nil and total == logTotal
+        if known then
+            for id in pairs(new) do if not log[id] then known = false end end
+            if #logOrder ~= total then known = false end
+        end
+        if known then -- las plegadas quedan como estaban
+            for _, id in ipairs(logOrder) do if not new[id] then new[id] = log[id] end end
+            logStale = true
+        else
+            WithOpenLog(function() new, order = ScanLog() end)
+            logStale = false
+        end
+    else
+        logStale = false
+    end
+    logTotal = total
+
+    local first = logSig == nil
+    logSig = true
+    local old = log
+    local same, finish, text = true, false, false
+    for id in pairs(old) do if not new[id] then same = false end end
+    for id, st in pairs(new) do
+        local o = old[id]
+        if not o or o.failed ~= st.failed or #o.boards ~= #st.boards then
+            same = false
+        elseif o ~= st then
+            if o.complete ~= st.complete then finish = true end
+            for i, b in ipairs(st.boards) do
+                if b[2] ~= o.boards[i][2] then finish = true end
+                if b[1] ~= o.boards[i][1] then text = true end
+            end
+        end
+    end
+    if same and not finish and not text then return false end
+    if not first then X.LogChanged(old, new) end
+    -- se conservan las tablas de antes: las marcas ya calculadas apuntan a ellas
+    for id, st in pairs(new) do
+        local o = old[id]
+        if o and o ~= st and #o.boards == #st.boards then
+            for k, v in pairs(st) do if k ~= "boards" then o[k] = v end end
+            for i, b in ipairs(st.boards) do o.boards[i][1], o.boards[i][2], o.boards[i][3] = b[1], b[2], b[3] end
+            new[id] = o
+        end
+    end
+    log = new
+    if not same then
+        logOrder = order
+        Dirty()
+    elseif finish then
+        DirtyOwn()
+    end
+    return true
+end
+
+-- Avance de una misión de una zona plegada: se toma del aviso del juego
+-- ("Vrykul asesinado: 10/15"), sin desplegar el registro
+X.Message = function(msg)
+    if not logStale and logTotal == 0 then return end
+    local name, have, need = msg:match("^(.-)%s*:%s*(%d+)%s*/%s*(%d+)")
+    if not name then return end
+    for _, st in pairs(log) do
+        for _, b in ipairs(st.boards) do
+            local n2, _, need2 = b[1]:match("^(.-)%s*:%s*(%d+)%s*/%s*(%d+)")
+            if n2 == name and need2 == need and not b[2] and not LogIndex(st.id) then
+                if tonumber(have) >= tonumber(need) then return true end -- terminado: releer todo
+                b[1] = format("%s: %s/%s", name, have, need)
+                Refresh()
+            end
+        end
     end
 end
 
@@ -222,7 +301,16 @@ local reps = {}           -- [facción] = valor
 local skills = {}         -- [nombre] = nivel
 local raceBit, classBit
 
+local repLimits           -- [facción] = { [valor] = true }: los que pide alguna misión
 local function ReadReps()
+    if not repLimits and Q then
+        repLimits = {}
+        for _, q in pairs(Q) do
+            for _, r in ipairs({ q[21] and q[21].minRep or false, q[21] and q[21].maxRep or false }) do
+                if r then repLimits[r[1]] = repLimits[r[1]] or {}; repLimits[r[1]][r[2]] = true end
+            end
+        end
+    end
     local ids = ForeverHUDQuestsDB and ForeverHUDQuestsDB.factions
     if not ids or not GetNumFactions then return end
     if ReputationFrame and ReputationFrame:IsShown() and next(reps) then return end
@@ -240,7 +328,13 @@ local function ReadReps()
         local name, _, _, _, _, value, _, _, header, _, hasRep = GetFactionInfo(i)
         local id = name and ids[name]
         if id and (not header or hasRep) then
-            if reps[id] ~= value then changed = true end
+            -- solo importa si cruzó lo que pide alguna misión (cada baja da reputación)
+            local was = reps[id]
+            if not was then
+                changed = true
+            elseif was ~= value and repLimits and repLimits[id] then
+                for lim in pairs(repLimits[id]) do if (was >= lim) ~= (value >= lim) then changed = true end end
+            end
             reps[id] = value
         end
     end
@@ -255,9 +349,11 @@ end
 
 local function ReadSkills()
     if not GetNumSkillLines then return end
+    local prof = {} -- solo profesiones: las armas suben peleando
+    for _, sp in pairs(SKILL_SPELL) do local name = GetSpellInfo(sp); if name then prof[name] = true end end
     for i = 1, GetNumSkillLines() do
         local name, header, _, rank = GetSkillLineInfo(i)
-        if name and not header and skills[name] ~= rank then skills[name] = rank; Dirty() end
+        if name and not header and prof[name] and skills[name] ~= rank then skills[name] = rank; Dirty() end
     end
 end
 
@@ -371,21 +467,34 @@ local function EachTarget(qid, st, each)
 end
 
 -- Todos los puntos de una misión en un mapa: { { x, y, nombre, progreso }, ... }
+local pointsOf = {}      -- [misión] = { [mapa] = { firma, puntos } }
 local function QuestPoints(qid, st, key)
+    local sig = "?"
+    if st then
+        sig = ""
+        for _, b in ipairs(st.boards) do sig = sig .. (b[2] and "1" or "0") end
+    end
+    local cache = pointsOf[qid]
+    if not cache then cache = {}; pointsOf[qid] = cache end
+    local c = cache[key]
+    if c and c[1] == sig and c[3] == st then return c[2] end
     local out = {}
+    cache[key] = { sig, out, st }
     EachTarget(qid, st, function(kind, id, b, name, spots)
         local pts = spots and spots[key]
         if kind then pts = Spots(kind, id, key) end
         if not pts then return end
         local who = kind and Name(kind, id) or name
         if who == "" then who = "Lugar para explorar" end
-        for i = 1, #pts - 1, 2 do out[#out + 1] = { pts[i] / 1000, pts[i + 1] / 1000, who, b and b[1], b } end
+        for i = 1, #pts - 1, 2 do out[#out + 1] = { pts[i] / 1000, pts[i + 1] / 1000, who, b } end
     end)
     return out
 end
 
 -- Saca los que quedarían pegados (distancia en partes del ancho del mapa)
 local function Thin(pts, d, limit)
+    local ck = d .. ":" .. limit
+    if pts.thin and pts.thin[ck] then return pts.thin[ck] end
     local out
     repeat
         out = {}
@@ -401,11 +510,14 @@ local function Thin(pts, d, limit)
         end
         d = d * 1.35
     until #out <= limit
+    pts.thin = pts.thin or {}
+    pts.thin[ck] = out
     return out
 end
 
 -- Dónde va el número: el punto con más vecinos, así cae en el grupo más grande
 local function Center(pts)
+    if pts.center then return pts.center end
     local best, bn
     for i = 1, #pts, max(1, floor(#pts / 60)) do
         local p, n = pts[i], 0
@@ -415,6 +527,7 @@ local function Center(pts)
         end
         if not bn or n > bn then best, bn = p, n end
     end
+    pts.center = best
     return best
 end
 
@@ -443,13 +556,26 @@ local function Enders(qid, key)
     return out
 end
 
+local function StartersIn(key)
+    local l = startersIn[key]
+    if l then return l end
+    l = {}
+    for k, list in pairs(starterOf) do
+        local kind, id = k:sub(1, 1), tonumber(k:sub(2))
+        local pts = Spots(kind, id, key)
+        if pts and pts[1] then l[#l + 1] = { kind, id, pts, list, k } end
+    end
+    startersIn[key] = l
+    return l
+end
+
+local FillAvail
 local function State(key)
     if states[key] then return states[key] end
     local s = { own = {}, avail = {}, quests = 0 }
     states[key] = s
     raceBit = RACE_BIT[select(2, UnitRace("player"))] or 0
     classBit = CLASS_BIT[select(2, UnitClass("player"))] or 0
-    local level = UnitLevel("player") or 1
     for _, qid in ipairs(logOrder) do
         local st = log[qid]
         local pts = not st.complete and QuestPoints(qid, st, key) or {}
@@ -467,12 +593,22 @@ local function State(key)
             e.color = COLORS[(n - 1) % #COLORS + 1]
         end
     end
-    -- para tomar, juntando los dadores que están pegados
-    local db = DB()
-    for k, list in pairs(starterOf) do
-        local kind, id = k:sub(1, 1), tonumber(k:sub(2))
-        local pts = Spots(kind, id, key)
-        if pts and pts[1] then
+    local c = availOf[key]
+    if not c or c[1] ~= availRev then
+        FillAvail(s, key)
+        availOf[key] = { availRev, s.avail, s.quests }
+    else
+        s.avail, s.quests = c[2], c[3]
+    end
+    return s
+end
+
+-- para tomar, juntando los dadores que están pegados
+FillAvail = function(s, key)
+    local db, level = DB(), UnitLevel("player") or 1
+    for _, v in ipairs(StartersIn(key)) do
+        local kind, id, pts, list, k = v[1], v[2], v[3], v[4], v[5]
+        do
             local qs, allLow, allRep = {}, true, true
             for _, qid in ipairs(list) do
                 local ok, low, rep = Available(qid, Q[qid], level)
@@ -510,7 +646,6 @@ local function State(key)
         table.sort(g.quests, function(a, b) if a.who ~= b.who then return a.who < b.who end return a.id < b.id end)
     end
     table.sort(s.avail, function(a, b) return a.key < b.key end)
-    return s
 end
 
 ---------------------------------------------------------------------------
@@ -588,8 +723,8 @@ local function DotTip(e, p)
     return function(tt)
         tt:SetText(p[3], 1, 0.82, 0)
         tt:AddLine(format("[%d] %s", Level(Q[e.id]), e.st.title), e.color[1], e.color[2], e.color[3])
-        if p[4] then tt:AddLine(p[4], 1, 1, 1) end
-        X.PartyLines(tt, e.id, p[5])
+        if p[4] then tt:AddLine(p[4][1], 1, 1, 1) end
+        X.PartyLines(tt, e.id, p[4])
     end
 end
 
@@ -1127,7 +1262,7 @@ local function DrawDetail()
     ui.rewardHead:Show()
     local desc
     local index = st and LogIndex(selId)
-    if index then
+    local function fill(index)
         local rest, n, choose = {}, 0, 0
         WithLog(index, function()
             local text, goal = GetQuestLogQuestText()
@@ -1143,10 +1278,13 @@ local function DrawDetail()
                 b.count:SetTextColor(1, 1, 1)
                 local id = selId
                 b.tip = function(tt)
-                    local ix = LogIndex(id)
-                    if ix then WithLog(ix, function()
-                        if kind == "spell" then tt:SetQuestLogRewardSpell() else tt:SetQuestLogItem(kind, i) end
-                    end) end
+                    local function show()
+                        local ix = LogIndex(id)
+                        if ix then WithLog(ix, function()
+                            if kind == "spell" then tt:SetQuestLogRewardSpell() else tt:SetQuestLogItem(kind, i) end
+                        end) end
+                    end
+                    if LogIndex(id) then show() else WithOpenLog(show) end
                 end
                 b:Show()
             end
@@ -1175,6 +1313,11 @@ local function DrawDetail()
         ui.rewardText:SetPoint("TOPLEFT", ui.items, "TOPLEFT", 12, n > 0 and -122 or -86)
         ui.rewardText:SetText(table.concat(rest, "   "))
         if n == 0 and #rest == 0 then ui.rewardText:SetText("Sin objetos ni oro.") end
+    end
+    if index then
+        fill(index)
+    elseif st then
+        WithOpenLog(function() local ix = LogIndex(selId); if ix then fill(ix) end end)
     else
         ui.rewardHead:SetText("Recompensa")
         ui.rewardText:ClearAllPoints()
@@ -1417,7 +1560,7 @@ local function Index()
         local l = t[k]
         if not l then l = {}; t[k] = l end
         for _, v in ipairs(l) do if v[1] == qid then return end end
-        l[#l + 1] = { qid, b and b[1], b }
+        l[#l + 1] = { qid, b }
     end
     for _, qid in ipairs(logOrder) do
         local st = log[qid]
@@ -1449,8 +1592,8 @@ local function AddQuestLines(tt, list)
         end
         if title and not dup then
             tt:AddLine(format("[%d] %s", Level(Q[v[1]]), title), 1, 0.82, 0)
-            if v[2] then tt:AddLine("   " .. v[2], 1, 1, 1) end
-            X.PartyLines(tt, v[1], v[3])
+            if v[2] then tt:AddLine("   " .. v[2][1], 1, 1, 1) end
+            X.PartyLines(tt, v[1], v[2])
             added = true
         end
     end
@@ -1548,12 +1691,10 @@ local function Report()
     if key then
         local s = State(key)
         local low, level = 0, UnitLevel("player") or 1
-        for k, list in pairs(starterOf) do
-            if Spots(k:sub(1, 1), tonumber(k:sub(2)), key) then
-                for _, qid in ipairs(list) do
-                    local ok, l = Available(qid, Q[qid], level)
-                    if ok and l then low = low + 1 end
-                end
+        for _, v in ipairs(StartersIn(key)) do
+            for _, qid in ipairs(v[4]) do
+                local ok, l = Available(qid, Q[qid], level)
+                if ok and l then low = low + 1 end
             end
         end
         H:Print(format("mapa %s (%d): |cffffffff%d|r tuyas, |cffffffff%d|r para tomar, %d de nivel bajo%s.",
@@ -2046,7 +2187,7 @@ function F:Create()
 
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_QUERY_COMPLETE", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP",
-        "UPDATE_FACTION", "SKILL_LINES_CHANGED", "ZONE_CHANGED_NEW_AREA" }) do
+        "UPDATE_FACTION", "SKILL_LINES_CHANGED", "ZONE_CHANGED_NEW_AREA", "UI_INFO_MESSAGE" }) do
         ev:RegisterEvent(e)
     end
     local pending = {}
@@ -2055,7 +2196,7 @@ function F:Create()
         pending[key] = true
         H:After(sec, function() pending[key] = nil; fn() end)
     end
-    ev:SetScript("OnEvent", Safe("eventos", function(_, e)
+    ev:SetScript("OnEvent", Safe("eventos", function(_, e, msg)
         if e == "PLAYER_ENTERING_WORLD" then
             -- la base se carga unos segundos después de entrar, no al abrir el mapa
             Soon("data", 6, function()
@@ -2080,9 +2221,11 @@ function F:Create()
         elseif e == "ZONE_CHANGED_NEW_AREA" then
             if not WorldMapFrame:IsShown() then SetMapToCurrentZone() end
         elseif e == "UPDATE_FACTION" then
-            if GetTime() > ignoreUntil and Q then Soon("rep", 5, function() ReadReps() end) end
+            if GetTime() > ignoreUntil and Q then Soon("rep", 30, ReadReps) end
         elseif e == "SKILL_LINES_CHANGED" then
             if Q then Soon("skill", 3, ReadSkills) end
+        elseif e == "UI_INFO_MESSAGE" then
+            if X.Message(msg or "") then Soon("log", 0.5, function() if ReadLog(true) then Refresh() end end) end
         elseif e == "PLAYER_LEVEL_UP" then
             Soon("level", 1, function() Dirty(); Refresh() end)
         else
@@ -2105,6 +2248,11 @@ function F:Create()
             if log[id] then selId, selAvail, scrollTo = id, false, id; Refresh() end
         end)
     end
+
+    -- Al abrir el mapa se relee lo de las zonas plegadas, si quedó algo pendiente
+    WorldMapFrame:HookScript("OnShow", Safe("registro", function()
+        if logStale and ReadLog(true) then Refresh() end
+    end))
 
     local drv, acc = CreateFrame("Frame", nil, Minimap), 0
     local update = Safe("minimapa", MiniUpdate)
