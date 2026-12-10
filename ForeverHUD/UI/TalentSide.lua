@@ -454,19 +454,19 @@ end
 -- la columna.
 local function Follow(tab)
     if moving or not specShown or not PlayerTalentFrame then return end
-    -- plegada: pegada al borde derecho de la barrita, a su misma altura;
-    -- abierta: al borde derecho de la columna (se elige por el estado
-    -- guardado, no por IsShown, que tarda un cuadro en cambiar)
+    -- plegada: debajo de la barrita, alineadas con su borde izquierdo (como
+    -- mostró el usuario en su captura); abierta: al borde derecho de la
+    -- columna. Se elige por el estado guardado, no por IsShown.
     local target, x, y
     if DB().collapsed then
-        target, x, y = bar, -1, 2
+        target, x, y = bar, 2, -22
     else
         target, x, y = side, -6, -40
     end
     if not target then return end
     moving = true
     tab:ClearAllPoints()
-    tab:SetPoint("TOPLEFT", target, "TOPRIGHT", x, y)
+    tab:SetPoint("TOPLEFT", target, DB().collapsed and "BOTTOMLEFT" or "TOPRIGHT", x, y)
     moving = false
 end
 
