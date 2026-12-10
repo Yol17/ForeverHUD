@@ -639,8 +639,9 @@ end
 ---------------------------------------------------------------------------
 do
 
-local BAR_W = 30
+local BAR_W, BAR_TOP = 24, -50
 H.FOLD_BAR_W = BAR_W
+H.FOLD_BAR_TOP = BAR_TOP
 
 local BACKDROP = {
     bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
@@ -681,15 +682,14 @@ end
 function H:FoldBar(parent, window, label, tip, onClick)
     local bar = CreateFrame("Button", nil, parent)
     bar:SetWidth(BAR_W)
-    bar:SetPoint("TOPLEFT", window, "TOPRIGHT", -36, -14)
-    bar:SetPoint("BOTTOMLEFT", window, "BOTTOMRIGHT", -36, 78)
+    bar:SetPoint("TOPLEFT", window, "TOPRIGHT", -36, BAR_TOP)
     bar:SetBackdrop(BACKDROP)
     bar:SetBackdropColor(1, 1, 1, 1)
     bar:SetFrameStrata("HIGH")
     bar:SetFrameLevel(40)
 
     local arrow = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    arrow:SetPoint("TOP", bar, "TOP", 0, -10)
+    arrow:SetPoint("TOP", bar, "TOP", 0, -7)
     arrow:SetText("»")
     bar.arrow = arrow
 
@@ -699,13 +699,17 @@ function H:FoldBar(parent, window, label, tip, onClick)
     local letters = {}
     for ch in up:gmatch("[%z\1-\127\194-\244][\128-\191]*") do letters[#letters + 1] = ch end
     local txt = bar:CreateFontString(nil, "OVERLAY")
-    txt:SetFont(H.FONT, 10)
+    txt:SetFont(H.FONT, 9)
     txt:SetTextColor(1, 0.82, 0)
-    txt:SetPoint("TOP", arrow, "BOTTOM", 0, -8)
+    txt:SetPoint("TOP", arrow, "BOTTOM", 0, -4)
     txt:SetJustifyH("CENTER")
     txt:SetSpacing(1)
     txt:SetText(table.concat(letters, "\n"))
     bar.label = txt
+    -- alto justo para el texto (no todo el alto de la ventana)
+    local h = txt:GetStringHeight()
+    if not h or h < 10 then h = #letters * 10 end
+    bar:SetHeight(h + 34)
 
     local hl = bar:CreateTexture(nil, "HIGHLIGHT")
     hl:SetTexture(H.FLAT)

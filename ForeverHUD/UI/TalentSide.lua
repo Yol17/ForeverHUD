@@ -455,10 +455,16 @@ local function Follow(tab)
     if moving or not specShown or not PlayerTalentFrame then return end
     -- Siempre contra la ventana (no contra la columna, que se esconde):
     -- abierta, al borde de la columna; plegada, al borde de la barrita
-    local width = DB().collapsed and H.FOLD_BAR_W or SIDE_W
+    -- plegada: pegada al borde de la barrita y a la misma altura
+    local x, y
+    if DB().collapsed then
+        x, y = -36 + H.FOLD_BAR_W - 1, (H.FOLD_BAR_TOP or -50) + 2
+    else
+        x, y = -36 + SIDE_W - 6, -54
+    end
     moving = true
     tab:ClearAllPoints()
-    tab:SetPoint("TOPLEFT", PlayerTalentFrame, "TOPRIGHT", -36 + width - 6, -54)
+    tab:SetPoint("TOPLEFT", PlayerTalentFrame, "TOPRIGHT", x, y)
     moving = false
 end
 
