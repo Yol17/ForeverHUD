@@ -1,4 +1,4 @@
-ForeverHUD v1.36.1 - WotLK 3.3.5a
+ForeverHUD v1.37.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -58,6 +58,9 @@ INTERFAZ
 - Misiones (mapa): ! para tomar, ? para entregar, un color por misión con
   sus puntos, lista propia, minimapa y tooltips. Mayus + clic en
   un ! lo esconde. /fhud misiones revisa que manda el servidor.
+- Misiones (ayudas): aceptar y entregar solo (Mayus al hablar: esa vez no),
+  avisos al grupo, sonidos, progreso de tus compañeros con ForeverHUD y
+  marca en las nameplates con el color y numero de la mision.
 - Botones de accion: borde dorado, color por rango y recurso, atajos
   cortos (S1, C2, A3) y numeros de cooldown.
 - Minimapa: cuadrado, borde dorado, zona, reloj, coordenadas, rueda.

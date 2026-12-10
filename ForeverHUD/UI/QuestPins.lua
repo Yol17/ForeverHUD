@@ -8,6 +8,8 @@
 --   lista     tus misiones de la zona, las de otras zonas y las que podés tomar;
 --   paneles   objetivos con su progreso, recompensa y descripción;
 --   minimapa  ! ? y puntos cercanos;
+--   ayudas    (v1.37.0) aceptar y entregar solo, avisos, sonidos, progreso de
+--             los compañeros y marca en las nameplates;
 --   tooltips  en bichos, objetos del mundo e ítems: para qué misión sirven.
 -- Las reglas de qué misión se puede tomar siguen las de Questie (previas,
 -- excluyentes, madre e hija, siguiente de la cadena, reputación, profesión...);
@@ -56,6 +58,7 @@ local SKILL_SPELL = { [171] = 2259, [164] = 2018, [333] = 7411, [202] = 4036, [1
 
 local rev = 0            -- sube cada vez que cambia algo que afecta a las marcas
 local states = {}        -- estado por mapa (se arma de nuevo cuando cambia rev)
+local X = {}             -- ayudas (v1.37.0, más abajo): avisos, sonidos, compañeros, nameplates
 local Refresh            -- vuelve a dibujar (se define abajo)
 local function Dirty()
     rev = rev + 1
@@ -192,10 +195,12 @@ local function ReadLog()
         for _, b in ipairs(q.boards) do sig[#sig + 1] = b[1] .. (b[2] and "+" or "") end
     end
     sig = table.concat(sig, "|")
+    local old, first = log, logSig == nil
     log, logOrder = new, order
     if sig == logSig then return false end
     logSig = sig
     Dirty()
+    if not first then X.LogChanged(old, new) end
     return true
 end
 
@@ -374,7 +379,7 @@ local function QuestPoints(qid, st, key)
         if not pts then return end
         local who = kind and Name(kind, id) or name
         if who == "" then who = "Lugar para explorar" end
-        for i = 1, #pts - 1, 2 do out[#out + 1] = { pts[i] / 1000, pts[i + 1] / 1000, who, b and b[1] } end
+        for i = 1, #pts - 1, 2 do out[#out + 1] = { pts[i] / 1000, pts[i + 1] / 1000, who, b and b[1], b } end
     end)
     return out
 end
@@ -584,6 +589,7 @@ local function DotTip(e, p)
         tt:SetText(p[3], 1, 0.82, 0)
         tt:AddLine(format("[%d] %s", Level(Q[e.id]), e.st.title), e.color[1], e.color[2], e.color[3])
         if p[4] then tt:AddLine(p[4], 1, 1, 1) end
+        X.PartyLines(tt, e.id, p[5])
     end
 end
 
@@ -593,6 +599,7 @@ local function NumTip(e)
         for _, b in ipairs(e.st.boards) do
             if b[2] then tt:AddLine(b[1], 0.5, 0.5, 0.5) else tt:AddLine(b[1], 1, 1, 1) end
         end
+        X.PartyLines(tt, e.id)
         tt:AddLine("Clic: ver dónde está cada objetivo", 0.6, 0.6, 0.6)
     end
 end
@@ -1410,7 +1417,7 @@ local function Index()
         local l = t[k]
         if not l then l = {}; t[k] = l end
         for _, v in ipairs(l) do if v[1] == qid then return end end
-        l[#l + 1] = { qid, b and b[1] }
+        l[#l + 1] = { qid, b and b[1], b }
     end
     for _, qid in ipairs(logOrder) do
         local st = log[qid]
@@ -1443,6 +1450,7 @@ local function AddQuestLines(tt, list)
         if title and not dup then
             tt:AddLine(format("[%d] %s", Level(Q[v[1]]), title), 1, 0.82, 0)
             if v[2] then tt:AddLine("   " .. v[2], 1, 1, 1) end
+            X.PartyLines(tt, v[1], v[3])
             added = true
         end
     end
@@ -1566,6 +1574,455 @@ local function Cmd(arg)
 end
 
 ---------------------------------------------------------------------------
+-- Ayudas (v1.37.0): aceptar y entregar solo, avisos, sonidos, progreso de los
+-- compañeros y marca en las nameplates.
+---------------------------------------------------------------------------
+H.defaults.questhelp = {
+    accept = false,        -- aceptar solo
+    acceptLow = false,     -- también las de nivel bajo
+    turnIn = false,        -- entregar solo (si no hay que elegir recompensa)
+    rejectStrangers = false, -- rechazar las que comparten desconocidos
+    rejectBG = false,      -- rechazar las que comparten en campos de batalla
+    announce = false,      -- avisar al grupo
+    annRaid = false,       -- también en banda
+    annObjective = true, annComplete = true, annAccept = false, annAbandon = false,
+    starter = true,        -- avisarte si un objeto que juntaste empieza una misión
+    sndObjective = true, sndComplete = true, sndProgress = false,
+    party = true,          -- compartir el progreso con quien use ForeverHUD
+    plates = true,         -- marca en las nameplates
+}
+local function HB() return H.db.questhelp end
+
+-- PNJ y misiones que no conviene aceptar ni entregar solos (los que excluye
+-- Questie: escoltas, entregas repetidas y elecciones que no se deshacen)
+local NO_NPC, NO_QUEST = {}, {}
+for id in ([[7802 12944 14567 14828 14921 15192 15378 15380 15458 15498 15499 15500 15503 15539 15700 15701 15731
+15733 15734 15735 15736 15737 15738 15739 15761 15762 15763 15764 15765 15766 15767 15768 15909 18166
+18253 18471 19935 19936 25112 25163]]):gmatch("%d+") do NO_NPC[tonumber(id)] = true end
+for id in ([[155 219 309 349 434 435 648 660 665 667 731 836 863 889 898 938 945 976 994 995 1120 1121 1144 1222 1270
+1273 1324 1393 1440 1560 2199 2742 2767 2845 2904 2948 2950 3367 3375 3382 3525 3982 4083 4121 4245 4261
+4322 4491 4770 4781 4901 4904 4962 4963 4966 5042 5043 5044 5045 5046 5063 5067 5068 5166 5167 5203 5321
+5713 5821 5943 5944 6132 6403 6482 6523 6544 6641 7046 7637 8196 8288 8367 8371 8385 8388 8548 8572 8573
+8574 9212 9338 9446 9528 9729 9752 9868 9879 10051 10052 10191 10218 10310 10337 10346 10347 10406 10425
+10451 10551 10552 10898 10922 10975 11085 11109 11110 11111 11112 11113 11114 11189 11241 11570 11673
+11705 11733 11930 12082 12174 12567 12570 12618 12656 12671 12832 13221 13229 13284 13301 13481 13482
+13926 13927]]):gmatch("%d+") do NO_QUEST[tonumber(id)] = true end
+
+local function NpcId(unit)
+    local guid = UnitGUID(unit)
+    local kind = guid and tonumber(guid:sub(5, 5), 16)
+    kind = kind and kind % 8
+    if kind == 3 or kind == 5 then return tonumber(guid:sub(6, 12), 16) end
+end
+
+local function InBG()
+    local inside, kind = IsInInstance()
+    return inside and (kind == "pvp" or kind == "arena")
+end
+
+-- Sonidos ------------------------------------------------------------------
+local SND = {
+    sndComplete = "Sound\\Creature\\Peon\\PeonBuildingComplete1.wav",
+    sndObjective = "Sound\\Interface\\iQuestUpdate.wav",
+    sndProgress = "Sound\\Interface\\AuctionWindowOpen.wav",
+}
+local function Play(kind) if HB()[kind] and H.db.sound then PlaySoundFile(SND[kind]) end end
+
+-- Avisos al grupo ------------------------------------------------------------
+local function Say(text)
+    local db = HB()
+    if not db.announce or InBG() then return end
+    local ch
+    if GetNumRaidMembers() > 0 then ch = db.annRaid and "RAID" or nil
+    elseif GetNumPartyMembers() > 0 then ch = "PARTY" end
+    if ch then SendChatMessage("{rt1} ForeverHUD: " .. text, ch) end
+end
+
+local function Link(id)
+    local i = LogIndex(id)
+    return i and GetQuestLink and GetQuestLink(i) or (log[id] and log[id].title) or (Q and Q[id] and Q[id][1]) or "?"
+end
+
+-- Progreso de los compañeros --------------------------------------------------
+local COMM = "FHUDQ"
+local mates = {}        -- [nombre] = { [misión] = { "3/15", "0/1" } o "C" }
+local toSend = {}
+local function CanShare() return HB().party and GetNumPartyMembers() > 0 and GetNumRaidMembers() == 0 and not InBG() end
+
+local function Pack(id)
+    local st = log[id]
+    if not st then return id .. ":X" end
+    if st.complete then return id .. ":C" end
+    local t = {}
+    for i, b in ipairs(st.boards) do
+        local a, n = b[1]:match("(%d+)%s*/%s*(%d+)")
+        t[i] = a and (a .. "/" .. n) or (b[2] and "1/1" or "0/1")
+    end
+    return id .. ":" .. table.concat(t, ",")
+end
+
+local function Flush()
+    if not CanShare() then wipe(toSend); return end
+    local msg = "S"
+    for id in pairs(toSend) do
+        local p = Pack(id)
+        if #msg + #p > 220 then SendAddonMessage(COMM, msg, "PARTY"); msg = "S" end
+        msg = msg .. ";" .. p
+    end
+    if #msg > 1 then SendAddonMessage(COMM, msg, "PARTY") end
+    wipe(toSend)
+end
+
+local function Receive(msg, sender)
+    if sender == UnitName("player") then return end
+    if msg == "Q" then
+        if CanShare() then
+            for _, id in ipairs(logOrder) do toSend[id] = true end
+            H:After(1 + math.random() * 2, Flush)
+        end
+        return
+    end
+    if msg:sub(1, 1) ~= "S" then return end
+    local t = mates[sender] or {}
+    mates[sender] = t
+    for id, data in msg:gmatch(";(%d+):([^;]*)") do
+        id = tonumber(id)
+        if data == "X" then t[id] = nil
+        elseif data == "C" then t[id] = "C"
+        else
+            local l = {}
+            for v in data:gmatch("[^,]+") do l[#l + 1] = v end
+            t[id] = l
+        end
+    end
+end
+
+local lastParty = 0
+local function PartyChanged()
+    local n = GetNumRaidMembers() == 0 and GetNumPartyMembers() or 0
+    local here = {}
+    for i = 1, n do local name = UnitName("party" .. i); if name then here[name] = true end end
+    for name in pairs(mates) do if not here[name] then mates[name] = nil end end
+    if n > lastParty and CanShare() then
+        SendAddonMessage(COMM, "Q", "PARTY")
+        for _, id in ipairs(logOrder) do toSend[id] = true end
+        H:After(2, Flush)
+    end
+    lastParty = n
+end
+
+-- Renglones con cuánto lleva cada compañero (b: objetivo; nil: todos)
+X.PartyLines = function(tt, qid, b)
+    if not HB().party then return end
+    local st = log[qid]
+    local index
+    if b and st then for i, v in ipairs(st.boards) do if v[1] == b[1] then index = i end end end
+    for name, t in pairs(mates) do
+        local d = t[qid]
+        if d then
+            local text
+            if d == "C" then text = "completa"
+            elseif index then text = d[index]
+            else text = table.concat(d, "  ") end
+            if text then
+                local _, class = UnitClass(name)
+                local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+                tt:AddLine("   " .. name .. ": " .. text, c and c.r or 0.6, c and c.g or 0.8, c and c.b or 1)
+            end
+        end
+    end
+end
+
+-- Cambios en el registro -------------------------------------------------------
+X.LogChanged = function(old, new)
+    -- al entrar o cambiar de zona el registro llega de a partes: no es un avance
+    if not X.ready then return end
+    local progress, objective, complete
+    for id, st in pairs(new) do
+        local o = old[id]
+        local changed = not o or o.complete ~= st.complete
+        if not o then
+            if HB().annAccept then Say("acepté " .. Link(id)) end
+        else
+            for i, b in ipairs(st.boards) do
+                local v = o.boards[i]
+                if v and v[1] ~= b[1] then changed = true end
+                if v and b[2] and not v[2] then
+                    objective = true
+                    if HB().annObjective and not st.complete then Say("listo " .. b[1] .. " de " .. Link(id)) end
+                elseif v and v[1] ~= b[1] then
+                    local x, y = tonumber(v[1]:match("(%d+)%s*/")), tonumber(b[1]:match("(%d+)%s*/"))
+                    if x and y and y > x then progress = true end
+                end
+            end
+            if st.complete and not o.complete then
+                complete = true
+                if HB().annComplete then Say("completé " .. Link(id)) end
+            end
+        end
+        if changed then toSend[id] = true end
+    end
+    for id in pairs(old) do if not new[id] then toSend[id] = true end end
+    -- un solo sonido: el del cambio más importante
+    if complete then Play("sndComplete") elseif objective then Play("sndObjective") elseif progress then Play("sndProgress") end
+    if next(toSend) then H:After(1, Flush) end
+end
+
+-- Marca en las nameplates: el color y el número de la misión en el mapa -----------
+local plateNames, plateRev, plateKey
+X.PlateMark = function(name)
+    if not name or not Q or not HB().plates then return end
+    -- con el mapa abierto puede estar mirando otra zona: se queda con la última
+    local key = not WorldMapFrame:IsShown() and MapKey() or plateKey
+    if plateRev ~= rev or plateKey ~= key then
+        plateRev, plateKey, plateNames = rev, key, {}
+        local num = {}
+        if key then for _, e in ipairs(State(key).own) do if e.n then num[e.id] = e end end end
+        for id, l in pairs(Index().n) do
+            local nm = Name("n", id)
+            for _, v in ipairs(l) do
+                local e = num[v[1]]
+                if e and (not plateNames[nm] or not plateNames[nm].n or e.n < plateNames[nm].n) then
+                    plateNames[nm] = { n = e.n, color = e.color }
+                elseif not plateNames[nm] then
+                    plateNames[nm] = { color = { 1, 0.82, 0 } }
+                end
+            end
+        end
+    end
+    return plateNames[name]
+end
+H.QuestPlateMark = function(name) return X.PlateMark(name) end
+
+-- Aceptar y entregar solo ------------------------------------------------------
+local paused = false
+local lastTry = { title = nil, at = 0, n = 0 }
+
+-- Mayús al hablar con el PNJ: por esa vez, no hace nada solo
+local function Running()
+    if IsShiftKeyDown() then paused = true end
+    return not paused
+end
+
+local function WindowsClosed()
+    return not (GossipFrame and GossipFrame:IsShown()) and not (QuestFrame and QuestFrame:IsShown())
+end
+
+-- Freno: si la misma misión vuelve a aparecer enseguida, deja de insistir
+local function Again(title)
+    local now = GetTime()
+    if lastTry.title == title and now - lastTry.at < 4 then
+        lastTry.n = lastTry.n + 1
+    else
+        lastTry.title, lastTry.n = title, 1
+    end
+    lastTry.at = now
+    return lastTry.n > 2
+end
+
+local function InLog(title)
+    for id, st in pairs(log) do if st.title == title then return id, st end end
+end
+
+-- La misión que ofrece este PNJ con ese título
+local function Offered(title)
+    local npc = NpcId("npc") or NpcId("target")
+    local l = npc and starterOf and starterOf["n" .. npc]
+    if not l then return end
+    local any
+    for _, id in ipairs(l) do
+        if Q[id][1] == title then
+            any = any or id
+            if not done[id] and not log[id] then return id end
+        end
+    end
+    return any
+end
+
+local function AllowedNpc()
+    local id = NpcId("npc") or NpcId("target")
+    return not (id and NO_NPC[id])
+end
+
+local function WantAccept(title, trivial, daily, repeatable)
+    if trivial and not HB().acceptLow then return false end
+    if repeatable and not daily then return false end -- donaciones y canjes: se podrían repetir solos
+    local id = Offered(title)
+    return not (id and NO_QUEST[id])
+end
+
+local function WantTurnIn(title)
+    local id = InLog(title)
+    return not (id and NO_QUEST[id])
+end
+
+local function OnGossip()
+    if not Running() or not AllowedNpc() then return end
+    if HB().turnIn then
+        local t = { GetGossipActiveQuests() }
+        for i = 1, select("#", GetGossipActiveQuests()) / 4 do
+            local title = t[i * 4 - 3]
+            local _, st = InLog(title)
+            if title and (t[i * 4] or (st and st.complete)) and WantTurnIn(title) and not Again(title) then
+                SelectGossipActiveQuest(i)
+                return
+            end
+        end
+    end
+    if HB().accept then
+        local t = { GetGossipAvailableQuests() }
+        for i = 1, select("#", GetGossipAvailableQuests()) / 5 do
+            local title = t[i * 5 - 4]
+            if title and WantAccept(title, t[i * 5 - 2], t[i * 5 - 1], t[i * 5]) and not Again(title) then
+                SelectGossipAvailableQuest(i)
+                return
+            end
+        end
+    end
+end
+
+local function OnGreeting()
+    if not Running() or not AllowedNpc() then return end
+    if HB().turnIn then
+        for i = 1, GetNumActiveQuests() do
+            local title, complete = GetActiveTitle(i)
+            local _, st = InLog(title)
+            if (complete or (st and st.complete)) and WantTurnIn(title) and not Again(title) then SelectActiveQuest(i); return end
+        end
+    end
+    if HB().accept then
+        for i = 1, GetNumAvailableQuests() do
+            local title = GetAvailableTitle(i)
+            local trivial, daily, repeatable = GetAvailableQuestInfo(i)
+            if WantAccept(title, trivial, daily, repeatable) and not Again(title) then SelectAvailableQuest(i); return end
+        end
+    end
+end
+
+local function IsKnown(unit)
+    local name = UnitName(unit)
+    if UnitIsInMyGuild and UnitIsInMyGuild(unit) then return true end
+    for i = 1, GetNumFriends() or 0 do if GetFriendInfo(i) == name then return true end end
+    return false
+end
+
+local function OnDetail()
+    if UnitIsPlayer("questnpc") then -- la comparte otro jugador
+        if (HB().rejectBG and InBG()) or (HB().rejectStrangers and not IsKnown("questnpc")) then
+            H:Print(format("rechazada \"%s\", que compartió %s.", GetTitleText() or "?", UnitName("questnpc") or "?"))
+            DeclineQuest()
+        end
+        return
+    end
+    if not HB().accept or not Running() or not AllowedNpc() then return end
+    if QuestGetAutoAccept and QuestGetAutoAccept() then return end -- ya la aceptó el juego
+    if QuestFlagsPVP and QuestFlagsPVP() then return end           -- el juego pide confirmar
+    local title = GetTitleText()
+    local id = Offered(title)
+    local q = id and Q[id]
+    if not q then return end -- no está en la base: que decida el jugador
+    local flags = q[21] and q[21].flags or 0
+    local daily = band(flags, 4096) > 0 or band(flags, 32768) > 0
+    local low = (q[2] or 0) > 0 and q[2] < (UnitLevel("player") or 1) - GetQuestGreenRange()
+    if not WantAccept(title, low, daily, q[19]) then return end
+    AcceptQuest()
+end
+
+local function OnProgress()
+    if not HB().turnIn or not Running() or not AllowedNpc() or not WantTurnIn(GetTitleText()) then return end
+    if not IsQuestCompletable() or (GetQuestMoneyToGet() or 0) > 0 then return end
+    CompleteQuest()
+end
+
+local function OnComplete()
+    if not HB().turnIn or not Running() or not AllowedNpc() or not WantTurnIn(GetTitleText()) then return end
+    local n = GetNumQuestChoices() or 0
+    if n > 1 or (GetQuestMoneyToGet() or 0) > 0 then return end -- elegir o pagar, siempre a mano
+    GetQuestReward(n)
+end
+
+-- Un objeto del botín empieza una misión --------------------------------------------
+local function OnLoot(msg)
+    if not HB().starter or not Q then return end
+    local mine = false
+    for _, f in ipairs({ LOOT_ITEM_SELF, LOOT_ITEM_PUSHED_SELF }) do
+        local head = f and f:match("^(.-)%%s")
+        if head and head ~= "" and msg:sub(1, #head) == head then mine = true end
+    end
+    if not mine then return end
+    local id = tonumber(msg:match("item:(%d+)"))
+    local quest = id and I[id] and I[id][5]
+    if quest and quest > 0 and Q[quest] and not done[quest] and not log[quest] then
+        H:Print(format("%s empieza la misión |cffffd100%s|r: clic derecho en el objeto para leerla.",
+            msg:match("(|c%x+|Hitem.-|h|r)") or I[id][1], Q[quest][1]))
+    end
+end
+
+X.Create = function(safe)
+    local ev = CreateFrame("Frame")
+    local on = {
+        GOSSIP_SHOW = OnGossip, QUEST_GREETING = OnGreeting, QUEST_DETAIL = OnDetail, QUEST_PROGRESS = OnProgress,
+        QUEST_COMPLETE = OnComplete, CHAT_MSG_LOOT = OnLoot, PARTY_MEMBERS_CHANGED = PartyChanged,
+        RAID_ROSTER_UPDATE = PartyChanged,
+        PLAYER_ENTERING_WORLD = function()
+            X.ready = false
+            X.turn = (X.turn or 0) + 1
+            local turn = X.turn
+            H:After(10, function() if X.turn == turn then X.ready = true end end)
+        end,
+        QUEST_ACCEPT_CONFIRM = function() -- escolta que empezó alguien del grupo
+            if HB().accept and not IsShiftKeyDown() then ConfirmAcceptQuest(); StaticPopup_Hide("QUEST_ACCEPT") end
+        end,
+        CHAT_MSG_ADDON = function(prefix, msg, _, sender) if prefix == COMM then Receive(msg, sender) end end,
+    }
+    on.QUEST_FINISHED = function() H:After(0.5, function() if WindowsClosed() then paused = false end end) end
+    on.GOSSIP_CLOSED = on.QUEST_FINISHED
+    for e, fn in pairs(on) do on[e] = safe(e, fn); ev:RegisterEvent(e) end
+    ev:SetScript("OnEvent", function(_, e, ...) on[e](...) end)
+    hooksecurefunc("AbandonQuest", function()
+        local name = GetAbandonQuestName and GetAbandonQuestName()
+        if name and HB().annAbandon then Say("abandoné " .. name) end
+    end)
+    H:After(10, PartyChanged)
+end
+
+X.Page = { key = "questhelp", title = "Misiones: ayudas", section = "ui", short = "Misiones (ayudas)", build = function(C, p)
+    local function Set(k) return function(v) HB()[k] = v end end
+    local function Get(k) return function() return HB()[k] end end
+    local function SetSound(k) return function(v) HB()[k] = v; if v then PlaySoundFile(SND[k]) end end end
+    local y = 0
+    local function check(x, k, label, tip, set) C:Check(p, x, y, label, Get(k), (set or Set)(k), tip); y = y - 24 end
+    C:Header(p, 0, y, "Hacer solo")
+    y = y - 22
+    check(0, "accept", "Aceptar las misiones al hablar con el PNJ",
+        "Mantené Mayús al hablarle para que esa vez no haga nada. No acepta escoltas, JcJ ni canjes repetibles.")
+    check(20, "acceptLow", "También las de nivel bajo")
+    check(0, "turnIn", "Entregar las misiones completas",
+        "Si hay que elegir una recompensa o pagar oro, lo deja para vos. Con Mayús, esa vez no hace nada.")
+    check(0, "rejectStrangers", "Rechazar las que comparte alguien que no es amigo ni de tu hermandad")
+    check(0, "rejectBG", "Rechazar las que comparten en campos de batalla")
+    y = y - 6
+    C:Header(p, 0, y, "Avisos")
+    y = y - 22
+    check(0, "announce", "Avisar en el chat del grupo", "Lo leen tus compañeros. Elegí abajo qué se avisa.")
+    check(20, "annRaid", "También en banda")
+    check(20, "annObjective", "Cuando terminás un objetivo")
+    check(20, "annComplete", "Cuando completás una misión")
+    check(20, "annAccept", "Cuando aceptás una")
+    check(20, "annAbandon", "Cuando abandonás una")
+    check(0, "starter", "Avisarte si un objeto que juntaste empieza una misión")
+    y = y - 6
+    C:Header(p, 0, y, "Sonidos, compañeros y nameplates")
+    y = y - 22
+    check(0, "sndComplete", "Sonido al completar una misión", nil, SetSound)
+    check(0, "sndObjective", "Sonido al terminar un objetivo", nil, SetSound)
+    check(0, "sndProgress", "Sonido en cada avance", nil, SetSound)
+    check(0, "party", "Progreso de tus compañeros en los tooltips", "Solo de los que también usan ForeverHUD en tu grupo.")
+    check(0, "plates", "Marca en las nameplates de los bichos que te sirven",
+        "El mismo color y número que tiene la misión en el mapa.")
+end }
+
+---------------------------------------------------------------------------
 -- Eventos
 ---------------------------------------------------------------------------
 local function Safe(name, fn)
@@ -1663,6 +2120,8 @@ function F:Create()
     ItemRefTooltip:HookScript("OnTooltipSetItem", Safe("tooltip", OnItem))
     GameTooltip:HookScript("OnShow", Safe("tooltip", OnObject))
 
+    X.Create(Safe)
+
     H.commands["misiones"] = Cmd
     H.commandHelp[#H.commandHelp + 1] = "  /fhud misiones   - cuántas misiones hechas mandó el servidor y cuántas hay para tomar acá"
 end
@@ -1705,5 +2164,5 @@ function F:ConfigPages()
         y = y - 34
         C:Text(p, 0, y, "|cff999999Datos: ForeverHUD_Quests (de Questie-335, GPLv3, en español). " ..
             "En un servidor privado puede haber misiones que no coincidan.|r")
-    end } }
+    end }, X.Page }
 end

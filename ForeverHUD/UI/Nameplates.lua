@@ -260,6 +260,28 @@ local function UpdatePlate(p)
     if db.level then p.level:SetAlpha(1) else p.level:SetAlpha(0) end
     UpdateCombos(p, isT)
     UpdateCast(p, isT)
+    -- Sirve para una misión tuya (v1.37.0): su color y su número, a la derecha
+    local q = H.QuestPlateMark and H.QuestPlateMark(p.name:GetText())
+    if q then
+        if not p.quest then
+            p.quest = CreateFrame("Frame", nil, p.health)
+            p.quest:SetWidth(15)
+            p.quest:SetHeight(15)
+            p.quest:SetPoint("LEFT", p.health, "RIGHT", 6, 0)
+            p.quest.tex = p.quest:CreateTexture(nil, "ARTWORK")
+            p.quest.tex:SetAllPoints(p.quest)
+            p.quest.tex:SetTexture("Interface\\AddOns\\ForeverHUD\\Media\\Dot")
+            p.quest.num = p.quest:CreateFontString(nil, "OVERLAY")
+            p.quest.num:SetFont(H.FONT, 9)
+            p.quest.num:SetTextColor(0.08, 0.05, 0.02)
+            p.quest.num:SetPoint("CENTER", p.quest, "CENTER", 0, 0)
+        end
+        p.quest.tex:SetVertexColor(q.color[1], q.color[2], q.color[3])
+        p.quest.num:SetText(q.n or "")
+        p.quest:Show()
+    elseif p.quest then
+        p.quest:Hide()
+    end
 end
 
 local function OnShow(frame)

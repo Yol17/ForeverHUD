@@ -613,13 +613,19 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 
 - **v1.36.1 (probada la 1.36.0 en el juego, 10/12; el servidor manda 562 misiones hechas):** (1) "no me anda ningún botón que abra un menú": causa sin confirmar (los desplegables de Blizzard comparten una sola lista y `WorldMapFrame_UpdateMap` la cierra); continente, zona y piso usan ahora un menú propio (`TakeMenu`/`OpenMenu`), y `/fhud menus` anota en el chat quién abre y quién cierra los menús del juego, por si pasa en otro lado. (2) Sin zona sombreada (quedaba cuadrada y, con puntos sueltos, un recuadro en cada uno): se sacó `DrawZone`. (3) El fondo del tooltip quedaba detrás del mapa (`SetFrameStrata` de la ventana arrastra a sus hijos): se vuelve a `TOOLTIP`. (4) Los ! celestes y grises se veían verdes: primero `SetDesaturated`. (5) Título a todo el ancho, con el nivel debajo.
 
+**10.5 (v1.37.0): ayudas** (el usuario probó la 1.36.1: "anda perfecto, seguí con lo que sigue"). Todo en `QuestPins.lua` (tabla `X`, opciones `questhelp`, página "Misiones: ayudas"); la marca de las placas la dibuja `Nameplates.lua` con `H.QuestPlateMark`.
+- Apagado de entrada lo que actúa o escribe por el usuario: aceptar, entregar, rechazar compartidas y avisar al grupo. Prendido: sonidos (completa y objetivo), compañeros, nameplates y aviso propio de objetos que empiezan misión.
+- Aceptar y entregar: Mayús lo frena mientras dure la charla; nunca elige recompensa ni paga; excluye la lista de Questie (escoltas, canjes), JcJ y repetibles que no sean diarias; freno si la misma misión vuelve enseguida (`Again`).
+- Compañeros: mensajes de addon `FHUDQ` solo en grupo de 5 (`S;id:a/b,...`, `C` completa, `X` fuera, `Q` pide todo).
+- No se hizo: ícono en el marco de objetivo (hay tres estilos de marco; ver si lo pide).
+
 | Función de Questie | Estado |
 |---|---|
 | !, ?, objetivos, repetibles, nivel bajo, esconder una misión, Mayús para más datos, cadena | hecho, v1.36.0 |
 | Íconos en el minimapa | hecho, v1.36.0 |
 | Tooltips de bichos, objetos e ítems | hecho, v1.36.0 |
-| Aceptar y entregar solo, avisar avances al grupo, sonidos, ícono en las nameplates | 10.5 |
-| Progreso de los compañeros en los tooltips (necesita que ellos también lo usen) | 10.5 |
+| Aceptar y entregar solo, avisar avances al grupo, sonidos, ícono en las nameplates | hecho, v1.37.0 |
+| Progreso de los compañeros en los tooltips (necesita que ellos también lo usen) | hecho, v1.37.0 |
 | Diario (Mi viaje), misiones por zona y buscador | 10.6 |
 | Rutas de los PNJ que caminan; instructores, buzones, vuelos, posadas, etc. | 10.7 |
 | Seguimiento de misiones | lo trae Blizzard (hasta 25): no se hace salvo que lo pida |
