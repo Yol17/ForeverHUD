@@ -32,8 +32,8 @@ H.defaults.worldmap = {
     fadeAlpha = 0.55,
     bigScale = 1,       -- tamaño del mapa grande (1 = el de Blizzard)
     single = true,      -- v1.34.0: un solo mapa en ventana (sin grande/chico), con la lista de misiones
-    winScale = 0.72,    -- tamaño de esa ventana
-    winPos = nil,       -- { punto, punto de UIParent, x, y }
+    mapScale = 0.95,    -- v1.36.0: tamaño de esa ventana
+    mapPos = nil,       -- { punto, punto de UIParent, x, y }
     pins = {},          -- proveedores apagados (clave = false)
     notes = {},         -- tus notas: ["mapa:piso"] = { { x, y, texto }, ... }
 }
@@ -65,8 +65,21 @@ local function NewPin()
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b.tex = b:CreateTexture(nil, "ARTWORK")
     b.tex:SetAllPoints(b)
+    b.text = b:CreateFontString(nil, "OVERLAY")
+    b.text:SetFont(H.FONT, 16)
+    b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.text:SetTextColor(0.08, 0.05, 0.02)
     b:SetScript("OnEnter", function(self)
         local d = self.data
+        M.hover = self
+        if d and d.tip then
+            local tt = Tooltip()
+            tt:SetOwner(self, "ANCHOR_RIGHT")
+            local ok, err = pcall(d.tip, tt)
+            if not ok then tt:SetText("|cffff4040error:|r " .. tostring(err)) end
+            tt:Show()
+            return
+        end
         if not d or not d.title then return end
         local tt = Tooltip()
         tt:SetOwner(self, "ANCHOR_RIGHT")
@@ -75,10 +88,14 @@ local function NewPin()
         if d.hint then tt:AddLine(d.hint, 0.6, 0.6, 0.6) end
         tt:Show()
     end)
-    b:SetScript("OnLeave", function() Tooltip():Hide() end)
+    b:SetScript("OnLeave", function() M.hover = nil; Tooltip():Hide() end)
     b:SetScript("OnClick", function(self, button)
         local d = self.data
-        if d and d.onClick then d.onClick(self, button) end
+        if d and d.onClick and d.onClick(self, button) ~= false then return end
+        -- un punto no tiene que trabar los clics del mapa (acercar, alejar)
+        if not (d and d.onClick) or button == "RightButton" then
+            if WorldMapButton_OnClick then WorldMapButton_OnClick(WorldMapButton, button) end
+        end
     end)
     return b
 end
@@ -111,13 +128,32 @@ function M:Refresh()
                         if d.coords then b.tex:SetTexCoord(unpack(d.coords)) else b.tex:SetTexCoord(0, 1, 0, 1) end
                         local c = d.color
                         if c then b.tex:SetVertexColor(c[1], c[2], c[3]) else b.tex:SetVertexColor(1, 1, 1) end
+                        b:SetFrameLevel(layer:GetFrameLevel() + (d.level or 2))
+                        if d.text then
+                            b.text:SetFont(H.FONT, floor(size * 0.6))
+                            b.text:SetText(d.text)
+                            b.text:Show()
+                        else
+                            b.text:Hide()
+                        end
                         b.data = d
                         b:Show()
                     end
                 end
             elseif not ok then
-                H:Print("|cffff8040marcas \"" .. key .. "\" con error:|r " .. tostring(pins))
+                if not p.told then
+                    p.told = true
+                    H:Print("|cffff8040marcas \"" .. key .. "\" con error:|r " .. tostring(pins))
+                end
             end
+        end
+    end
+    if M.hover and not M.hover:IsShown() then M.hover = nil; Tooltip():Hide() end
+    if M.onRefresh then
+        local ok, err = pcall(M.onRefresh)
+        if not ok and not M.told then
+            M.told = true
+            H:Print("|cffff4040error en la lista de misiones del mapa:|r " .. tostring(err))
         end
     end
 end
@@ -266,7 +302,7 @@ local function OnUpdate(_, el)
     if acc < 0.08 then return end
     acc = 0
     local db = DB()
-    if db.enabled then Reanchor() end
+    if db.enabled and not db.single then Reanchor() end
     if coordFrame then
         if db.coords then
             coordFrame:Show()
@@ -295,26 +331,77 @@ local function IsSmall()
 end
 
 ---------------------------------------------------------------------------
--- Mapa único en ventana (v1.34.0, etapa 10.1)
--- Se usa la vista grande de Blizzard con la lista de misiones (mapa arriba a
--- la izquierda, misiones a la derecha, objetivos y recompensa abajo a la
--- izquierda, descripción abajo), pero como ventana: sin el fondo negro, se
--- mueve arrastrando la barra de arriba, se agranda o achica con Ctrl + rueda,
--- y deja caminar con el mapa abierto. No hay más mapa chico.
+-- Mapa único en ventana propia (v1.36.0, reemplaza al de la v1.34.0)
+-- Se parte de la vista chica de Blizzard, que ya es una ventana: no tapa la
+-- pantalla, deja caminar y no fuerza la lista del servidor. Encima va nuestro
+-- marco: mapa arriba a la izquierda, misiones a la derecha, objetivos y
+-- recompensa abajo a la izquierda, descripción abajo al centro. Lo que va en
+-- los paneles lo llena QuestPins.lua.
+-- El mapa queda en la escala de Blizzard para esa vista (0,573): la flecha
+-- del jugador y los íconos del grupo se calculan con esa escala. El tamaño se
+-- cambia con la escala de toda la ventana.
 ---------------------------------------------------------------------------
-local handle
+local WIN_W, WIN_H = 902, 640
+local MAP_X, MAP_Y = 14, 64
+local win, handle
+
 local function SavePos()
     local p, _, rp, x, y = WorldMapFrame:GetPoint(1)
-    if p then DB().winPos = { p, rp, x, y } end
+    if p then DB().mapPos = { p, rp, x, y } end
 end
 
-local function Handle()
-    if handle or not WorldMapPositioningGuide then return end
-    handle = CreateFrame("Frame", nil, WorldMapFrame)
-    handle:SetPoint("TOPLEFT", WorldMapPositioningGuide, "TOPLEFT", 10, 0)
-    handle:SetPoint("TOPRIGHT", WorldMapPositioningGuide, "TOPRIGHT", -60, 0)
-    handle:SetHeight(28)
-    handle:SetFrameLevel(WorldMapFrame:GetFrameLevel() + 30)
+local PARCH = "Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal"
+local function Parchment(parent, x, y, w, h)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    f:SetWidth(w)
+    f:SetHeight(h)
+    f:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 12,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    f:SetBackdropColor(0.89, 0.80, 0.60, 1)
+    f:SetBackdropBorderColor(0.75, 0.58, 0.28, 1)
+    -- pergamino de Blizzard por encima del color (si el cliente no lo tiene, queda el color)
+    local t = f:CreateTexture(nil, "BORDER")
+    t:SetTexture(PARCH)
+    t:SetAlpha(0.35)
+    t:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -4)
+    t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 4)
+    return f
+end
+
+local function BuildWindow()
+    if win then return end
+    win = CreateFrame("Frame", nil, WorldMapFrame)
+    M.win = win
+    win:SetAllPoints(WorldMapFrame)
+    win:EnableMouse(true)
+    win:SetBackdrop({
+        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true, tileSize = 32, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 },
+    })
+    local bg = win:CreateTexture(nil, "BORDER")
+    bg:SetTexture(0.12, 0.10, 0.08, 0.85)
+    bg:SetPoint("TOPLEFT", win, "TOPLEFT", 7, -7)
+    bg:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -7, 7)
+    -- borde fino del mapa
+    local edge = win:CreateTexture(nil, "ARTWORK")
+    edge:SetTexture(0.65, 0.49, 0.20, 1)
+    edge:SetPoint("TOPLEFT", win, "TOPLEFT", MAP_X - 2, -(MAP_Y - 2))
+    edge:SetWidth(578)
+    edge:SetHeight(387)
+    win.title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    win.title:SetPoint("TOP", win, "TOP", 0, -12)
+    win.title:SetText(WORLD_MAP or "Mapa del mundo")
+
+    win.list = Parchment(win, 598, MAP_Y - 3, 290, 546)
+    win.items = Parchment(win, 11, 453, 236, 154)
+    win.desc = Parchment(win, 250, 453, 343, 154)
+
+    handle = CreateFrame("Frame", nil, win)
+    handle:SetPoint("TOPLEFT", win, "TOPLEFT", 8, -6)
+    handle:SetPoint("TOPRIGHT", win, "TOPRIGHT", -34, -6)
+    handle:SetHeight(24)
     handle:EnableMouse(true)
     handle:EnableMouseWheel(true)
     handle:RegisterForDrag("LeftButton")
@@ -325,52 +412,116 @@ local function Handle()
     end)
     handle:SetScript("OnMouseWheel", function(_, d)
         if not IsControlKeyDown() then return end
-        local s = DB().winScale or 0.72
-        s = max(0.4, min(1.2, s + d * 0.04))
-        DB().winScale = s
+        local s = max(0.6, min(1.3, (DB().mapScale or 0.95) + d * 0.05))
+        DB().mapScale = s
         WorldMapFrame:SetScale(s)
+        M:Refresh()
     end)
     handle:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Mapa del mundo", 1, 0.82, 0)
-        GameTooltip:AddLine("Arrastrá para moverlo. Ctrl + rueda del mouse: más grande o más chico.", 1, 1, 1, true)
-        GameTooltip:Show()
+        local tt = Tooltip()
+        tt:SetOwner(self, "ANCHOR_BOTTOM")
+        tt:SetText(WORLD_MAP or "Mapa del mundo", 1, 0.82, 0)
+        tt:AddLine("Arrastrá para moverlo. Ctrl + rueda del mouse: más grande o más chico.", 1, 1, 1, true)
+        tt:Show()
     end)
-    handle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    handle:SetScript("OnLeave", function() Tooltip():Hide() end)
+    if M.onWindow then M.onWindow(win) end
+end
+
+-- Las zonas que sombrea Blizzard salen del servidor y acá las reemplazan las
+-- nuestras. Además ese marco está protegido y, colgado del mapa, hace que en
+-- combate no se pueda abrir ni mover el mapa: se lo saca una sola vez (como
+-- hace Mapster).
+local blobOut
+local function DetachBlob()
+    local b = WorldMapBlobFrame
+    if blobOut or not b or InCombatLockdown() then return end
+    b:SetParent(UIParent)
+    b:ClearAllPoints()
+    b:SetPoint("TOP", UIParent, "BOTTOM", 0, -2000)
+    b:Hide()
+    local nop = function() end
+    b.Show, b.Hide, b.SetScale, b.SetFrameLevel, b.DrawQuestBlob = nop, nop, nop, nop, nop
+    blobOut = true
+end
+
+local function HideHeader(dd)
+    if not dd or dd.fhudHeader then return end
+    dd.fhudHeader = true
+    for i = 1, dd:GetNumRegions() do
+        local r = select(i, dd:GetRegions())
+        local t = r and r:GetObjectType() == "FontString" and r:GetText()
+        if t and (t == CONTINENT or t == ZONE or t == FLOOR) then r:SetAlpha(0) end
+    end
+end
+
+-- Lo que Blizzard vuelve a mostrar solo en cada actualización
+local function HideBlizzard()
+    if not DB().single or not win then return end
+    for _, n in ipairs({ "WorldMapFrameMiniBorderLeft", "WorldMapFrameMiniBorderRight", "WorldMapTitleButton",
+        "WorldMapFrameSizeUpButton", "WorldMapFrameSizeDownButton", "WorldMapFrameTitle", "WorldMapPOIFrame",
+        "WorldMapTrackQuest", "WorldMapQuestShowObjectives", "WorldMapZoneMinimapDropDown", "WorldMapQuestScrollFrame",
+        "WorldMapQuestDetailScrollFrame", "WorldMapQuestRewardScrollFrame", "BlackoutWorld" }) do
+        local f = _G[n]
+        if f then f:Hide() end
+    end
 end
 
 local guard, warned
 local function ApplyWindowBody()
     local f = WorldMapFrame
-    -- siempre la vista con la lista de misiones
-    if WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE and WorldMap_ToggleSizeUp then
-        SetCVar("miniWorldMap", 0)
-        WorldMap_ToggleSizeUp()
+    DetachBlob()
+    if not blobOut then return end -- en combate, recién entrado: se arma al salir
+    if WORLDMAP_SETTINGS.size ~= WORLDMAP_WINDOWED_SIZE then
+        SetCVar("miniWorldMap", 1)
+        WorldMap_ToggleSizeDown()
     end
-    if WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size == WORLDMAP_FULLMAP_SIZE and WorldMapFrame_SetQuestMapView then
-        WorldMapFrame_SetQuestMapView()
-    end
-    -- ventana: no pantalla completa, sin fondo negro, deja caminar
+    BuildWindow()
     -- "defined" primero: si no, la primera vez que Blizzard pregunta por el
-    -- panel copia UIPanelWindows y vuelve a prender el modo pantalla completa,
-    -- que esconde toda la interfaz (UIParent) y con ella el mapa
+    -- panel copia UIPanelWindows y vuelve a prender el modo de panel
     f:SetAttribute("UIPanelLayout-defined", true)
     f:SetAttribute("UIPanelLayout-enabled", false)
     f:SetParent(UIParent)
+    f:SetFrameStrata("HIGH")
     f:ClearAllPoints()
-    f:SetWidth(1024)
-    f:SetHeight(768)
-    local p = DB().winPos
-    if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end
-    f:SetScale(DB().winScale or 0.72)
+    f:SetWidth(WIN_W)
+    f:SetHeight(WIN_H)
+    f:SetScale(DB().mapScale or 0.95)
+    local p = DB().mapPos
+    if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint("CENTER", UIParent, "CENTER", 0, 20) end
     f:SetMovable(true)
     f:SetClampedToScreen(true)
+    f:SetClampRectInsets(0, 0, 0, 0)
     f:EnableKeyboard(false)
-    f:EnableMouse(true)
-    if BlackoutWorld then BlackoutWorld:Hide() end
-    if WorldMapFrameSizeDownButton then WorldMapFrameSizeDownButton:Hide() end
-    if WorldMapFrameSizeUpButton then WorldMapFrameSizeUpButton:Hide() end
-    Handle()
+    f:EnableMouse(false) -- los clics los toman el mapa y los paneles
+    if WorldMapFrame_SetOpacity then WorldMapFrame_SetOpacity(0) end
+    win:SetFrameLevel(max(1, f:GetFrameLevel() - 7))
+    local base = win:GetFrameLevel()
+    win.list:SetFrameLevel(base + 1)
+    win.items:SetFrameLevel(base + 1)
+    win.desc:SetFrameLevel(base + 1)
+    handle:SetFrameLevel(f:GetFrameLevel() + 2)
+    -- el mapa: los puntos se miden en la escala del propio marco
+    local s = WorldMapDetailFrame:GetScale()
+    WorldMapDetailFrame:ClearAllPoints()
+    WorldMapDetailFrame:SetPoint("TOPLEFT", f, "TOPLEFT", MAP_X / s, -MAP_Y / s)
+    -- barra de arriba: continente, zona, alejar y piso
+    WorldMapContinentDropDown:ClearAllPoints()
+    WorldMapContinentDropDown:SetPoint("TOPLEFT", f, "TOPLEFT", -4, -32)
+    WorldMapZoneDropDown:ClearAllPoints()
+    WorldMapZoneDropDown:SetPoint("LEFT", WorldMapContinentDropDown, "RIGHT", -18, 0)
+    WorldMapZoomOutButton:ClearAllPoints()
+    WorldMapZoomOutButton:SetPoint("LEFT", WorldMapZoneDropDown, "RIGHT", -8, 2)
+    WorldMapLevelDropDown:ClearAllPoints()
+    WorldMapLevelDropDown:SetPoint("LEFT", WorldMapZoomOutButton, "RIGHT", -8, -2)
+    for _, d in ipairs({ WorldMapContinentDropDown, WorldMapZoneDropDown, WorldMapLevelDropDown }) do HideHeader(d) end
+    WorldMapContinentDropDown:Show()
+    WorldMapZoneDropDown:Show()
+    WorldMapZoomOutButton:Show()
+    WorldMapFrameCloseButton:ClearAllPoints()
+    WorldMapFrameCloseButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
+    WorldMapFrameCloseButton:SetAlpha(1)
+    HideBlizzard()
 end
 
 -- Siempre con pcall: si algo falla, que no quede trabado (y que se vea el error)
@@ -382,6 +533,94 @@ local function ApplyWindow()
     if not ok and not warned then
         warned = true
         H:Print("|cffff4040error al armar el mapa:|r " .. tostring(err))
+    end
+end
+M.ApplyWindow = ApplyWindow
+
+---------------------------------------------------------------------------
+-- Zona sombreada (la de la misión elegida): el mapa se divide en celdas, se
+-- pintan las que están cerca de algún punto y cada fila se dibuja con tiras de
+-- color parejo, con su borde. pts = { { x, y }, ... } de 0 a 1.
+---------------------------------------------------------------------------
+local zoneLayer
+local ztex, zused = {}, 0
+local MAPW, MAPH = 1002, 668
+local MAX_STRIPS = 900 -- zonas enormes: celdas más grandes, para no cargar el juego
+local strips = {}
+local function Strip(x, y, w, h, c, a) strips[#strips + 1] = { x, y, w, h, c, a } end
+local function Paint(x, y, w, h, c, a)
+    zused = zused + 1
+    local t = ztex[zused]
+    if not t then
+        t = zoneLayer:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(H.FLAT)
+        ztex[zused] = t
+    end
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", zoneLayer, "TOPLEFT", x, -y)
+    t:SetWidth(w)
+    t:SetHeight(h)
+    t:SetVertexColor(c[1], c[2], c[3], a)
+    t:Show()
+end
+
+function M:DrawZone(pts, color)
+    if not zoneLayer then return end
+    for i = 1, zused do ztex[i]:Hide() end
+    zused = 0
+    if not pts or #pts == 0 then return end
+    local CELL = 6
+    repeat
+        strips = {}
+        M.ZoneStrips(pts, color, CELL)
+        CELL = CELL * 1.5
+    until #strips <= MAX_STRIPS or CELL > 25
+    for _, t in ipairs(strips) do Paint(t[1], t[2], t[3], t[4], t[5], t[6]) end
+end
+
+function M.ZoneStrips(pts, color, CELL)
+    local cols, rows = math.ceil(MAPW / CELL), math.ceil(MAPH / CELL)
+    local R = 18.6 / CELL
+    local ir = math.ceil(R)
+    local g = {}
+    for _, p in ipairs(pts) do
+        local cx, cy = p[1] * MAPW / CELL, p[2] * MAPH / CELL
+        for r = max(0, floor(cy) - ir), min(rows - 1, floor(cy) + ir) do
+            for c = max(0, floor(cx) - ir), min(cols - 1, floor(cx) + ir) do
+                local dx, dy = c + 0.5 - cx, r + 0.5 - cy
+                if dx * dx + dy * dy <= R * R then g[r * 1000 + c] = true end
+            end
+        end
+    end
+    local B = 2.4
+    for r = 0, rows - 1 do
+        local c = 0
+        while c < cols do
+            if g[r * 1000 + c] then
+                local e = c
+                while e + 1 < cols and g[r * 1000 + e + 1] do e = e + 1 end
+                Strip(c * CELL, r * CELL, (e - c + 1) * CELL, CELL, color, 0.22)
+                Strip(c * CELL, r * CELL, B, CELL, color, 0.95)
+                Strip((e + 1) * CELL - B, r * CELL, B, CELL, color, 0.95)
+                -- borde de arriba y de abajo donde la fila de al lado no sigue
+                for side = -1, 1, 2 do
+                    local a = c
+                    while a <= e do
+                        if not g[(r + side) * 1000 + a] then
+                            local z = a
+                            while z + 1 <= e and not g[(r + side) * 1000 + z + 1] do z = z + 1 end
+                            Strip(a * CELL, side < 0 and r * CELL or (r + 1) * CELL - B, (z - a + 1) * CELL, B, color, 0.95)
+                            a = z + 1
+                        else
+                            a = a + 1
+                        end
+                    end
+                end
+                c = e + 1
+            else
+                c = c + 1
+            end
+        end
     end
 end
 
@@ -419,13 +658,27 @@ function F:Create()
     layer = CreateFrame("Frame", nil, WorldMapButton)
     layer:SetAllPoints(WorldMapButton)
     layer:SetFrameLevel(WorldMapButton:GetFrameLevel() + 5)
+    zoneLayer = CreateFrame("Frame", nil, WorldMapButton)
+    zoneLayer:SetAllPoints(WorldMapButton)
+    zoneLayer:SetFrameLevel(WorldMapButton:GetFrameLevel() + 1)
     MakeCoords()
-    if DB().enabled and not (H.db.skins and H.db.skins.enabled == false) then Skin() end
+    if DB().enabled and not DB().single and not (H.db.skins and H.db.skins.enabled == false) then Skin() end
     local drv = CreateFrame("Frame", nil, WorldMapFrame)
     drv:SetScript("OnUpdate", OnUpdate)
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("WORLD_MAP_UPDATE")
-    ev:SetScript("OnEvent", function() M:Refresh() end)
+    ev:RegisterEvent("MODIFIER_STATE_CHANGED")
+    ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+    ev:SetScript("OnEvent", function(_, e)
+        if e == "MODIFIER_STATE_CHANGED" then
+            -- Mayús sobre una marca: más detalles
+            if M.hover and M.hover.data and M.hover.data.tip then M.hover:GetScript("OnEnter")(M.hover) end
+        elseif e == "PLAYER_REGEN_ENABLED" then
+            if DB().single and not blobOut then ApplyWindow() end
+        else
+            M:Refresh()
+        end
+    end)
     WorldMapFrame:HookScript("OnShow", function() ApplyScale(); M:Refresh() end)
     -- Si igual quedó la interfaz escondida por el modo pantalla completa, se
     -- vuelve a mostrar al cerrar el mapa
@@ -435,6 +688,9 @@ function F:Create()
     for _, fn in ipairs({ "WorldMapFrame_SetFullMapView", "WorldMapFrame_SetQuestMapView", "WorldMap_ToggleSizeDown",
         "WorldMap_ToggleSizeUp" }) do
         if _G[fn] then hooksecurefunc(fn, function() ApplyScale(); if panel then panel.key = nil end; M:Refresh() end) end
+    end
+    for _, fn in ipairs({ "WorldMapFrame_DisplayQuests", "WorldMapFrame_UpdateMap" }) do
+        if _G[fn] then hooksecurefunc(fn, HideBlizzard) end
     end
     -- Mapa único: se cierra con Esc aunque ya no sea un panel de Blizzard.
     -- Se arma un rato después de entrar, cuando el mapa de Blizzard ya terminó
@@ -455,7 +711,7 @@ function F:Create()
 end
 
 function F:Refresh()
-    if DB().enabled then Skin() elseif panel then H:Print("el mapa vuelve al aspecto de Blizzard con /reload.") end
+    if DB().enabled and not DB().single then Skin() elseif panel then H:Print("el mapa vuelve al aspecto de Blizzard con /reload.") end
     if WorldMapFrame and WorldMapFrame:IsShown() then ApplyScale() end
     M:Refresh()
 end
@@ -476,11 +732,11 @@ function F:ConfigPages()
         C:Check(p, 0, y, "Un solo mapa en ventana, con la lista de misiones", function() return db().single end, function(v)
             db().single = v
             H:Print("el cambio del mapa se ve con /reload.")
-        end, "Mapa, misiones de la zona, objetivos, recompensa y descripción en una ventana que se mueve y deja caminar. " ..
+        end, "Mapa, tus misiones, las que podés tomar, objetivos, recompensa y descripción en una ventana que se mueve y deja caminar. " ..
             "Arrastrá la barra de arriba para moverlo; Ctrl + rueda sobre esa barra para cambiar el tamaño.")
         y = y - 30
-        C:Slider(p, 20, y, "Tamaño de la ventana del mapa", 0.4, 1.2, 0.02, function() return db().winScale end,
-            function(v) db().winScale = v; if WorldMapFrame and db().single then WorldMapFrame:SetScale(v) end end,
+        C:Slider(p, 20, y, "Tamaño de la ventana del mapa", 0.6, 1.3, 0.05, function() return db().mapScale end,
+            function(v) db().mapScale = v; if WorldMapFrame and db().single then WorldMapFrame:SetScale(v); M:Refresh() end end,
             function(v) return floor(v * 100 + 0.5) .. "%" end, 180)
         y = y - 48
         C:Check(p, 0, y, "Coordenadas (tuyas y del cursor)", function() return db().coords end, Set("coords"))

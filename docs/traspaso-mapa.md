@@ -1,5 +1,7 @@
 # Traspaso: mapa del mundo con misiones (etapa 10), 09/12/2026
 
+**Actualizado 10/12/2026:** todo lo de abajo se resolvió en la v1.36.0 (falta probarla en el juego). Estado y próximos pasos: `docs/plan.md`, sección "10.4".
+
 Nota para retomar en un chat nuevo. Leer también `docs/plan.md` (sección "Etapa 10").
 
 ## Qué quiere el usuario

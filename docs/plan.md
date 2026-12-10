@@ -597,9 +597,32 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 | 10.1 | Un solo mapa en ventana con la vista de misiones de Blizzard (es casi su dibujo), sin fondo negro, movible, Ctrl + rueda para el tamaño, deja caminar | **hecho, v1.34.0** (falta probar) |
 | 10.2 | Base de datos de misiones en un addon aparte (LoadOnDemand), como el BiS: **Questie-335** en vez de pfQuest | **hecho, v1.35.0** |
 | 10.3 | En el mapa: ! para tomar, ? para entregar, puntos de los objetivos, con tooltips | **hecho, v1.35.0** (falta probar) |
-| 10.4 | Lista: misiones disponibles cerca, minimapa y filtros | |
+| 10.4 | Ventana propia con la maqueta B2, lista propia, minimapa, filtros y tooltips | **hecho, v1.36.0** (falta probar) |
+| 10.5 a 10.7 | El resto de las funciones de Questie (tabla en 10.4) | |
 
-**Retomar en chat nuevo:** ver `docs/traspaso-mapa.md` (estado de la v1.35.2 y problemas vistos en las capturas).
+**Retomar en chat nuevo:** leer el 10.4; `docs/traspaso-mapa.md` describe la v1.35.2 y ya está resuelto en la v1.36.0.
+
+**10.4 (v1.36.0): ventana propia y maqueta B2.** El usuario vio las maquetas A (zonas de todas), B (número, y zona de la elegida) y C (ícono por grupo), eligió la B y pidió los puntos de cada PNJ como Questie con un color por misión; de las dos variantes eligió la **B2: puntos solo de la misión elegida**. También pidió "exactamente las mismas funciones que Questie" (tabla abajo).
+- **Versión que le gustaba:** la 1.34.0 ("el diseño me gusta"). Se rehízo esa disposición con marco propio.
+- **`WorldMap.lua`:** se parte de la vista *chica* de Blizzard (`WORLDMAP_WINDOWED_SIZE`, 0,573), que ya es ventana, y se le pone encima `M.win` (902 x 640, paneles `list`, `items`, `desc`). El mapa queda en 0,573 porque la flecha y el grupo se calculan con esa escala; el tamaño es `mapScale` de toda la ventana (0,95) y la posición `mapPos`. `WorldMapBlobFrame` (zonas del servidor) se saca del mapa una sola vez: está protegido y trababa el mapa en combate. `HideBlizzard` vuelve a esconder lo que Blizzard muestra en cada actualización.
+- **Zona sombreada (`M:DrawZone`):** celdas de 6 a 25 según el tamaño, tiras de color parejo con borde, hasta 900 texturas.
+- **`QuestPins.lua` (reescrito):** estado por mapa (`State`), selección, marcas, lista, objetivos, recompensa, descripción, minimapa y tooltips de bichos, objetos e ítems (no repite los títulos que ya ponga el juego). `allDots` prende los puntos de todas (B1).
+- **Por qué faltaban los !:** (1) `GetQuestID` no existe en 3.3.5, así que al entregar no se marcaba como hecha y no aparecía la siguiente: ahora se busca por título; (2) si el servidor no contesta `QueryQuestsCompleted` se esconde todo lo que tiene previa: ahora reintenta, avisa en el chat y usa la última lista guardada (`done`); (3) las de nivel bajo estaban ocultas sin decirlo: casilla "De nivel bajo" en la ventana; (4) las misiones de zonas plegadas en el registro no se leían: se despliegan un instante.
+- **Base regenerada:** más textos (600), sin cortar letras con tilde, y campo 21 con reputación, siguiente, madre, nivel máximo, hechizo, lugares de explorar y objetivos extra; `maps` (tamaño en metros, para el minimapa) y `factions`.
+- **Simulador:** se probó fuera del juego con marcos simulados y toda la base. Falta probar en el juego.
+
+| Función de Questie | Estado |
+|---|---|
+| !, ?, objetivos, repetibles, nivel bajo, esconder una misión, Mayús para más datos, cadena | hecho, v1.36.0 |
+| Íconos en el minimapa | hecho, v1.36.0 |
+| Tooltips de bichos, objetos e ítems | hecho, v1.36.0 |
+| Aceptar y entregar solo, avisar avances al grupo, sonidos, ícono en las nameplates | 10.5 |
+| Progreso de los compañeros en los tooltips (necesita que ellos también lo usen) | 10.5 |
+| Diario (Mi viaje), misiones por zona y buscador | 10.6 |
+| Rutas de los PNJ que caminan; instructores, buzones, vuelos, posadas, etc. | 10.7 |
+| Seguimiento de misiones | lo trae Blizzard (hasta 25): no se hace salvo que lo pida |
+| Texto de misión instantáneo, nivel en el mapa, seguir solo al aceptar | los trae Blizzard (Interfaz) |
+| Flecha de TomTom, HUD de DBM, runas de SoD | dependen de otros addons o versiones: no van |
 
 **10.1 (v1.34.0), `WorldMap.lua`, `worldmap.single`:** se fuerza la vista grande con lista (`WorldMap_ToggleSizeUp` + `WorldMapFrame_SetQuestMapView` aunque la zona no tenga misiones) y después se la hace ventana: `UIPanelLayout-enabled` en false (ya no es panel de pantalla completa: `ShowUIPanel` solo lo muestra), padre `UIParent`, 1024 x 768 con escala `winScale` (0,72), posición guardada en `winPos`, sin `BlackoutWorld`, `EnableKeyboard(false)` para poder caminar, en `UISpecialFrames` para cerrar con Esc, sin los botones de agrandar/achicar. Barra de arrastre arriba (Ctrl + rueda cambia el tamaño). `SetupFullscreenScale` del `OnShow` de Blizzard se pisa en nuestro `OnShow`.
 

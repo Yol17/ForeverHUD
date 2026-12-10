@@ -1,12 +1,13 @@
-ForeverHUD v1.35.2 - WotLK 3.3.5a
+ForeverHUD v1.36.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
 1. Descomprimir el zip.
 2. BORRAR las carpetas viejas World of Warcraft\Interface\AddOns\ForeverHUD,
-   ForeverHUD_Dungeons y ForeverHUD_BiS (asi no quedan archivos viejos).
-3. Copiar las TRES carpetas nuevas, "ForeverHUD", "ForeverHUD_Dungeons" y
-   "ForeverHUD_BiS", a: World of Warcraft\Interface\AddOns\
+   ForeverHUD_Dungeons, ForeverHUD_BiS y ForeverHUD_Quests (asi no quedan
+   archivos viejos).
+3. Copiar las CUATRO carpetas nuevas, "ForeverHUD", "ForeverHUD_Dungeons",
+   "ForeverHUD_BiS" y "ForeverHUD_Quests", a: World of Warcraft\Interface\AddOns\
    (tiene que quedar: Interface\AddOns\ForeverHUD\ForeverHUD.toc,
    Interface\AddOns\ForeverHUD_Dungeons\ForeverHUD_Dungeons.toc y
    Interface\AddOns\ForeverHUD_BiS\ForeverHUD_BiS.toc)
@@ -52,8 +53,11 @@ INTERFAZ
   hechizos, talentos, glifos, profesiones, misiones, social, buscador,
   vendedor, correo, subasta, logros, menu, opciones, macros...). Se
   apaga por grupo. /fhud skins muestra si alguna tuvo un error.
-- Mapa del mundo: estilo dorado, coordenadas, transparente al caminar,
-  notas (/fhud nota texto) y lugar para mas capas de marcas.
+- Mapa del mundo: una sola ventana (se mueve, deja caminar, Ctrl + rueda en
+  la barra de arriba cambia el tamaño), coordenadas y notas (/fhud nota).
+- Misiones (mapa): ! para tomar, ? para entregar, un color por misión con
+  sus puntos y su zona, lista propia, minimapa y tooltips. Mayus + clic en
+  un ! lo esconde. /fhud misiones revisa que manda el servidor.
 - Botones de accion: borde dorado, color por rango y recurso, atajos
   cortos (S1, C2, A3) y numeros de cooldown.
 - Minimapa: cuadrado, borde dorado, zona, reloj, coordenadas, rueda.

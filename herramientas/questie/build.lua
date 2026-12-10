@@ -274,7 +274,35 @@ for id, q in pairs(DB.questData) do
         for _, n in ipairs(kc) do oN[#oN + 1] = n; needNpc[n] = true end
         local es = Lq[id]
         local text = es and es[3] and es[3][1] or (q[QK.objectivesText] and q[QK.objectivesText][1])
-        if type(text) == "string" and #text > 220 then text = text:sub(1, 217) .. "..." end
+        -- v1.36.0: el texto va más largo (es la descripción de las misiones para tomar) y
+        -- no se corta en medio de una letra con tilde (dos bytes)
+        if type(text) == "string" and #text > 600 then
+            text = text:sub(1, 597)
+            while #text > 0 and text:byte(#text) >= 128 do text = text:sub(1, -2) end
+            text = text .. "..."
+        end
+        local trig = type(q[QK.triggerEnd]) == "table" and q[QK.triggerEnd][2] and Spawns(q[QK.triggerEnd][2]) or nil
+        local extra
+        if type(q[QK.extraObjectives]) == "table" then
+            for _, e in pairs(q[QK.extraObjectives]) do
+                if type(e) == "table" then
+                    local sp, n, o = Spawns(e[1]), {}, {}
+                    if type(e[5]) == "table" then
+                        for _, r in pairs(e[5]) do
+                            if type(r) == "table" and type(r[2]) == "number" then
+                                if r[1] == "monster" then n[#n + 1] = r[2]; needNpc[r[2]] = true
+                                elseif r[1] == "object" then o[#o + 1] = r[2]; needObj[r[2]] = true end
+                            end
+                        end
+                    end
+                    if sp or #n > 0 or #o > 0 then
+                        extra = extra or {}
+                        extra[#extra + 1] = { type(e[3]) == "string" and e[3] or "", sp, #n > 0 and n or nil, #o > 0 and o or nil }
+                    end
+                end
+            end
+        end
+        local function pair(t) return type(t) == "table" and type(t[1]) == "number" and { t[1], t[2] or 0 } or nil end
         quests[id] = {
             name = es and es[1] or q[QK.name],
             lvl = q[QK.questLevel], min = q[QK.requiredLevel],
@@ -286,8 +314,19 @@ for id, q in pairs(DB.questData) do
             zone = q[QK.zoneOrSort], skill = type(q[QK.requiredSkill]) == "table" and q[QK.requiredSkill] or nil,
             rep = q[QK.specialFlags] and (q[QK.specialFlags] % 2 == 1) or nil,
             text = text,
+            minRep = pair(q[QK.requiredMinRep]), maxRep = pair(q[QK.requiredMaxRep]),
+            nextQ = q[QK.nextQuestInChain], parent = q[QK.parentQuest], flags = q[QK.questFlags],
+            maxLvl = q[QK.requiredMaxLevel], spell = q[QK.requiredSpell], trig = trig, extra = extra,
+            children = q[QK.childQuests],
         }
         nq = nq + 1
+    end
+end
+
+-- La hija solo se puede tomar con la madre en el registro
+for id, q in pairs(quests) do
+    if type(q.children) == "table" then
+        for _, c in pairs(q.children) do if quests[c] and (not quests[c].parent or quests[c].parent == 0) then quests[c].parent = id end end
     end
 end
 
@@ -323,7 +362,7 @@ end
 -- Escritura (Lua compacto)
 ---------------------------------------------------------------------------
 local function S(v)
-    if type(v) == "string" then return string.format("%q", v):gsub("\\\n", "\\n") end
+    if type(v) == "string" then return (string.format("%q", v):gsub("\\\n", "\\n")) end
     if type(v) == "number" then return tostring(v) end
     if type(v) == "boolean" then return v and "true" or "false" end
     if v == nil then return "nil" end
@@ -357,14 +396,54 @@ f:write(HEAD, "local Q = {}\nForeverHUDQuestsDB.quests = Q\n")
 -- campos: 1 nombre, 2 nivel, 3 nivel mínimo, 4 razas, 5 clases, 6 dadores (pnj), 7 dadores (objeto),
 -- 8 dadores (ítem), 9 entrega (pnj), 10 entrega (objeto), 11 objetivo pnj, 12 objetivo objeto,
 -- 13 objetivo ítem, 14 previas (todas), 15 previa (alguna), 16 excluyentes, 17 zona, 18 profesión {id, nivel},
--- 19 repetible, 20 texto
+-- 19 repetible, 20 texto, 21 datos que tienen pocas misiones (o nil):
+--   { minRep = {facción, valor}, maxRep = {facción, valor}, next = siguiente, parent = madre, flags = marcas,
+--     maxLvl = nivel máximo, spell = hechizo (negativo: no tenerlo), trig = lugares de explorar,
+--     extra = { { texto, lugares, {pnj}, {objeto} }, ... } }
 for _, id in ipairs(sorted(quests)) do
     local q = quests[id]
     local sk = q.skill and ("{" .. S(q.skill[1]) .. "," .. S(q.skill[2]) .. "}") or "nil"
     f:write("Q[", id, "]={", S(q.name), ",", S(q.lvl), ",", S(q.min), ",", S(q.races), ",", S(q.classes), ",",
         L(q.sN), ",", L(q.sO), ",", L(q.sI), ",", L(q.eN), ",", L(q.eO), ",", L(q.oN), ",", L(q.oO), ",", L(q.oI), ",",
-        L(q.preG), ",", L(q.preS), ",", L(q.excl), ",", S(q.zone), ",", sk, ",", S(q.rep), ",", S(q.text), "}\n")
+        L(q.preG), ",", L(q.preS), ",", L(q.excl), ",", S(q.zone), ",", sk, ",", S(q.rep), ",", S(q.text))
+    local x = {}
+    if q.minRep then x[#x + 1] = "minRep=" .. L(q.minRep) end
+    if q.maxRep then x[#x + 1] = "maxRep=" .. L(q.maxRep) end
+    for _, k in ipairs({ { "next", q.nextQ }, { "parent", q.parent }, { "flags", q.flags }, { "maxLvl", q.maxLvl }, { "spell", q.spell } }) do
+        if type(k[2]) == "number" and k[2] ~= 0 then x[#x + 1] = k[1] .. "=" .. k[2] end
+    end
+    if q.trig then x[#x + 1] = "trig=" .. SP(q.trig) end
+    if q.extra then
+        local r = {}
+        for _, e in ipairs(q.extra) do r[#r + 1] = "{" .. S(e[1]) .. "," .. SP(e[2]) .. "," .. L(e[3]) .. "," .. L(e[4]) .. "}" end
+        x[#x + 1] = "extra={" .. table.concat(r, ",") .. "}"
+    end
+    if #x > 0 then f:write(",{", table.concat(x, ","), "}") end
+    f:write("}\n")
 end
+-- Tamaño de cada mapa en metros del juego (para el minimapa): [mapa*10+piso] = { ancho, alto }
+f:write("ForeverHUDQuestsDB.maps = {")
+do
+    local ks, mm = {}, {}
+    for _, md in pairs(QuestieCompat.UiMapData) do
+        if type(md) == "table" and type(md.mapID) == "number" and md.mapID > 0 and (md[1] or 0) > 0 and (md[2] or 0) > 0 then
+            local k = math.floor(md.mapID * 10 + 0.5)
+            if not mm[k] then ks[#ks + 1] = k end
+            mm[k] = { math.floor(md[1] + 0.5), math.floor(md[2] + 0.5) }
+        end
+    end
+    table.sort(ks)
+    for _, k in ipairs(ks) do f:write("[", k, "]=", L(mm[k]), ",") end
+end
+f:write("}\n-- Nombre de facción (esES) -> número\nForeverHUDQuestsDB.factions = {")
+do
+    load("Compat/FactionId.lua")
+    local ks = {}
+    for n, id in pairs(rawget(QuestieCompat, "FactionId") or {}) do if type(n) == "string" then ks[#ks + 1] = n end end
+    table.sort(ks)
+    for _, n in ipairs(ks) do f:write("[", S(n), "]=", QuestieCompat.FactionId[n], ",") end
+end
+f:write("}\n")
 f:close()
 
 f = assert(io.open(OUT .. "/Npcs.lua", "w"))

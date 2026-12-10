@@ -1,48 +1,79 @@
 -- ForeverHUD - UI\QuestPins.lua
--- Etapa 10.2 y 10.3 (v1.35.0): misiones en el mapa del mundo, al estilo
--- Questie, con la base de ForeverHUD_Quests (datos de Questie-335, GPLv3,
--- en español; addon aparte que se carga solo cuando hace falta).
---   !  amarillo: misión que podés tomar (gris: de nivel bajo, opcional)
---   ?  amarillo: dónde se entrega una misión tuya ya completa
---   puntos: dónde están los objetivos de tus misiones sin completar
---           (rojo: bichos; azul: objetos; naranja: de dónde cae un objeto)
--- Las marcas se dibujan con el sistema de H.Map (WorldMap.lua).
+-- Etapa 10: misiones en el mapa, al estilo Questie, con la base de
+-- ForeverHUD_Quests (datos de Questie-335, GPLv3, en español; addon aparte).
+-- v1.36.0 (maqueta B2 elegida por el usuario):
+--   mapa      ! para tomar (celeste: repetible o diaria; gris: nivel bajo), ? para
+--             entregar, un número de color por misión y, de la elegida, los
+--             puntos donde está cada PNJ u objeto más la zona sombreada;
+--   lista     tus misiones de la zona, las de otras zonas y las que podés tomar;
+--   paneles   objetivos con su progreso, recompensa y descripción;
+--   minimapa  ! ? y puntos cercanos;
+--   tooltips  en bichos, objetos del mundo e ítems: para qué misión sirven.
+-- Las reglas de qué misión se puede tomar siguen las de Questie (previas,
+-- excluyentes, madre e hija, siguiente de la cadena, reputación, profesión...);
+-- el código es propio. Las marcas se dibujan con H.Map (WorldMap.lua).
 
 local H = ForeverHUD
 local F = {}
 H:RegisterFeature("quests", F)
 
-local floor, format, ipairs, pairs, min = math.floor, string.format, ipairs, pairs, math.min
+local floor, format, ipairs, pairs, min, max, sqrt = math.floor, string.format, ipairs, pairs, math.min, math.max, math.sqrt
 local band = bit and bit.band
 
 H.defaults.quests = {
-    available = true,   -- ! misiones para tomar
-    lowLevel = false,   -- ! grises (de nivel bajo)
-    turnIn = true,      -- ? entregas
-    objectives = true,  -- puntos de los objetivos
+    available = true,    -- ! misiones para tomar
+    lowLevel = false,    -- ! grises (de nivel bajo)
+    repeatable = true,   -- ! celestes (repetibles y diarias)
+    turnIn = true,       -- ? entregas
+    objectives = true,   -- puntos, zona y números de los objetivos
+    allDots = false,     -- puntos de todas las misiones a la vez (no solo la elegida)
+    minimap = true,
+    minimapDots = true,
+    tooltips = true,
+    others = false,      -- lista: misiones de otras zonas desplegadas
+    hidden = {},         -- misiones que escondiste (Mayús + clic en un !)
+    done = {},           -- última lista de misiones hechas que mandó el servidor
 }
 local function DB() return H.db.quests end
 
 local ICON_AVAIL = "Interface\\GossipFrame\\AvailableQuestIcon"
 local ICON_TURNIN = "Interface\\GossipFrame\\ActiveQuestIcon"
-local ICON_DOT = "Interface\\AddOns\\ForeverHUD\\Media\\Dot"
-local MAX_POINTS = 40 -- por objetivo y por mapa
+local DOT = "Interface\\AddOns\\ForeverHUD\\Media\\Dot"
+
+-- Un color por misión: distintos también en claridad, sin el amarillo de ! y ?
+local COLORS = {
+    { 1, 0.35, 0.28 }, { 0.22, 0.86, 1 }, { 0.58, 0.94, 0.24 }, { 1, 0.48, 0.85 }, { 1, 0.62, 0.20 }, { 0.55, 0.62, 1 },
+    { 0.20, 0.90, 0.65 }, { 0.80, 0.50, 1 }, { 1, 0.75, 0.70 }, { 0.75, 0.90, 1 }, { 0.80, 0.80, 0.45 }, { 0.90, 0.90, 0.90 },
+}
 
 local RACE_BIT = { Human = 1, Orc = 2, Dwarf = 4, NightElf = 8, Scourge = 16, Tauren = 32, Gnome = 64, Troll = 128,
     BloodElf = 512, Draenei = 1024 }
 local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, DEATHKNIGHT = 32, SHAMAN = 64,
     MAGE = 128, WARLOCK = 256, DRUID = 1024 }
+-- Profesión -> hechizo que da su nombre en el idioma del cliente
+local SKILL_SPELL = { [171] = 2259, [164] = 2018, [333] = 7411, [202] = 4036, [182] = 2366, [165] = 2108, [186] = 2575,
+    [197] = 3908, [185] = 2550, [129] = 3273, [356] = 7620, [755] = 25229, [773] = 45357, [393] = 8613 }
+
+local rev = 0            -- sube cada vez que cambia algo que afecta a las marcas
+local states = {}        -- estado por mapa (se arma de nuevo cuando cambia rev)
+local Refresh            -- vuelve a dibujar (se define abajo)
+local function Dirty()
+    rev = rev + 1
+    states = {}
+end
 
 ---------------------------------------------------------------------------
 -- Base de datos
 ---------------------------------------------------------------------------
-local Q, N, O, I
+local Q, N, O, I, MAPS
 local failed
+local starterOf          -- ["n123"] = { id de misión, ... }
 local function Data()
     if Q then return true end
     if failed then return false end
     local ok, reason = LoadAddOn("ForeverHUD_Quests")
-    if not ok or not ForeverHUDQuestsDB or not ForeverHUDQuestsDB.quests then
+    local db = ForeverHUDQuestsDB
+    if not ok or not db or not db.quests or not db.npcs or not db.objects or not db.items then
         failed = true
         if reason == "MISSING" then
             H:Print("falta la carpeta |cffe6c34cForeverHUD_Quests|r en Interface\\AddOns (viene en el mismo zip). " ..
@@ -54,75 +85,336 @@ local function Data()
         end
         return false
     end
-    Q, N, O, I = ForeverHUDQuestsDB.quests, ForeverHUDQuestsDB.npcs, ForeverHUDQuestsDB.objects, ForeverHUDQuestsDB.items
+    Q, N, O, I = db.quests, db.npcs, db.objects, db.items
+    MAPS = db.maps or {}
+    if not db.maps then
+        H:Print("la carpeta |cffe6c34cForeverHUD_Quests|r es de una versión anterior: reemplazala por la del zip.")
+    end
+    starterOf = {}
+    for qid, q in pairs(Q) do
+        for f = 6, 7 do
+            if q[f] then
+                for _, id in ipairs(q[f]) do
+                    local k = (f == 6 and "n" or "o") .. id
+                    local t = starterOf[k]
+                    if not t then t = {}; starterOf[k] = t end
+                    t[#t + 1] = qid
+                end
+            end
+        end
+    end
+    for _, t in pairs(starterOf) do table.sort(t) end
+    Dirty()
     return true
 end
 
----------------------------------------------------------------------------
--- Estado del personaje
----------------------------------------------------------------------------
-local completed = {}       -- [id] = true
-local completedReady = false
-local log = {}             -- [id] = { complete = bool, title, boards = { {text, finished}, ... } }
+local function Entity(kind, id) if kind == "n" then return N[id] end return O[id] end
+local function Spots(kind, id, key)
+    local e = Entity(kind, id)
+    local sp = e and e[kind == "n" and 5 or 2]
+    return sp and sp[key]
+end
+local function Name(kind, id)
+    local e = Entity(kind, id)
+    return e and e[1] or "?"
+end
 
-local function ReadLog()
-    log = {}
-    local n = GetNumQuestLogEntries and GetNumQuestLogEntries() or 0
-    for i = 1, n do
-        local title, _, _, _, header, _, complete, _, id = GetQuestLogTitle(i)
-        if not header and title then
-            if not id then
+---------------------------------------------------------------------------
+-- Registro de misiones
+---------------------------------------------------------------------------
+local log, logOrder = {}, {}   -- [id] = { id, title, level, index, complete, failed, zone, boards = { { texto, listo, tipo } } }
+local logSig
+local ignoreUntil = 0
+
+local function ScanLog()
+    local new, order, zone, found = {}, {}, nil, 0
+    local collapsed = {}
+    local n, total = GetNumQuestLogEntries()
+    for i = 1, n or 0 do
+        local title, level, _, _, header, isCollapsed, complete, daily, id = GetQuestLogTitle(i)
+        if header then
+            zone = title
+            if isCollapsed then collapsed[title] = true end
+        elseif title then
+            found = found + 1
+            if not id or id == 0 then
                 local link = GetQuestLink and GetQuestLink(i)
                 id = link and tonumber(link:match("quest:(%d+)"))
             end
             if id then
                 local boards = {}
                 for j = 1, (GetNumQuestLeaderBoards(i) or 0) do
-                    local text, _, finished = GetQuestLogLeaderBoard(j, i)
-                    boards[#boards + 1] = { text or "", finished and true or false }
+                    local text, kind, finished = GetQuestLogLeaderBoard(j, i)
+                    boards[#boards + 1] = { text or "", finished and true or false, kind }
                 end
                 local done = complete == 1
-                if not done and complete ~= -1 and #boards > 0 then
+                if not done and complete ~= -1 then
                     done = true
                     for _, b in ipairs(boards) do if not b[2] then done = false; break end end
+                    -- sin objetivos: se entrega directo, salvo que falte el oro que pide
+                    if done and #boards == 0 and GetQuestLogRequiredMoney and (GetQuestLogRequiredMoney(i) or 0) > GetMoney() then
+                        done = false
+                    end
                 end
-                log[id] = { complete = done, title = title, boards = boards }
+                new[id] = { id = id, title = title, level = level, index = i, complete = done, failed = complete == -1,
+                    zone = zone, daily = daily, boards = boards }
+                order[#order + 1] = id
+            end
+        end
+    end
+    return new, order, found, total or found, collapsed
+end
+
+-- El juego no devuelve las misiones de las zonas plegadas en el registro: se
+-- despliegan un instante, se leen y se vuelven a plegar.
+local function ReadLog()
+    local new, order, found, total, collapsed = ScanLog()
+    if found < total and next(collapsed) and ExpandQuestHeader and CollapseQuestHeader then
+        ignoreUntil = GetTime() + 1
+        local sel = GetQuestLogSelection and GetQuestLogSelection() or 0
+        local selId = sel > 0 and select(9, GetQuestLogTitle(sel))
+        ExpandQuestHeader(0)
+        new, order = ScanLog()
+        for i = (GetNumQuestLogEntries()), 1, -1 do
+            local title, _, _, _, header = GetQuestLogTitle(i)
+            if header and collapsed[title] then CollapseQuestHeader(i) end
+        end
+        if selId and SelectQuestLogEntry then
+            for i = 1, (GetNumQuestLogEntries()) do
+                if select(9, GetQuestLogTitle(i)) == selId then SelectQuestLogEntry(i); break end
+            end
+        end
+    end
+    local sig = {}
+    for _, id in ipairs(order) do
+        local q = new[id]
+        sig[#sig + 1] = id .. (q.complete and "c" or "") .. (q.failed and "f" or "")
+        for _, b in ipairs(q.boards) do sig[#sig + 1] = b[1] .. (b[2] and "+" or "") end
+    end
+    sig = table.concat(sig, "|")
+    log, logOrder = new, order
+    if sig == logSig then return false end
+    logSig = sig
+    Dirty()
+    return true
+end
+
+-- El lugar en el registro cambia al plegar o entregar: se busca siempre de nuevo
+local function LogIndex(id)
+    for i = 1, (GetNumQuestLogEntries()) do
+        local _, _, _, _, header, _, _, _, qid = GetQuestLogTitle(i)
+        if not header and qid == id then return i end
+    end
+end
+
+---------------------------------------------------------------------------
+-- ¿Qué misiones se pueden tomar?
+---------------------------------------------------------------------------
+local done = {}           -- [id] = true
+local doneReady = false
+local doneCount = 0
+local reps = {}           -- [facción] = valor
+local skills = {}         -- [nombre] = nivel
+local raceBit, classBit
+
+local function ReadReps()
+    local ids = ForeverHUDQuestsDB and ForeverHUDQuestsDB.factions
+    if not ids or not GetNumFactions then return end
+    if ReputationFrame and ReputationFrame:IsShown() and next(reps) then return end
+    local closed = {}
+    for i = 1, GetNumFactions() do
+        local name, _, _, _, _, _, _, _, _, isCollapsed = GetFactionInfo(i)
+        if name and isCollapsed then closed[name] = true end
+    end
+    if next(closed) then
+        ignoreUntil = GetTime() + 1
+        ExpandFactionHeader(0)
+    end
+    local changed
+    for i = 1, GetNumFactions() do
+        local name, _, _, _, _, value, _, _, header, _, hasRep = GetFactionInfo(i)
+        local id = name and ids[name]
+        if id and (not header or hasRep) then
+            if reps[id] ~= value then changed = true end
+            reps[id] = value
+        end
+    end
+    if next(closed) then
+        for i = GetNumFactions(), 1, -1 do
+            local name, _, _, _, _, _, _, _, header = GetFactionInfo(i)
+            if header and closed[name] then CollapseFactionHeader(i) end
+        end
+    end
+    if changed then Dirty() end
+end
+
+local function ReadSkills()
+    if not GetNumSkillLines then return end
+    for i = 1, GetNumSkillLines() do
+        local name, header, _, rank = GetSkillLineInfo(i)
+        if name and not header and skills[name] ~= rank then skills[name] = rank; Dirty() end
+    end
+end
+
+local function AnyDone(t)
+    for _, p in ipairs(t) do if done[p] then return true end end
+    return false
+end
+
+-- Devuelve: se puede, es de nivel bajo, es repetible
+local function Available(id, q, level)
+    if done[id] or (log[id] and not log[id].failed) or DB().hidden[id] then return false end
+    if q[3] and q[3] > level then return false end
+    if q[4] and q[4] ~= 0 and band(q[4], raceBit) == 0 then return false end
+    if q[5] and q[5] ~= 0 and band(q[5], classBit) == 0 then return false end
+    if q[15] then
+        if not AnyDone(q[15]) then return false end
+    elseif q[14] then
+        -- todas hechas; vale también haber hecho una que excluye a esa
+        for _, p in ipairs(q[14]) do
+            if not done[p] then
+                local e = Q[p] and Q[p][16]
+                if not e or not AnyDone(e) then return false end
+            end
+        end
+    end
+    if q[16] then for _, e in ipairs(q[16]) do if done[e] or log[e] then return false end end end
+    if q[18] then
+        local sp = SKILL_SPELL[q[18][1]]
+        local name = sp and GetSpellInfo(sp)
+        if not name or (skills[name] or 0) < (q[18][2] or 1) then return false end
+    end
+    local x = q[21]
+    if x then
+        if x.parent and not log[x.parent] then return false end
+        if x.next and (done[x.next] or log[x.next]) then return false end
+        if x.maxLvl and level > x.maxLvl then return false end
+        if x.minRep and (not reps[x.minRep[1]] or reps[x.minRep[1]] < x.minRep[2]) then return false end
+        if x.maxRep and (not reps[x.maxRep[1]] or reps[x.maxRep[1]] >= x.maxRep[2]) then return false end
+        if x.spell and IsSpellKnown then
+            local known = IsSpellKnown(math.abs(x.spell))
+            if (x.spell > 0 and not known) or (x.spell < 0 and known) then return false end
+        end
+    end
+    local low = q[2] and q[2] > 0 and q[2] < level - (GetQuestGreenRange and GetQuestGreenRange() or 8)
+    return true, low and true or false, q[19] and true or false
+end
+
+local function Level(q) return (q[2] and q[2] > 0) and q[2] or (UnitLevel("player") or 1) end
+local function QuestLine(qid)
+    local q = Q[qid]
+    if not q then return "?" end
+    return format("|cffffd100[%s]|r %s", Level(q), q[1] or "?")
+end
+
+---------------------------------------------------------------------------
+-- Objetivos: de cada misión, qué PNJ u objetos sirven y cuánto falta
+---------------------------------------------------------------------------
+local function Board(st, name)
+    if not name or name == "" then return end
+    for _, b in ipairs(st.boards) do if b[1]:find(name, 1, true) then return b end end
+end
+
+-- Línea del registro que corresponde a un objetivo (por nombre; si no coincide,
+-- la única que haya de ese tipo)
+local function BoardFor(st, name, kind)
+    local b = Board(st, name)
+    if b then return b end
+    local one, count = nil, 0
+    for _, v in ipairs(st.boards) do if v[3] == kind then one = v; count = count + 1 end end
+    if count == 1 then return one end
+    if count == 0 and #st.boards == 1 then return st.boards[1] end
+    if count > 1 then
+        for _, v in ipairs(st.boards) do if v[3] == kind and not v[2] then return nil, false end end
+        return nil, true -- todas las de ese tipo están listas
+    end
+end
+
+-- each(tipo "n"/"o"/nil, id, renglón del registro, nombre, lugares propios)
+local function EachTarget(qid, st, each)
+    local q = Q[qid]
+    if not q then return end
+    local function go(kind, id, name, bkind, spots)
+        local b, allDone
+        if st then b, allDone = BoardFor(st, name, bkind) end
+        if (b and b[2]) or allDone then return end
+        each(kind, id, b, name, spots)
+    end
+    if q[11] then for _, id in ipairs(q[11]) do go("n", id, Name("n", id), "monster") end end
+    if q[12] then for _, id in ipairs(q[12]) do go("o", id, Name("o", id), "object") end end
+    if q[13] then
+        for _, iid in ipairs(q[13]) do
+            local it = I[iid]
+            if it then
+                if it[2] then for _, id in ipairs(it[2]) do go("n", id, it[1], "item") end end
+                if it[3] then for _, id in ipairs(it[3]) do go("o", id, it[1], "item") end end
+                if not it[2] and not it[3] and it[4] then for _, id in ipairs(it[4]) do go("n", id, it[1], "item") end end
+            end
+        end
+    end
+    local x = q[21]
+    if x then
+        if x.trig then go(nil, nil, "", "event", x.trig) end
+        if x.extra then
+            for _, e in ipairs(x.extra) do
+                if e[2] then each(nil, nil, nil, e[1], e[2]) end
+                if e[3] then for _, id in ipairs(e[3]) do each("n", id, nil, Name("n", id)) end end
+                if e[4] then for _, id in ipairs(e[4]) do each("o", id, nil, Name("o", id)) end end
             end
         end
     end
 end
 
-local raceBit, classBit
-local function Me()
-    if not raceBit then
-        raceBit = RACE_BIT[select(2, UnitRace("player"))] or 0
-        classBit = CLASS_BIT[select(2, UnitClass("player"))] or 0
-    end
-    return UnitLevel("player") or 1
+-- Todos los puntos de una misión en un mapa: { { x, y, nombre, progreso }, ... }
+local function QuestPoints(qid, st, key)
+    local out = {}
+    EachTarget(qid, st, function(kind, id, b, name, spots)
+        local pts = spots and spots[key]
+        if kind then pts = Spots(kind, id, key) end
+        if not pts then return end
+        local who = kind and Name(kind, id) or name
+        if who == "" then who = "Lugar para explorar" end
+        for i = 1, #pts - 1, 2 do out[#out + 1] = { pts[i] / 1000, pts[i + 1] / 1000, who, b and b[1] } end
+    end)
+    return out
 end
 
-local function Done(id) return completed[id] end
+-- Saca los que quedarían pegados (distancia en partes del ancho del mapa)
+local function Thin(pts, d, limit)
+    local out
+    repeat
+        out = {}
+        local d2 = d * d
+        for _, p in ipairs(pts) do
+            local ok = true
+            for i = 1, #out do
+                local o = out[i]
+                local dx, dy = p[1] - o[1], (p[2] - o[2]) * 0.667
+                if dx * dx + dy * dy < d2 then ok = false; break end
+            end
+            if ok then out[#out + 1] = p end
+        end
+        d = d * 1.35
+    until #out <= limit
+    return out
+end
 
--- ¿Se puede tomar? (y si es de nivel bajo)
-local function Available(id, q, level)
-    if completed[id] or log[id] then return false end
-    if q[3] and q[3] > level then return false end
-    if q[18] then return false end -- requiere profesión
-    if band and q[4] and q[4] ~= 0 and band(q[4], raceBit) == 0 then return false end
-    if band and q[5] and q[5] ~= 0 and band(q[5], classBit) == 0 then return false end
-    if q[14] then for _, p in ipairs(q[14]) do if not Done(p) then return false end end end
-    if q[15] then
-        local any = false
-        for _, p in ipairs(q[15]) do if Done(p) then any = true; break end end
-        if not any then return false end
+-- Dónde va el número: el punto con más vecinos, así cae en el grupo más grande
+local function Center(pts)
+    local best, bn
+    for i = 1, #pts, max(1, floor(#pts / 60)) do
+        local p, n = pts[i], 0
+        for _, o in ipairs(pts) do
+            local dx, dy = p[1] - o[1], p[2] - o[2]
+            if dx * dx + dy * dy < 0.0016 then n = n + 1 end
+        end
+        if not bn or n > bn then best, bn = p, n end
     end
-    if q[16] then for _, e in ipairs(q[16]) do if completed[e] or log[e] then return false end end end
-    local low = q[2] and q[2] > 0 and q[2] < level - (GetQuestGreenRange and GetQuestGreenRange() or 8)
-    return true, low
+    return best
 end
 
 ---------------------------------------------------------------------------
--- Mapa
+-- Estado de un mapa: tus misiones ahí y las que podés tomar
 ---------------------------------------------------------------------------
 local function MapKey()
     if not GetCurrentMapAreaID then return nil end
@@ -131,213 +423,1276 @@ local function MapKey()
     return id * 10 + (GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 0)
 end
 
--- Dadores por mapa (se arma una vez por mapa)
-local startersByMap = {}
-local function Starters(key)
-    local s = startersByMap[key]
-    if s then return s end
-    s = {}
-    local function add(kind, id, qid)
-        local e = kind == "n" and N[id] or O[id]
-        local sp = e and e[kind == "n" and 5 or 2]
-        local pts = sp and sp[key]
-        if not pts then return end
-        local k = kind .. id
-        local g = s[k]
-        if not g then g = { kind = kind, id = id, pts = pts, quests = {} }; s[k] = g end
-        g.quests[#g.quests + 1] = qid
-    end
-    for qid, q in pairs(Q) do
-        if q[6] then for _, id in ipairs(q[6]) do add("n", id, qid) end end
-        if q[7] then for _, id in ipairs(q[7]) do add("o", id, qid) end end
-    end
-    startersByMap[key] = s
-    return s
-end
-
-local function Name(kind, id)
-    local e = kind == "n" and N[id] or O[id]
-    return e and e[1] or "?"
-end
-
-local function QuestLine(qid)
-    local q = Q[qid]
-    if not q then return "?" end
-    local lv = (q[2] and q[2] > 0) and q[2] or q[3] or "?"
-    return format("|cffffd100[%s]|r %s", lv, q[1] or "?")
-end
-
-local function AddPoints(out, pts, max, make)
-    local n = #pts / 2
-    local step = n > max and (n / max) or 1
-    local i = 1
-    while i <= n do
-        local j = floor(i)
-        local x, y = pts[j * 2 - 1], pts[j * 2]
-        if x and y then out[#out + 1] = make(x / 1000, y / 1000) end
-        i = i + step
-    end
-end
-
-local function Pins()
-    if not Data() then return end
-    local key = MapKey()
-    if not key then return end
-    local db = DB()
-    local level = Me()
-    local out = {}
-
-    -- ! para tomar
-    if db.available then
-        for _, g in pairs(Starters(key)) do
-            local lines, any, allLow = {}, false, true
-            for _, qid in ipairs(g.quests) do
-                local ok, low = Available(qid, Q[qid], level)
-                if ok and (not low or db.lowLevel) then
-                    any = true
-                    if not low then allLow = false end
-                    lines[#lines + 1] = QuestLine(qid) .. (low and " |cff999999(gris)|r" or "")
-                    local t = Q[qid][20]
-                    if t and #g.quests <= 3 then lines[#lines + 1] = "|cffb0b0b0" .. t .. "|r" end
-                end
-            end
-            if any then
-                local title = Name(g.kind, g.id)
-                local color = allLow and { 0.6, 0.6, 0.6 } or nil
-                AddPoints(out, g.pts, 3, function(x, y)
-                    return { x = x, y = y, size = 18, icon = ICON_AVAIL, color = color, title = title, lines = lines,
-                        hint = "Misión para tomar" }
-                end)
-            end
-        end
-    end
-
-    -- ? entregas y puntos de objetivos de tus misiones
-    for qid, st in pairs(log) do
-        local q = Q[qid]
-        if q then
-            if st.complete then
-                if db.turnIn then
-                    local function ender(kind, id)
-                        local e = kind == "n" and N[id] or O[id]
-                        local sp = e and e[kind == "n" and 5 or 2]
-                        local pts = sp and sp[key]
-                        if pts then
-                            AddPoints(out, pts, 3, function(x, y)
-                                return { x = x, y = y, size = 18, icon = ICON_TURNIN, title = Name(kind, id),
-                                    lines = { "Entregar: " .. QuestLine(qid) }, hint = "Misión completa" }
-                            end)
-                        end
-                    end
-                    if q[9] then for _, id in ipairs(q[9]) do ender("n", id) end end
-                    if q[10] then for _, id in ipairs(q[10]) do ender("o", id) end end
-                end
-            elseif db.objectives then
-                local function progress(name)
-                    for _, b in ipairs(st.boards) do
-                        if name and b[1]:find(name, 1, true) then return b[1], b[2] end
-                    end
-                end
-                local function dots(kind, id, color, label)
-                    local e = kind == "n" and N[id] or O[id]
-                    local sp = e and e[kind == "n" and 5 or 2]
-                    local pts = sp and sp[key]
-                    if not pts then return end
-                    local name = e[1]
-                    local prog, finished = progress(label or name)
-                    if finished then return end
-                    local lines = { name }
-                    if prog then lines[#lines + 1] = prog end
-                    AddPoints(out, pts, MAX_POINTS, function(x, y)
-                        return { x = x, y = y, size = 11, icon = ICON_DOT, color = color, title = st.title, lines = lines }
-                    end)
-                end
-                if q[11] then for _, id in ipairs(q[11]) do dots("n", id, { 1, 0.25, 0.2 }) end end
-                if q[12] then for _, id in ipairs(q[12]) do dots("o", id, { 0.3, 0.6, 1 }) end end
-                if q[13] then
-                    for _, iid in ipairs(q[13]) do
-                        local it = I[iid]
-                        if it then
-                            local iname = it[1]
-                            if it[2] then for _, id in ipairs(it[2]) do dots("n", id, { 1, 0.6, 0.1 }, iname) end end
-                            if it[3] then for _, id in ipairs(it[3]) do dots("o", id, { 0.3, 0.6, 1 }, iname) end end
-                        end
-                    end
-                end
+local function Enders(qid, key)
+    local q, out = Q[qid], {}
+    if not q then return out end
+    for f = 9, 10 do
+        local kind = f == 9 and "n" or "o"
+        if q[f] then
+            for _, id in ipairs(q[f]) do
+                local pts = Spots(kind, id, key)
+                if pts and pts[1] then out[#out + 1] = { pts[1] / 1000, pts[2] / 1000, Name(kind, id), kind, id } end
             end
         end
     end
     return out
 end
 
+local function State(key)
+    if states[key] then return states[key] end
+    local s = { own = {}, avail = {}, quests = 0 }
+    states[key] = s
+    raceBit = RACE_BIT[select(2, UnitRace("player"))] or 0
+    classBit = CLASS_BIT[select(2, UnitClass("player"))] or 0
+    local level = UnitLevel("player") or 1
+    for _, qid in ipairs(logOrder) do
+        local st = log[qid]
+        local pts = not st.complete and QuestPoints(qid, st, key) or {}
+        local ends = Enders(qid, key)
+        if #pts > 0 or (st.complete and #ends > 0) then
+            local e = { id = qid, st = st, pts = pts, ends = ends }
+            s.own[#s.own + 1] = e
+        end
+    end
+    local n = 0
+    for _, e in ipairs(s.own) do
+        if not e.st.complete then
+            n = n + 1
+            e.n = n
+            e.color = COLORS[(n - 1) % #COLORS + 1]
+        end
+    end
+    -- para tomar, juntando los dadores que están pegados
+    local db = DB()
+    for k, list in pairs(starterOf) do
+        local kind, id = k:sub(1, 1), tonumber(k:sub(2))
+        local pts = Spots(kind, id, key)
+        if pts and pts[1] then
+            local qs, allLow, allRep = {}, true, true
+            for _, qid in ipairs(list) do
+                local ok, low, rep = Available(qid, Q[qid], level)
+                if ok and (not low or db.lowLevel) and (not rep or db.repeatable) then
+                    qs[#qs + 1] = { id = qid, low = low, rep = rep, who = Name(kind, id) }
+                    if not low then allLow = false end
+                    if not rep then allRep = false end
+                end
+            end
+            if #qs > 0 then
+                local x, y = pts[1] / 1000, pts[2] / 1000
+                local g
+                for _, o in ipairs(s.avail) do
+                    local dx, dy = x - o.x, (y - o.y) * 0.667
+                    if dx * dx + dy * dy < 0.00016 then g = o; break end
+                end
+                if not g then
+                    g = { x = x, y = y, quests = {}, seen = {}, low = true, rep = true, key = k }
+                    s.avail[#s.avail + 1] = g
+                end
+                for _, v in ipairs(qs) do
+                    if not g.seen[v.id] then
+                        g.seen[v.id] = true
+                        g.quests[#g.quests + 1] = v
+                        s.quests = s.quests + 1
+                    end
+                end
+                g.low = g.low and allLow
+                g.rep = g.rep and allRep
+                if k < g.key then g.key = k end
+            end
+        end
+    end
+    for _, g in ipairs(s.avail) do
+        table.sort(g.quests, function(a, b) if a.who ~= b.who then return a.who < b.who end return a.id < b.id end)
+    end
+    table.sort(s.avail, function(a, b) return a.key < b.key end)
+    return s
+end
+
+---------------------------------------------------------------------------
+-- Misión elegida
+---------------------------------------------------------------------------
+local selId, selAvail      -- selAvail: está para tomar (no en tu registro)
+local openGroup = {}       -- grupos de "para tomar" desplegados en la lista
+local scrollTo
+
+local function Select(id, avail)
+    selId, selAvail = id, avail and true or false
+    Refresh()
+end
+
+local function Hide(id)
+    DB().hidden[id] = true
+    Dirty()
+    H:Print("no se muestra más |cffffd100" .. (Q[id] and Q[id][1] or id) ..
+        "|r. Para volver a ver las escondidas: |cffe6c34c/fhud misiones mostrar|r.")
+    Refresh()
+end
+
+-- La elegida tiene que estar en el mapa que se ve; si no, la primera
+local function CheckSelection(s)
+    if selId then
+        if selAvail then
+            for _, g in ipairs(s.avail) do if g.seen[selId] then return g end end
+        elseif log[selId] then
+            for _, e in ipairs(s.own) do if e.id == selId then return e end end
+        end
+    end
+    local e = s.own[1]
+    selId, selAvail = e and e.id or nil, false
+    return e
+end
+
+---------------------------------------------------------------------------
+-- Tooltips de las marcas
+---------------------------------------------------------------------------
+local function Wrap(tt, text) tt:AddLine(text, 0.86, 0.86, 0.86, true) end
+
+local function AvailTip(g)
+    return function(tt)
+        local shift = IsShiftKeyDown()
+        local who
+        tt:SetText(g.quests[1].who, 0.3, 1, 0.3)
+        who = g.quests[1].who
+        for _, v in ipairs(g.quests) do
+            if v.who ~= who then who = v.who; tt:AddLine(who, 0.3, 1, 0.3) end
+            tt:AddDoubleLine(QuestLine(v.id), v.rep and "Repetible" or (v.low and "Nivel bajo" or "Disponible"), 1, 1, 1,
+                v.rep and 0.4 or (v.low and 0.6 or 1), v.rep and 0.7 or (v.low and 0.6 or 0.82), v.rep and 1 or (v.low and 0.6 or 0))
+            if shift then
+                if Q[v.id][20] then Wrap(tt, Q[v.id][20]) end
+                local nx, c = Q[v.id][21] and Q[v.id][21].next, 0
+                if nx then tt:AddLine("Sigue en la cadena:", 0.7, 0.7, 0.7) end
+                while nx and Q[nx] and c < 12 do
+                    tt:AddLine("   " .. QuestLine(nx), 1, 1, 1)
+                    nx = Q[nx][21] and Q[nx][21].next
+                    c = c + 1
+                end
+            end
+        end
+        tt:AddLine(shift and "Mayús + clic: no mostrar más" or "Mayús: más detalles.  Clic: verla en la lista", 0.6, 0.6, 0.6)
+    end
+end
+
+local function EndTip(name, list)
+    return function(tt)
+        tt:SetText(name, 0.3, 1, 0.3)
+        for _, qid in ipairs(list) do tt:AddDoubleLine(QuestLine(qid), "Entregar", 1, 1, 1, 1, 0.82, 0) end
+    end
+end
+
+local function DotTip(e, p)
+    return function(tt)
+        tt:SetText(p[3], 1, 0.82, 0)
+        tt:AddLine(format("[%d] %s", Level(Q[e.id]), e.st.title), e.color[1], e.color[2], e.color[3])
+        if p[4] then tt:AddLine(p[4], 1, 1, 1) end
+    end
+end
+
+local function NumTip(e)
+    return function(tt)
+        tt:SetText(format("[%d] %s", Level(Q[e.id]), e.st.title), e.color[1], e.color[2], e.color[3])
+        for _, b in ipairs(e.st.boards) do
+            if b[2] then tt:AddLine(b[1], 0.5, 0.5, 0.5) else tt:AddLine(b[1], 1, 1, 1) end
+        end
+        tt:AddLine("Clic: ver dónde está cada objetivo", 0.6, 0.6, 0.6)
+    end
+end
+
+---------------------------------------------------------------------------
+-- Marcas del mapa
+---------------------------------------------------------------------------
+local function AvailColor(g)
+    if g.low then return { 0.6, 0.6, 0.6 } end
+    if g.rep then return { 0.45, 0.75, 1 } end
+end
+
+local curState, curSel
+
+local function Pins()
+    curState, curSel = nil, nil
+    H.Map:DrawZone(nil)
+    if not Data() then return end
+    local key = MapKey()
+    if not key then return end
+    local s = State(key)
+    local sel = CheckSelection(s)
+    curState, curSel = s, sel
+    local db = DB()
+    local out = {}
+
+    if db.objectives then
+        local taken = {}
+        for _, e in ipairs(s.own) do
+            if #e.pts > 0 then
+                local mine = sel == e
+                if mine then H.Map:DrawZone(e.pts, e.color) end
+                if mine or db.allDots then
+                    for _, p in ipairs(Thin(e.pts, 0.0092, mine and 220 or 90)) do
+                        out[#out + 1] = { x = p[1], y = p[2], size = 7, icon = DOT, color = e.color, level = mine and 4 or 3,
+                            tip = DotTip(e, p), onClick = function(_, button)
+                                if button ~= "LeftButton" or mine then return false end
+                                Select(e.id)
+                            end }
+                    end
+                end
+                -- número, corrido un poco para que no tape los puntos ni otro número
+                local c = Center(e.pts)
+                local x, y = c[1], c[2]
+                for _, p in ipairs(e.pts) do -- al borde del grupo, a la derecha
+                    if p[1] > x and p[1] - c[1] < 0.09 and math.abs(p[2] - y) < 0.03 then x = p[1] end
+                end
+                x = x + 0.028
+                if x > 0.98 then x = c[1] - 0.028 end
+                local tries = 0
+                repeat
+                    local hit = false
+                    for _, t in ipairs(taken) do
+                        if math.abs(t[1] - x) < 0.026 and math.abs(t[2] - y) < 0.038 then hit = true end
+                    end
+                    if hit then y = y + 0.04 end
+                    tries = tries + 1
+                until not hit or tries > 10
+                taken[#taken + 1] = { x, y }
+                out[#out + 1] = { x = min(0.985, x), y = min(0.97, y), size = mine and 20 or 17, icon = DOT, color = e.color,
+                    text = tostring(e.n), level = mine and 8 or 7, tip = NumTip(e), onClick = function(_, button)
+                        if button ~= "LeftButton" then return false end
+                        Select(e.id)
+                    end }
+            end
+        end
+        -- la que está para tomar y elegiste: su zona, para saber adónde te va a mandar
+        if sel and selAvail then
+            local pts = QuestPoints(selId, nil, key)
+            if #pts > 0 then H.Map:DrawZone(pts, { 1, 0.80, 0.25 }) end
+        end
+    end
+
+    if db.available then
+        for _, g in ipairs(s.avail) do
+            out[#out + 1] = { x = g.x, y = g.y, size = sel == g and 24 or 18, icon = ICON_AVAIL, color = AvailColor(g), level = 9,
+                tip = AvailTip(g), onClick = function(_, button)
+                    if button ~= "LeftButton" then return false end
+                    if IsShiftKeyDown() then Hide(g.quests[1].id); return end
+                    openGroup[g.key] = true
+                    scrollTo = g.quests[1].id
+                    Select(g.quests[1].id, true)
+                end }
+        end
+    end
+
+    if db.turnIn then
+        local at = {}
+        for _, e in ipairs(s.own) do
+            if e.st.complete then
+                for _, p in ipairs(e.ends) do
+                    local k = p[4] .. p[5]
+                    if not at[k] then at[k] = { p = p, list = {} } end
+                    local t = at[k]
+                    t.list[#t.list + 1] = e.id
+                end
+            end
+        end
+        for _, t in pairs(at) do
+            out[#out + 1] = { x = t.p[1], y = t.p[2], size = 20, icon = ICON_TURNIN, level = 10, tip = EndTip(t.p[3], t.list),
+                onClick = function(_, button)
+                    if button ~= "LeftButton" then return false end
+                    Select(t.list[1])
+                end }
+        end
+    end
+    return out
+end
+
+---------------------------------------------------------------------------
+-- Ventana: lista de misiones, objetivos, recompensa y descripción
+---------------------------------------------------------------------------
+local INK, INK2, RED, GREEN = { 0.15, 0.09, 0.03 }, { 0.29, 0.20, 0.09 }, { 0.36, 0.10, 0.03 }, { 0.08, 0.38, 0.08 }
+local ui
+
+local function Text(parent, size, color, w)
+    local t = parent:CreateFontString(nil, "OVERLAY")
+    t:SetFont(H.FONT, size)
+    t:SetTextColor(color[1], color[2], color[3])
+    t:SetJustifyH("LEFT")
+    t:SetJustifyV("TOP")
+    if w then t:SetWidth(w) end
+    return t
+end
+
+local function Scroll(name, parent, x, y, w, h)
+    local s = CreateFrame("ScrollFrame", name, parent, "UIPanelScrollFrameTemplate")
+    s.scrollBarHideable = true
+    s:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    s:SetWidth(w)
+    s:SetHeight(h)
+    local c = CreateFrame("Frame", name .. "Child", s)
+    c:SetWidth(w)
+    c:SetHeight(h)
+    s:SetScrollChild(c)
+    s.child = c
+    local bar = _G[name .. "ScrollBar"]
+    if bar then bar:Hide() end
+    return s
+end
+
+local LIST_W = 262
+local function Row(i)
+    local r = ui.rows[i]
+    if r then return r end
+    r = CreateFrame("Button", nil, ui.list.child)
+    r:SetWidth(LIST_W)
+    r:RegisterForClicks("LeftButtonUp")
+    r:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    local hl = r:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture(1, 1, 1, 0.25)
+    hl:SetPoint("TOPLEFT", r, "TOPLEFT", 3, -3)
+    hl:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -3, 3)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 7, -6)
+    r.num = r:CreateFontString(nil, "OVERLAY")
+    r.num:SetFont(H.FONT, 11)
+    r.num:SetTextColor(0.08, 0.05, 0.02)
+    r.num:SetPoint("CENTER", r.icon, "CENTER", 0, 0)
+    r.title = Text(r, 11, INK, LIST_W - 40)
+    r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 32, -7)
+    r.lines = {}
+    r:SetScript("OnClick", function(self) if self.onClick then self.onClick() end end)
+    r:SetScript("OnEnter", function(self)
+        if not self.tip then return end
+        local tt = WorldMapTooltip or GameTooltip
+        tt:SetOwner(self, "ANCHOR_LEFT")
+        self.tip(tt)
+        tt:Show()
+    end)
+    r:SetScript("OnLeave", function() (WorldMapTooltip or GameTooltip):Hide() end)
+    ui.rows[i] = r
+    return r
+end
+
+local function FillRow(r, y, selected, title, lines)
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", ui.list.child, "TOPLEFT", 0, -y)
+    if selected then
+        r:SetBackdropColor(1, 0.90, 0.58, 1)
+        r:SetBackdropBorderColor(0.85, 0.55, 0.05, 1)
+    else
+        r:SetBackdropColor(0.97, 0.92, 0.80, 0.95)
+        r:SetBackdropBorderColor(0.62, 0.50, 0.30, 0.9)
+    end
+    r.title:SetText(title)
+    local h = 7 + r.title:GetHeight()
+    for i, l in ipairs(lines) do
+        local t = r.lines[i]
+        if not t then t = Text(r, 10, INK2, LIST_W - 40); r.lines[i] = t end
+        t:SetText(l[1])
+        local c = l[2] or INK2
+        t:SetTextColor(c[1], c[2], c[3])
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", r, "TOPLEFT", 32, -h - 2)
+        t:Show()
+        h = h + t:GetHeight() + 2
+    end
+    for i = #lines + 1, #r.lines do r.lines[i]:Hide() end
+    h = max(30, h + 7)
+    r:SetHeight(h)
+    r:Show()
+    return y + h + 4
+end
+
+local function Badge(r, e)
+    r.icon:SetWidth(19); r.icon:SetHeight(19)
+    if e.n then
+        r.icon:SetTexture(DOT)
+        r.icon:SetVertexColor(e.color[1], e.color[2], e.color[3])
+        r.num:SetText(e.n)
+    else
+        r.icon:SetTexture(ICON_TURNIN)
+        r.icon:SetVertexColor(1, 1, 1)
+        r.num:SetText("")
+    end
+end
+
+local function Coords(p) return format("%d, %d", floor(p[1] * 100 + 0.5), floor(p[2] * 100 + 0.5)) end
+
+-- Otra zona: al hacer clic, el mapa va a donde están sus objetivos o su entrega
+local function FindMap(qid, st)
+    local count, best = {}, nil
+    local function add(sp, w)
+        if not sp then return end
+        for key, pts in pairs(sp) do
+            count[key] = (count[key] or 0) + #pts * w
+            if not best or count[key] > count[best] then best = key end
+        end
+    end
+    if not st.complete then
+        EachTarget(qid, st, function(kind, id, _, _, spots)
+            if kind then local e = Entity(kind, id); add(e and e[kind == "n" and 5 or 2], 1) else add(spots, 1) end
+        end)
+    end
+    if not best and Q[qid] then
+        for f = 9, 10 do
+            if Q[qid][f] then
+                for _, id in ipairs(Q[qid][f]) do
+                    local e = Entity(f == 9 and "n" or "o", id)
+                    add(e and e[f == 9 and 5 or 2], 1)
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function GoTo(qid)
+    local st = log[qid]
+    local key = st and FindMap(qid, st)
+    if not key then
+        H:Print("la base no tiene el lugar de |cffffd100" .. (st and st.title or "?") .. "|r.")
+        return
+    end
+    selId, selAvail, scrollTo = qid, false, qid
+    SetMapByID(floor(key / 10) - 1)
+    if key % 10 > 0 and SetDungeonMapLevel then SetDungeonMapLevel(key % 10) end
+    Refresh()
+end
+
+local function DrawList()
+    local s = curState
+    local n, y = 0, 0
+    local pos = {}
+    local function next_() n = n + 1; return Row(n) end
+    local heads = 0
+    local function head(text)
+        heads = heads + 1
+        local t = ui.heads[heads]
+        if not t then t = Text(ui.list.child, 13, RED, LIST_W); ui.heads[heads] = t end
+        t:SetText(text)
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", ui.list.child, "TOPLEFT", 3, -y - 2)
+        t:Show()
+        y = y + 20
+        return t
+    end
+    local here = {}
+    head(format("Tus misiones en la zona (%d)", s and #s.own or 0))
+    if not s or #s.own == 0 then
+        local r = next_()
+        r.icon:SetTexture(nil); r.num:SetText(""); r.onClick, r.tip = nil, nil
+        y = FillRow(r, y, false, s and "Ninguna con objetivos en este mapa" or "Elegí una zona en el mapa", {})
+    end
+    if s then
+        for _, e in ipairs(s.own) do
+            here[e.id] = true
+            local r, lines = next_(), {}
+            if e.st.complete then
+                lines[1] = { "Entregar a " .. (e.ends[1] and e.ends[1][3] or "?"), GREEN }
+            elseif e.st.failed then
+                lines[1] = { "Fallada: abandonala y volvé a tomarla", RED }
+            else
+                for _, b in ipairs(e.st.boards) do lines[#lines + 1] = { b[1], b[2] and GREEN or INK2 } end
+            end
+            Badge(r, e)
+            r.tip = nil
+            r.onClick = function() H:Sound("igMainMenuOptionCheckBoxOn"); Select(e.id) end
+            pos[e.id] = y
+            y = FillRow(r, y, not selAvail and selId == e.id, format("[%d] %s", Level(Q[e.id]), e.st.title), lines)
+        end
+    end
+
+    -- misiones de otras zonas (plegadas)
+    local rest = {}
+    for _, qid in ipairs(logOrder) do if not here[qid] then rest[#rest + 1] = qid end end
+    if #rest > 0 then
+        local r = next_()
+        r.icon:SetTexture(DB().others and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+        r.icon:SetVertexColor(1, 1, 1); r.icon:SetWidth(16); r.icon:SetHeight(16)
+        r.num:SetText(""); r.tip = nil
+        r.onClick = function() DB().others = not DB().others; Refresh() end
+        y = FillRow(r, y, false, format("En otras zonas (%d)", #rest), {})
+        if DB().others then
+            for _, qid in ipairs(rest) do
+                local st = log[qid]
+                r = next_()
+                r.icon:SetTexture(st.complete and ICON_TURNIN or DOT)
+                r.icon:SetWidth(st.complete and 18 or 10); r.icon:SetHeight(st.complete and 18 or 10)
+                if st.complete then r.icon:SetVertexColor(1, 1, 1) else r.icon:SetVertexColor(0.6, 0.6, 0.6) end
+                r.num:SetText(""); r.tip = nil
+                r.onClick = function() GoTo(qid) end
+                y = FillRow(r, y, false, format("[%d] %s", st.level or 0, st.title),
+                    { { (st.zone or "") .. (st.complete and " · lista para entregar" or ""), st.complete and GREEN or INK2 } })
+            end
+        end
+    end
+
+    -- para tomar
+    if s and DB().available then
+        y = y + 4
+        head(format("Para tomar en la zona (%d)", s.quests))
+        local px, py = GetPlayerMapPosition("player")
+        local list = {}
+        for _, g in ipairs(s.avail) do
+            local dx, dy = g.x - (px or 0), (g.y - (py or 0)) * 0.667
+            g.d = (px and (px > 0 or py > 0)) and dx * dx + dy * dy or 0
+            list[#list + 1] = g
+        end
+        table.sort(list, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.key < b.key end)
+        if #list == 0 then
+            local r = next_()
+            r.icon:SetTexture(nil); r.num:SetText(""); r.onClick, r.tip = nil, nil
+            y = FillRow(r, y, false, "Ninguna por ahora", { { DB().lowLevel and "Ya hiciste las que podías tomar acá." or
+                "Probá con \"De nivel bajo\", abajo." } })
+        end
+        for _, g in ipairs(list) do
+            local col = AvailColor(g) or { 1, 1, 1 }
+            local function icon(r)
+                r.icon:SetTexture(ICON_AVAIL); r.icon:SetWidth(19); r.icon:SetHeight(19)
+                r.icon:SetVertexColor(col[1], col[2], col[3]); r.num:SetText("")
+            end
+            local function one(v, indent)
+                local r = next_()
+                icon(r)
+                r.tip = function(tt)
+                    tt:SetText(QuestLine(v.id), 1, 1, 1)
+                    if Q[v.id][20] then Wrap(tt, Q[v.id][20]) end
+                    tt:AddLine("Mayús + clic: no mostrar más", 0.6, 0.6, 0.6)
+                end
+                r.onClick = function()
+                    if IsShiftKeyDown() then Hide(v.id); return end
+                    H:Sound("igMainMenuOptionCheckBoxOn")
+                    Select(v.id, true)
+                end
+                pos[v.id] = y
+                y = FillRow(r, y, selAvail and selId == v.id, format("[%d] %s", Level(Q[v.id]), Q[v.id][1]),
+                    { { v.who .. " · " .. Coords({ g.x, g.y }) .. (v.rep and " · repetible" or "") } })
+            end
+            if #g.quests == 1 then
+                one(g.quests[1])
+            else
+                local r = next_()
+                icon(r)
+                r.tip = nil
+                r.onClick = function() openGroup[g.key] = not openGroup[g.key]; Refresh() end
+                local who, seen = {}, {}
+                for _, v in ipairs(g.quests) do if not seen[v.who] then seen[v.who] = true; who[#who + 1] = v.who end end
+                local names = who[1] .. (#who == 2 and " y " .. who[2] or (#who > 2 and format(" y %d más", #who - 1) or ""))
+                y = FillRow(r, y, false, format("%s%d misiones", openGroup[g.key] and "- " or "+ ", #g.quests),
+                    { { names .. " · " .. Coords({ g.x, g.y }) } })
+                if openGroup[g.key] then for _, v in ipairs(g.quests) do one(v) end end
+            end
+        end
+    end
+    for i = n + 1, #ui.rows do ui.rows[i]:Hide() end
+    for i = heads + 1, #ui.heads do ui.heads[i]:Hide() end
+    ui.list.child:SetHeight(max(1, y))
+    ui.list:UpdateScrollChildRect()
+    if scrollTo and pos[scrollTo] then
+        local range = max(0, y - ui.list:GetHeight())
+        local bar = _G["ForeverHUDMapListScrollBar"]
+        if bar then bar:SetMinMaxValues(0, range); bar:SetValue(min(range, max(0, pos[scrollTo] - 40))) end
+    end
+    scrollTo = nil
+end
+
+-- Casillas de objetivos y recompensas
+local function Slot(pool, parent, i)
+    local b = pool[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, parent)
+    b:SetWidth(30)
+    b:SetHeight(30)
+    b.tex = b:CreateTexture(nil, "ARTWORK")
+    b.tex:SetAllPoints(b)
+    b.tex:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+    local bd = b:CreateTexture(nil, "BACKGROUND")
+    bd:SetTexture(0.35, 0.24, 0.08, 1)
+    bd:SetPoint("TOPLEFT", b, "TOPLEFT", -1.5, 1.5)
+    bd:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 1.5, -1.5)
+    b.count = b:CreateFontString(nil, "OVERLAY")
+    b.count:SetFont(H.FONT, 10, "OUTLINE")
+    b.count:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 1, 1)
+    b:SetScript("OnEnter", function(self)
+        if not self.tip then return end
+        local tt = WorldMapTooltip or GameTooltip
+        tt:SetOwner(self, "ANCHOR_RIGHT")
+        self.tip(tt)
+        tt:Show()
+    end)
+    b:SetScript("OnLeave", function() (WorldMapTooltip or GameTooltip):Hide() end)
+    pool[i] = b
+    return b
+end
+
+local KIND_ICON = { monster = "Interface\\Icons\\Ability_DualWield", object = "Interface\\Icons\\INV_Misc_Gear_01",
+    event = "Interface\\Icons\\INV_Misc_Map_01", reputation = "Interface\\Icons\\INV_Misc_Note_01",
+    item = "Interface\\Icons\\INV_Misc_Bag_10", player = "Interface\\Icons\\Ability_DualWield" }
+
+local function ItemIcon(q, text)
+    if not q or not q[13] then return end
+    for _, iid in ipairs(q[13]) do
+        local it = I[iid]
+        if it and it[1] and (text:find(it[1], 1, true) or #q[13] == 1) then
+            return GetItemIcon and GetItemIcon(iid), iid
+        end
+    end
+end
+
+-- Lee algo de una misión del registro sin cambiar la que tenías elegida ahí
+local function WithLog(index, fn)
+    local old = GetQuestLogSelection and GetQuestLogSelection() or 0
+    SelectQuestLogEntry(index)
+    local ok, err = pcall(fn)
+    if old and old > 0 and old ~= index then SelectQuestLogEntry(old) end
+    if not ok then error(err, 0) end
+end
+
+local function Givers(q, from)
+    local names, seen = {}, {}
+    for f = from, from + 1 do
+        if q[f] then
+            for _, id in ipairs(q[f]) do
+                local nm = Name((f == 6 or f == 9) and "n" or "o", id)
+                if not seen[nm] then seen[nm] = true; names[#names + 1] = nm end
+            end
+        end
+    end
+    if #names == 0 then return nil end
+    return names[1] .. (#names > 1 and format(" (o %d más)", #names - 1) or "")
+end
+
+local function DrawDetail()
+    for _, b in ipairs(ui.objs) do b:Hide() end
+    for _, b in ipairs(ui.rewards) do b:Hide() end
+    ui.rewardHead:Hide(); ui.rewardText:SetText("")
+    local q = selId and Q and Q[selId]
+    local st = selId and not selAvail and log[selId]
+    if not q or (not st and not selAvail) then
+        ui.objHead:SetText("Objetivos de la misión")
+        ui.title:SetText("Elegí una misión")
+        ui.meta:SetText("")
+        ui.body:SetText("Las que tenés en esta zona y las que podés tomar están en la lista de la derecha.")
+        ui.desc.child:SetHeight(ui.body:GetHeight() + 4)
+        ui.track:Hide()
+        return
+    end
+
+    -- objetivos
+    local list = {}
+    if st then
+        for _, b in ipairs(st.boards) do
+            local name, have, need = b[1]:match("^(.-)%s*:%s*(%d+)%s*/%s*(%d+)")
+            local icon, iid
+            if b[3] == "item" then icon, iid = ItemIcon(q, b[1]) end
+            list[#list + 1] = { icon or KIND_ICON[b[3] or "event"] or KIND_ICON.event, have and (have .. "/" .. need) or "",
+                b[2], b[1], iid }
+        end
+    else
+        if q[13] then for _, iid in ipairs(q[13]) do
+            local it = I[iid]
+            if it then list[#list + 1] = { GetItemIcon and GetItemIcon(iid) or KIND_ICON.item, "", false, it[1], iid } end
+        end end
+        if q[11] then list[#list + 1] = { KIND_ICON.monster, "", false,
+            Name("n", q[11][1]) .. (#q[11] > 1 and format(" y %d más", #q[11] - 1) or "") } end
+        if q[12] then list[#list + 1] = { KIND_ICON.object, "", false,
+            Name("o", q[12][1]) .. (#q[12] > 1 and format(" y %d más", #q[12] - 1) or "") } end
+    end
+    ui.objHead:SetText(#list > 0 and "Objetivos de la misión" or "Sin objetivos: se entrega directo")
+    for i = 1, min(#list, 6) do
+        local l = list[i]
+        local b = Slot(ui.objs, ui.items, i)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", ui.items, "TOPLEFT", 12 + (i - 1) * 36, -28)
+        b.tex:SetTexture(l[1])
+        b.count:SetText(l[2])
+        if l[3] then b.count:SetTextColor(0.4, 1, 0.4) else b.count:SetTextColor(1, 1, 1) end
+        b.tip = function(tt)
+            tt:SetText(l[4], 1, 0.82, 0, 1, true)
+            if l[3] then tt:AddLine("Listo", 0.4, 1, 0.4) end
+        end
+        b:Show()
+    end
+
+    -- recompensa
+    ui.rewardHead:Show()
+    local desc
+    local index = st and LogIndex(selId)
+    if index then
+        local rest, n, choose = {}, 0, 0
+        WithLog(index, function()
+            local text, goal = GetQuestLogQuestText()
+            desc = { goal, text }
+            local function add(kind, i, name, tex, count, quality)
+                n = n + 1
+                if n > 6 then return end
+                local b = Slot(ui.rewards, ui.items, n)
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", ui.items, "TOPLEFT", 12 + (n - 1) * 36, -84)
+                b.tex:SetTexture(tex)
+                b.count:SetText(count and count > 1 and count or "")
+                b.count:SetTextColor(1, 1, 1)
+                local id = selId
+                b.tip = function(tt)
+                    local ix = LogIndex(id)
+                    if ix then WithLog(ix, function()
+                        if kind == "spell" then tt:SetQuestLogRewardSpell() else tt:SetQuestLogItem(kind, i) end
+                    end) end
+                end
+                b:Show()
+            end
+            for i = 1, GetNumQuestLogChoices() or 0 do
+                local name, tex, count, quality = GetQuestLogChoiceInfo(i)
+                choose = choose + 1
+                add("choice", i, name, tex, count, quality)
+            end
+            for i = 1, GetNumQuestLogRewards() or 0 do
+                local name, tex, count, quality = GetQuestLogRewardInfo(i)
+                add("reward", i, name, tex, count, quality)
+            end
+            if GetQuestLogRewardSpell then
+                local tex, name = GetQuestLogRewardSpell()
+                if tex then add("spell", 1, name, tex) end
+            end
+            local money = GetQuestLogRewardMoney and GetQuestLogRewardMoney() or 0
+            if money > 0 then rest[#rest + 1] = GetCoinTextureString and GetCoinTextureString(money, 10) or H.Money(money) end
+            local xp = GetQuestLogRewardXP and GetQuestLogRewardXP() or 0
+            if xp > 0 and (UnitLevel("player") or 1) < (MAX_PLAYER_LEVEL or 80) then rest[#rest + 1] = xp .. " de experiencia" end
+            local honor = GetQuestLogRewardHonor and GetQuestLogRewardHonor() or 0
+            if honor > 0 then rest[#rest + 1] = honor .. " de honor" end
+        end)
+        ui.rewardHead:SetText(choose > 1 and "Recompensa: elegís una" or "Recompensa")
+        ui.rewardText:ClearAllPoints()
+        ui.rewardText:SetPoint("TOPLEFT", ui.items, "TOPLEFT", 12, n > 0 and -122 or -86)
+        ui.rewardText:SetText(table.concat(rest, "   "))
+        if n == 0 and #rest == 0 then ui.rewardText:SetText("Sin objetos ni oro.") end
+    else
+        ui.rewardHead:SetText("Recompensa")
+        ui.rewardText:ClearAllPoints()
+        ui.rewardText:SetPoint("TOPLEFT", ui.items, "TOPLEFT", 12, -86)
+        ui.rewardText:SetText("El juego recién la muestra cuando hablás con " .. (Givers(q, 6) or "quien te la da") .. ".")
+    end
+
+    -- descripción
+    ui.title:SetText(st and st.title or q[1])
+    for _, size in ipairs({ 15, 13, 11 }) do -- nombres largos, en letra más chica
+        ui.title:SetFont(H.FONT, size)
+        if ui.title:GetStringWidth() <= 212 then break end
+    end
+    ui.meta:SetText(format("Nivel %d · %s", Level(q), st and (st.complete and "Lista para entregar" or "En tu registro") or "Para tomar"))
+    local parts = {}
+    local goal = desc and desc[1] and desc[1] ~= "" and desc[1] or q[20]
+    if goal then parts[#parts + 1] = goal end
+    local a, b = Givers(q, 6), Givers(q, 9)
+    if a and a == b then
+        parts[#parts + 1] = "|cff5c1a08" .. (st and "Te la dio y se entrega a: " or "Te la da y se entrega a: ") .. "|r" .. a
+    else
+        if a then parts[#parts + 1] = "|cff5c1a08" .. (st and "Te la dio: " or "Te la da: ") .. "|r" .. a end
+        if b then parts[#parts + 1] = "|cff5c1a08Se entrega a: |r" .. b end
+    end
+    if desc and desc[2] and desc[2] ~= "" then parts[#parts + 1] = desc[2] end
+    ui.body:SetText(table.concat(parts, "\n\n"))
+    ui.desc.child:SetHeight(ui.body:GetHeight() + 4)
+    ui.desc:UpdateScrollChildRect()
+    if ui.lastSel ~= selId then
+        ui.lastSel = selId
+        ui.desc:SetVerticalScroll(0)
+        local bar = _G["ForeverHUDMapDescScrollBar"]
+        if bar then bar:SetValue(0) end
+    end
+    if index then
+        ui.track:Show()
+        ui.track:SetChecked(IsQuestWatched(index) and true or false)
+    else
+        ui.track:Hide()
+    end
+end
+
+local function FooterCheck(name, parent, label, onClick)
+    local c = CreateFrame("CheckButton", name, parent, "UICheckButtonTemplate")
+    c:SetWidth(22)
+    c:SetHeight(22)
+    local t = _G[name .. "Text"]
+    t:SetFontObject(GameFontNormalSmall)
+    t:SetText(label)
+    c:SetScript("OnClick", function(self) onClick(self:GetChecked() and true or false, self) end)
+    return c, t
+end
+
+local function BuildUI(win)
+    ui = { rows = {}, heads = {}, objs = {}, rewards = {}, items = win.items }
+    ui.list = Scroll("ForeverHUDMapList", win.list, 8, 8, LIST_W, 530)
+    ui.objHead = Text(win.items, 12, RED, 212)
+    ui.objHead:SetPoint("TOPLEFT", win.items, "TOPLEFT", 11, -10)
+    ui.rewardHead = Text(win.items, 12, RED, 212)
+    ui.rewardHead:SetPoint("TOPLEFT", win.items, "TOPLEFT", 11, -66)
+    ui.rewardText = Text(win.items, 10, INK, 212)
+    ui.title = Text(win.desc, 15, RED, 216)
+    ui.title:SetPoint("TOPLEFT", win.desc, "TOPLEFT", 12, -10)
+    ui.title:SetHeight(18)
+    ui.meta = Text(win.desc, 9, INK2, 104)
+    ui.meta:SetJustifyH("RIGHT")
+    ui.meta:SetPoint("TOPRIGHT", win.desc, "TOPRIGHT", -10, -13)
+    ui.desc = Scroll("ForeverHUDMapDesc", win.desc, 12, 32, 300, 114)
+    ui.body = Text(ui.desc.child, 11, INK, 298)
+    ui.body:SetPoint("TOPLEFT", ui.desc.child, "TOPLEFT", 0, 0)
+    ui.body:SetSpacing(2)
+
+    local t
+    ui.track = FooterCheck("ForeverHUDMapTrack", win, TRACK_QUEST or "Seguir misión", function(v, self)
+        local ix = selId and LogIndex(selId)
+        if not ix then return end
+        if InCombatLockdown() then
+            self:SetChecked(not v)
+            H:Print("en combate no se puede cambiar el seguimiento de misiones.")
+            return
+        end
+        if v then
+            if GetNumQuestWatches() >= (MAX_WATCHABLE_QUESTS or 25) then
+                self:SetChecked(false)
+                UIErrorsFrame:AddMessage(format(QUEST_WATCH_TOO_MANY or "%d", MAX_WATCHABLE_QUESTS or 25), 1, 0.1, 0.1, 1)
+                return
+            end
+            AddQuestWatch(ix)
+        else
+            RemoveQuestWatch(ix)
+        end
+        if WatchFrame_Update then WatchFrame_Update() end
+    end)
+    ui.track:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 12, 9)
+    ui.show, t = FooterCheck("ForeverHUDMapShow", win, SHOW_QUEST_OBJECTIVES_ON_MAP_TEXT or "Mostrar objetivos de misión", function(v)
+        DB().objectives = v
+        -- la casilla de Blizzard también maneja los números del seguimiento
+        local b = WorldMapQuestShowObjectives
+        if b and not InCombatLockdown() and (b:GetChecked() and true or false) ~= v then b:Click() end
+        Refresh()
+    end)
+    ui.show:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 250, 9)
+    ui.low, t = FooterCheck("ForeverHUDMapLow", win, "De nivel bajo", function(v)
+        DB().lowLevel = v
+        Dirty()
+        Refresh()
+    end)
+    ui.low:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 598, 9)
+end
+
+local function DrawUI()
+    if not ui or not H.db.worldmap.single then return end
+    ui.show:SetChecked(DB().objectives)
+    ui.low:SetChecked(DB().lowLevel)
+    if not Q then return end
+    DrawList()
+    DrawDetail()
+end
+
+Refresh = function()
+    if H.Map and WorldMapFrame and WorldMapFrame:IsShown() then H.Map:Refresh() end
+end
+
+---------------------------------------------------------------------------
+-- Minimapa
+---------------------------------------------------------------------------
+local mini = { pins = {}, near = {}, rev = -1 }
+local OUT = { [0] = 466.67, 400, 333.33, 266.67, 200, 133.33 }
+local IN = { [0] = 300, 240, 180, 120, 80, 50 }
+
+local function MiniHide(from) for i = from, #mini.pins do mini.pins[i]:Hide() end end
+
+local function MiniPin(i)
+    local b = mini.pins[i]
+    if b then return b end
+    b = CreateFrame("Frame", nil, Minimap)
+    b:SetFrameLevel(Minimap:GetFrameLevel() + 3)
+    b:EnableMouse(true)
+    b.tex = b:CreateTexture(nil, "OVERLAY")
+    b.tex:SetAllPoints(b)
+    b:SetScript("OnEnter", function(self)
+        if not self.data then return end
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        self.data.tip(GameTooltip)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    mini.pins[i] = b
+    return b
+end
+
+local function MiniBuild(key, dims)
+    local s, db, l = State(key), DB(), {}
+    local function add(x, y, size, icon, color, tip) l[#l + 1] = { x * dims[1], y * dims[2], size, icon, color, tip = tip } end
+    if db.minimapDots and db.objectives then
+        for _, e in ipairs(s.own) do
+            for _, p in ipairs(Thin(e.pts, 9 / dims[1], 400)) do add(p[1], p[2], 7, DOT, e.color, DotTip(e, p)) end
+        end
+    end
+    if db.available then for _, g in ipairs(s.avail) do add(g.x, g.y, 13, ICON_AVAIL, AvailColor(g), AvailTip(g)) end end
+    if db.turnIn then
+        for _, e in ipairs(s.own) do
+            if e.st.complete then for _, p in ipairs(e.ends) do add(p[1], p[2], 13, ICON_TURNIN, nil, EndTip(p[3], { e.id })) end end
+        end
+    end
+    mini.list, mini.key, mini.rev, mini.nearAt = l, key, rev, 0
+end
+
+local function MiniUpdate()
+    if not DB().minimap or not Q or not Minimap:IsVisible() then MiniHide(1); return end
+    local key = MapKey()
+    local dims = key and MAPS[key]
+    local px, py = GetPlayerMapPosition("player")
+    if not dims or not px or (px == 0 and py == 0) then
+        -- con el mapa cerrado se vuelve a tu zona (cada tanto: no en todas las instancias hay posición)
+        local now = GetTime()
+        if not WorldMapFrame:IsShown() and now - (mini.setAt or 0) > 3 then mini.setAt = now; SetMapToCurrentZone() end
+        MiniHide(1)
+        return
+    end
+    if key ~= mini.key or mini.rev ~= rev then MiniBuild(key, dims) end
+    local x0, y0 = px * dims[1], py * dims[2]
+    local now = GetTime()
+    if now - (mini.nearAt or 0) > 1 then
+        mini.nearAt = now
+        wipe(mini.near)
+        for _, p in ipairs(mini.list) do
+            local dx, dy = p[1] - x0, p[2] - y0
+            if dx * dx + dy * dy < 72900 and #mini.near < 120 then mini.near[#mini.near + 1] = p end
+        end
+    end
+    local zoom = Minimap:GetZoom()
+    local inside = tonumber(GetCVar("minimapZoom")) ~= zoom
+    if GetCVar("minimapZoom") == GetCVar("minimapInsideZoom") then inside = IsIndoors and IsIndoors() end
+    local yards = (inside and IN or OUT)[zoom] or 466.67
+    local half = Minimap:GetWidth() / 2
+    local k = half * 2 / yards
+    local cosF, sinF = 1, 0
+    if GetCVar("rotateMinimap") == "1" then
+        local f = GetPlayerFacing() or 0
+        cosF, sinF = math.cos(f), math.sin(f)
+    end
+    local ms = H.db.minimapskin
+    local square = (GetMinimapShape and GetMinimapShape() == "SQUARE") or (ms and ms.enabled and ms.style and ms.square)
+    local n = 0
+    for _, p in ipairs(mini.near) do
+        local dx, dy = (p[1] - x0) * k, -(p[2] - y0) * k
+        local x, y = dx * cosF + dy * sinF, -dx * sinF + dy * cosF
+        local lim = half - 4
+        local ok
+        if square then ok = math.abs(x) < lim and math.abs(y) < lim else ok = x * x + y * y < lim * lim end
+        if ok then
+            n = n + 1
+            local b = MiniPin(n)
+            if b.data ~= p then
+                b.data = p
+                b:SetWidth(p[3]); b:SetHeight(p[3])
+                b.tex:SetTexture(p[4])
+                local c = p[5]
+                if c then b.tex:SetVertexColor(c[1], c[2], c[3]) else b.tex:SetVertexColor(1, 1, 1) end
+            end
+            b:ClearAllPoints()
+            b:SetPoint("CENTER", Minimap, "CENTER", x, y)
+            b:Show()
+        end
+    end
+    MiniHide(n + 1)
+end
+
+---------------------------------------------------------------------------
+-- Tooltips de bichos, objetos del mundo e ítems
+---------------------------------------------------------------------------
+local idx, idxRev = nil, -1
+local function Index()
+    if idxRev == rev and idx then return idx end
+    idx, idxRev = { n = {}, o = {}, i = {} }, rev
+    local function put(t, k, qid, b)
+        local l = t[k]
+        if not l then l = {}; t[k] = l end
+        for _, v in ipairs(l) do if v[1] == qid then return end end
+        l[#l + 1] = { qid, b and b[1] }
+    end
+    for _, qid in ipairs(logOrder) do
+        local st = log[qid]
+        if not st.complete and Q[qid] then
+            EachTarget(qid, st, function(kind, id, b)
+                if kind == "n" then put(idx.n, id, qid, b) elseif kind == "o" then put(idx.o, Name("o", id), qid, b) end
+            end)
+            if Q[qid][13] then
+                for _, iid in ipairs(Q[qid][13]) do
+                    local b = I[iid] and BoardFor(st, I[iid][1], "item")
+                    put(idx.i, iid, qid, b)
+                end
+            end
+        end
+    end
+    return idx
+end
+
+local function AddQuestLines(tt, list)
+    if not list then return false end
+    local added = false
+    for _, v in ipairs(list) do
+        local title = log[v[1]] and log[v[1]].title
+        local dup = false -- el juego ya pone algunas: no repetirlas
+        for i = 1, tt:NumLines() do
+            local fs = _G[tt:GetName() .. "TextLeft" .. i]
+            local t = fs and fs:GetText()
+            if t and title and t:find(title, 1, true) then dup = true; break end
+        end
+        if title and not dup then
+            tt:AddLine(format("[%d] %s", Level(Q[v[1]]), title), 1, 0.82, 0)
+            if v[2] then tt:AddLine("   " .. v[2], 1, 1, 1) end
+            added = true
+        end
+    end
+    return added
+end
+
+local function OnUnit(tt)
+    if not Q or not DB().tooltips then return end
+    local _, unit = tt:GetUnit()
+    unit = unit or "mouseover"
+    if UnitIsPlayer(unit) then return end
+    local guid = UnitGUID(unit)
+    local kind = guid and tonumber(guid:sub(5, 5), 16)
+    kind = kind and kind % 8
+    if kind ~= 3 and kind ~= 5 then return end
+    local id = tonumber(guid:sub(6, 12), 16)
+    local added = AddQuestLines(tt, Index().n[id])
+    -- misiones que te puede dar
+    local give = starterOf["n" .. id]
+    if give and DB().available then
+        raceBit = raceBit or RACE_BIT[select(2, UnitRace("player"))] or 0
+        classBit = classBit or CLASS_BIT[select(2, UnitClass("player"))] or 0
+        local level, c = UnitLevel("player") or 1, 0
+        for _, qid in ipairs(give) do
+            local ok, low = Available(qid, Q[qid], level)
+            if ok and (not low or DB().lowLevel) and c < 6 then
+                c = c + 1
+                tt:AddDoubleLine(QuestLine(qid), "Disponible", 1, 1, 1, 1, 0.82, 0)
+                added = true
+            end
+        end
+    end
+    if added then tt:Show() end
+end
+
+local function OnItem(tt)
+    if not Q or not DB().tooltips then return end
+    local _, link = tt:GetItem()
+    local id = link and tonumber(link:match("item:(%d+)"))
+    if id and AddQuestLines(tt, Index().i[id]) then tt:Show() end
+end
+
+local lastObject
+local function OnObject(tt)
+    if not Q or not DB().tooltips or tt:GetUnit() or tt:GetItem() then return end
+    if tt:GetOwner() ~= UIParent then return end -- los objetos del mundo no tienen dueño propio
+    local fs = _G[tt:GetName() .. "TextLeft1"]
+    local name = fs and fs:GetText()
+    if not name or lastObject then return end
+    lastObject = true
+    if AddQuestLines(tt, Index().o[name]) then tt:Show() end
+    lastObject = nil
+end
+
+---------------------------------------------------------------------------
+-- Misiones hechas
+---------------------------------------------------------------------------
+local asked = 0
+local function AskDone()
+    if doneReady or not QueryQuestsCompleted then return end
+    asked = asked + 1
+    QueryQuestsCompleted()
+    H:After(25, function()
+        if doneReady then return end
+        if asked < 3 then
+            AskDone()
+        else
+            H:Print("|cffff8040el servidor no contestó qué misiones hiciste|r: pueden faltar ! de misiones que siguen a otra. " ..
+                "Se usa la última lista guardada (" .. doneCount .. ").")
+        end
+    end)
+end
+
+local function CountDone()
+    doneCount = 0
+    for _ in pairs(done) do doneCount = doneCount + 1 end
+end
+
+local function MarkDone(id)
+    if not id or done[id] then return end
+    if Q and Q[id] and Q[id][19] then return end -- las repetibles se pueden volver a tomar
+    done[id] = true
+    DB().done[id] = true
+    doneCount = doneCount + 1
+    Dirty()
+end
+
+local function Report()
+    if not Data() then return end
+    H:Print(format("misiones hechas: |cffffffff%d|r (%s).  En tu registro: |cffffffff%d|r.", doneCount,
+        doneReady and "las mandó el servidor" or "guardadas; el servidor todavía no contestó", #logOrder))
+    local hid = 0
+    for _ in pairs(DB().hidden) do hid = hid + 1 end
+    local key = MapKey()
+    if key then
+        local s = State(key)
+        local low, level = 0, UnitLevel("player") or 1
+        for k, list in pairs(starterOf) do
+            if Spots(k:sub(1, 1), tonumber(k:sub(2)), key) then
+                for _, qid in ipairs(list) do
+                    local ok, l = Available(qid, Q[qid], level)
+                    if ok and l then low = low + 1 end
+                end
+            end
+        end
+        H:Print(format("mapa %s (%d): |cffffffff%d|r tuyas, |cffffffff%d|r para tomar, %d de nivel bajo%s.",
+            GetMapInfo and GetMapInfo() or "?", key, #s.own, s.quests, low, DB().lowLevel and "" or " sin mostrar"))
+    end
+    if hid > 0 then H:Print(hid .. " escondidas por vos. /fhud misiones mostrar las trae de vuelta.") end
+end
+
+local function Cmd(arg)
+    if (arg or ""):lower():find("mostrar") then
+        wipe(DB().hidden)
+        Dirty()
+        Refresh()
+        H:Print("se vuelven a mostrar todas las misiones que habías escondido.")
+    else
+        Report()
+    end
+end
+
 ---------------------------------------------------------------------------
 -- Eventos
 ---------------------------------------------------------------------------
-local function Refresh()
-    if H.Map and WorldMapFrame and WorldMapFrame:IsShown() then H.Map:Refresh() end
+local function Safe(name, fn)
+    local told
+    return function(...)
+        local ok, err = pcall(fn, ...)
+        if not ok and not told then
+            told = true
+            H:Print("|cffff4040error en misiones (" .. name .. "):|r " .. tostring(err))
+        end
+    end
 end
 
 function F:Create()
     if not H.Map then return end
+    for id in pairs(DB().done) do done[id] = true end
+    CountDone()
+    H.Map.onWindow = BuildUI
+    H.Map.onRefresh = DrawUI
     H.Map:Register("quests", "Misiones (para tomar, entregas y objetivos)", Pins)
 
     local ev = CreateFrame("Frame")
-    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_QUERY_COMPLETE", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP" }) do
+    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_QUERY_COMPLETE", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP",
+        "UPDATE_FACTION", "SKILL_LINES_CHANGED", "ZONE_CHANGED_NEW_AREA" }) do
         ev:RegisterEvent(e)
     end
-    local pending
-    ev:SetScript("OnEvent", function(_, e)
+    local pending = {}
+    local function Soon(key, sec, fn)
+        if pending[key] then return end
+        pending[key] = true
+        H:After(sec, function() pending[key] = nil; fn() end)
+    end
+    ev:SetScript("OnEvent", Safe("eventos", function(_, e)
         if e == "PLAYER_ENTERING_WORLD" then
-            if not completedReady and QueryQuestsCompleted then
-                H:After(3, function() QueryQuestsCompleted() end)
-            end
             -- la base se carga unos segundos después de entrar, no al abrir el mapa
-            if not Q then H:After(6, function() if not Q then Data() end end) end
-            ReadLog()
-        elseif e == "QUEST_QUERY_COMPLETE" then
-            if GetQuestsCompleted then
-                local t = {}
-                GetQuestsCompleted(t)
-                for id in pairs(t) do completed[id] = true end
-                completedReady = true
-            end
-            Refresh()
-        else
-            if pending then return end
-            pending = true
-            H:After(0.5, function()
-                pending = false
-                ReadLog()
-                Refresh()
+            Soon("data", 6, function()
+                if Data() then ReadReps(); ReadSkills(); ReadLog(); Refresh() end
             end)
+            if not doneReady then Soon("done", 3, AskDone) end
+        elseif e == "QUEST_QUERY_COMPLETE" then
+            local t = {}
+            local r = GetQuestsCompleted(t)
+            if type(r) == "table" then t = r end
+            local n = 0
+            for _ in pairs(t) do n = n + 1 end
+            if n > 0 or not next(done) then
+                wipe(done)
+                wipe(DB().done)
+                for id in pairs(t) do done[id] = true; DB().done[id] = true end
+            end
+            CountDone()
+            doneReady = true
+            Dirty()
+            Refresh()
+        elseif e == "ZONE_CHANGED_NEW_AREA" then
+            if not WorldMapFrame:IsShown() then SetMapToCurrentZone() end
+        elseif e == "UPDATE_FACTION" then
+            if GetTime() > ignoreUntil and Q then Soon("rep", 5, function() ReadReps() end) end
+        elseif e == "SKILL_LINES_CHANGED" then
+            if Q then Soon("skill", 3, ReadSkills) end
+        elseif e == "PLAYER_LEVEL_UP" then
+            Soon("level", 1, function() Dirty(); Refresh() end)
+        else
+            if GetTime() < ignoreUntil then return end
+            Soon("log", 0.5, function() if ReadLog() then Refresh() end end)
         end
-    end)
-    -- Misión entregada: queda como hecha sin esperar al servidor
+    end))
+
+    -- Misión entregada: queda como hecha sin esperar al servidor. El cliente
+    -- 3.3.5 no tiene GetQuestID: se busca por el título en el registro.
     if GetQuestReward then
         hooksecurefunc("GetQuestReward", function()
-            local id = GetQuestID and GetQuestID()
-            if id and id > 0 then completed[id] = true end
+            local title = GetTitleText and GetTitleText()
+            for id, st in pairs(log) do if st.title == title then MarkDone(id); break end end
+        end)
+    end
+    -- Botón "Mostrar mapa" del registro: queda elegida esa misión
+    if WorldMap_OpenToQuest then
+        hooksecurefunc("WorldMap_OpenToQuest", function(id)
+            if log[id] then selId, selAvail, scrollTo = id, false, id; Refresh() end
         end)
     end
 
+    local drv, acc = CreateFrame("Frame", nil, Minimap), 0
+    local update = Safe("minimapa", MiniUpdate)
+    drv:SetScript("OnUpdate", function(_, el)
+        acc = acc + el
+        if acc < 0.07 then return end
+        acc = 0
+        update()
+    end)
+
+    GameTooltip:HookScript("OnTooltipSetUnit", Safe("tooltip", OnUnit))
+    GameTooltip:HookScript("OnTooltipSetItem", Safe("tooltip", OnItem))
+    ItemRefTooltip:HookScript("OnTooltipSetItem", Safe("tooltip", OnItem))
+    GameTooltip:HookScript("OnShow", Safe("tooltip", OnObject))
+
+    H.commands["misiones"] = Cmd
+    H.commandHelp[#H.commandHelp + 1] = "  /fhud misiones   - cuántas misiones hechas mandó el servidor y cuántas hay para tomar acá"
 end
 
-function F:Refresh() Refresh() end
+function F:Refresh() Dirty(); Refresh() end
 
 function F:ConfigPages()
     return { { key = "quests", title = "Misiones en el mapa", section = "ui", short = "Misiones (mapa)", build = function(C, p)
-        local function Set(k) return function(v) DB()[k] = v; Refresh() end end
+        local function Set(k) return function(v) DB()[k] = v; Dirty(); Refresh() end end
+        local function Get(k) return function() return DB()[k] end end
         local y = 0
-        C:Header(p, 0, y, "Misiones en el mapa del mundo")
+        C:Header(p, 0, y, "Mapa del mundo")
         y = y - 24
-        C:Check(p, 0, y, "! Misiones que podés tomar", function() return DB().available end, Set("available"))
+        C:Check(p, 0, y, "! Misiones que podés tomar", Get("available"), Set("available"))
         y = y - 26
-        C:Check(p, 20, y, "También las de nivel bajo (grises)", function() return DB().lowLevel end, Set("lowLevel"))
+        C:Check(p, 20, y, "También las de nivel bajo (grises)", Get("lowLevel"), Set("lowLevel"))
         y = y - 26
-        C:Check(p, 0, y, "? Dónde entregar tus misiones completas", function() return DB().turnIn end, Set("turnIn"))
+        C:Check(p, 20, y, "También las repetibles y diarias (celestes)", Get("repeatable"), Set("repeatable"))
         y = y - 26
-        C:Check(p, 0, y, "Puntos de los objetivos de tus misiones", function() return DB().objectives end, Set("objectives"),
-            "Rojo: bichos a matar. Azul: objetos para usar o juntar. Naranja: bichos de los que cae lo que pide la misión.")
+        C:Check(p, 0, y, "? Dónde entregar tus misiones completas", Get("turnIn"), Set("turnIn"))
+        y = y - 26
+        C:Check(p, 0, y, "Objetivos de tus misiones", Get("objectives"), Set("objectives"),
+            "Un número de color por misión. De la que elijas en la lista se ven los puntos de cada PNJ u objeto y la zona sombreada.")
+        y = y - 26
+        C:Check(p, 20, y, "Puntos de todas las misiones a la vez", Get("allDots"), Set("allDots"),
+            "Apagado, solo los de la misión elegida.")
+        y = y - 34
+        C:Header(p, 0, y, "Minimapa y tooltips")
+        y = y - 24
+        C:Check(p, 0, y, "Misiones en el minimapa", Get("minimap"), Set("minimap"))
+        y = y - 26
+        C:Check(p, 20, y, "También los objetivos", Get("minimapDots"), Set("minimapDots"))
+        y = y - 26
+        C:Check(p, 0, y, "En los tooltips, para qué misión sirve cada bicho u objeto", Get("tooltips"), Set("tooltips"))
+        y = y - 34
+        C:Button(p, 0, y, 210, "Mostrar las escondidas", function() Cmd("mostrar") end,
+            "Mayús + clic sobre un ! esconde esa misión. Este botón las trae a todas de vuelta.")
+        C:Button(p, 220, y, 150, "Revisar misiones", function() Report() end,
+            "Escribe en el chat cuántas misiones hechas mandó el servidor y cuántas hay para tomar en este mapa.")
         y = y - 34
         C:Text(p, 0, y, "|cff999999Datos: ForeverHUD_Quests (de Questie-335, GPLv3, en español). " ..
             "En un servidor privado puede haber misiones que no coincidan.|r")
