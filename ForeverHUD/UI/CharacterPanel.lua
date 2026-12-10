@@ -386,10 +386,28 @@ local toggle
 local Apply
 local function ToggleButton()
     if toggle or not CharacterFrame then return toggle end
+    -- Pestañita colgada del borde derecho (como las de spec de Blizzard):
+    -- del panel cuando está plegada, de la columna cuando está abierta
     toggle = CreateFrame("Button", "ForeverHUDCharacterStatsToggle", PaperDollFrame)
-    toggle:SetWidth(26)
-    toggle:SetHeight(26)
-    toggle:SetPoint("TOPRIGHT", CharacterFrame, "TOPRIGHT", -40, -36)
+    toggle:SetWidth(28)
+    toggle:SetHeight(40)
+    toggle:SetBackdrop({
+        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        tile = true, tileSize = 16, edgeSize = 12,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    toggle:SetBackdropColor(0.08, 0.06, 0.03, 0.95)
+    toggle:SetBackdropBorderColor(0.8, 0.65, 0.3)
+    toggle.arrow = toggle:CreateTexture(nil, "ARTWORK")
+    toggle.arrow:SetWidth(24)
+    toggle.arrow:SetHeight(24)
+    toggle.arrow:SetPoint("CENTER", toggle, "CENTER", 0, 0)
+    local hl = toggle:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+    hl:SetBlendMode("ADD")
+    hl:SetPoint("TOPLEFT", 3, -3)
+    hl:SetPoint("BOTTOMRIGHT", -3, 3)
     toggle:SetFrameStrata("HIGH")
     toggle:SetFrameLevel(60)
     toggle:SetScript("OnClick", function()
@@ -411,10 +429,13 @@ local function PaintToggle()
     if not toggle then return end
     -- desplegada: flecha a la izquierda (plegar); plegada: a la derecha (mostrar)
     local base = DB().collapsed and "Interface\\Buttons\\UI-SpellbookIcon-NextPage-" or "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-"
-    toggle:SetNormalTexture(base .. "Up")
-    toggle:SetPushedTexture(base .. "Down")
-    toggle:SetDisabledTexture(base .. "Disabled")
-    toggle:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    toggle.arrow:SetTexture(base .. "Up")
+    toggle:ClearAllPoints()
+    if side and side:IsShown() then
+        toggle:SetPoint("LEFT", side, "TOPRIGHT", -8, -56)
+    else
+        toggle:SetPoint("LEFT", CharacterFrame, "TOPRIGHT", -38, -56)
+    end
 end
 
 -- Botón BiS abajo de la columna (con la columna apagada, arriba del modelo)
@@ -448,12 +469,22 @@ local function PlaceBiS()
         bisBtn:SetWidth(SIDE_W - 60)
         bisBtn:SetPoint("BOTTOM", side, "BOTTOM", 0, 16)
         bisBtn:SetFrameLevel(side:GetFrameLevel() + 5)
+    elseif toggle and toggle:IsShown() then
+        -- plegada: otra pestañita colgada, debajo de la flecha
+        bisBtn:SetParent(PaperDollFrame)
+        bisBtn:SetFrameStrata("HIGH")
+        bisBtn:SetWidth(40)
+        bisBtn:SetText("BiS")
+        bisBtn:SetPoint("TOPLEFT", toggle, "BOTTOMLEFT", 0, -6)
+        bisBtn:SetFrameLevel(60)
+        return
     else
         bisBtn:SetParent(PaperDollFrame)
         bisBtn:SetWidth(80)
-        bisBtn:SetPoint("TOPRIGHT", CharacterModelFrame, "TOPRIGHT", -4, -4)
+        bisBtn:SetPoint("TOPLEFT", CharacterModelFrame, "TOPLEFT", 60, -4)
         bisBtn:SetFrameLevel(CharacterModelFrame:GetFrameLevel() + 6)
     end
+    bisBtn:SetText("Lista BiS")
 end
 
 -- Rediseño (enabled): el cuadro de estadísticas de Blizzard se esconde y el
@@ -465,12 +496,13 @@ Apply = function()
     local wantSide = hasSide and not DB().collapsed
     if hasSide then
         ToggleButton()
-        if toggle then PaintToggle(); toggle:Show() end
+        if toggle then toggle:Show() end
     elseif toggle then
         toggle:Hide()
     end
     if wantSide then Build() end
     if side then if wantSide then side:Show(); Layout(); Update() else side:Hide() end end
+    if toggle and hasSide then PaintToggle() end
     if DB().bisButton then
         local b = BiSButton()
         if b then PlaceBiS(); b:Show() end
