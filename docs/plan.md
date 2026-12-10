@@ -540,7 +540,7 @@ Regla: **el diseño de Blizzard no se toca** salvo que el usuario lo pida; en ca
 |---|---|---|
 | 9.R | Volver al aspecto de Blizzard con los plus prendidos | **hecho, v1.29.0** (falta probar) |
 | 9.5a | Personaje (C): equipo, reputación, monedas | **hecho, v1.30.0** (falta probar; el usuario manda foto) |
-| 9.5b | Hechizos, talentos y glifos (P, N) | |
+| 9.5b | Hechizos, talentos y glifos (P, N) | **talentos hechos, v1.31.0** (falta probar); libro de hechizos pendiente |
 | 9.5c | Profesiones e instructores | |
 | 9.5d | Misiones, diálogos y cartas | |
 | 9.5e | Social (amigos, hermandad, banda) | |
@@ -563,6 +563,11 @@ Regla: **el diseño de Blizzard no se toca** salvo que el usuario lo pida; en ca
 - **v1.30.1** (captura del usuario del 09/12: "que no se sobreponga la vida del grupo, reubicar el botón de BiS, sacar las estadísticas para que no salgan los mismos datos 2 veces, y al poner el cursor encima de los stats que me diga las especificaciones"): la columna va en estrato `HIGH` (los marcos de grupo la tapaban); botón "Lista BiS" abajo de la columna; `charpanel.hideBlizzStats` (prendido) esconde el cuadro de estadísticas de Blizzard y el modelo crece a 302; el recuadro de nivel y GearScore de `Gear.lua` no se dibuja en tu panel si está la columna; tooltip por fila: un marco invisible con `StatFrameTemplate` del tamaño de la fila, llenado con la función de Blizzard (`PaperDollFrame_SetStat`, `SetDamage`, `SetRating`, `SetSpellBonusDamage`...), y se corre su `OnEnter`; si falla, tooltip propio. Filas de 13 px para que entre el botón.
 - **v1.30.2** (el usuario: "está espectacular, ¿podemos hacer que se pliegue el menú?"): botón de flecha (`UI-SpellbookIcon-PrevPage/NextPage`) arriba a la derecha del panel, debajo de la X; `charpanel.collapsed` guarda el estado. Plegada: se esconde la columna, vuelve el cuadro de estadísticas de Blizzard y el botón Lista BiS pasa arriba a la derecha del modelo. La columna además fija su estrato `HIGH` y nivel 40 al mostrarse (en la captura los marcos de grupo seguían encima), y el título "Nivel de objeto y GearScore" pasa a "Nivel y GearScore" (se salía del borde).
 - `Gear.lua`: `gear.itemGS` = GearScore de cada objeto arriba del ícono (color del rango, escalado x17); el nivel sigue abajo y el borde de calidad (aura) igual; los avisos E/G/H pasan al medio del ícono.
+
+**Cómo quedó el 9.5b, talentos (v1.31.0):** desde esta etapa se muestran maquetas antes de programar. El usuario vio tres (A: franja arriba de la ventana; B: columna como la del personaje; C: libro de hechizos con buscador) y eligió la B.
+- `TalentSide.lua` (nuevo, `talentside`): columna a la derecha de `PlayerTalentFrame` con el marco de Blizzard, estrato `HIGH`, plegable con la flecha (`collapsed`). Secciones: Specs (nombre por rama con más puntos, "14 / 57 / 0", clic en la inactiva = `SetActiveTalentGroup`), Glifos de la spec activa (mayores primero, "Vacío" en rojo, "Bloqueado" en gris, tooltip `GameTooltip:SetGlyph`), Builds guardadas por clase (`builds[CLASE]`, máx. 6, rangos como dígitos por rama separados por "-"; clic = carga en la vista previa con `AddPreviewTalentPoints` por fila y columna, varias pasadas; necesita puntos libres y se confirma con Aprender; clic derecho = borrar con confirmación). Botón "Guardar build actual" abajo (pide nombre; si existe, la actualiza).
+- Las pestañas de spec de Blizzard (`PlayerSpecTab1`, las demás cuelgan de esa) se corren al borde derecho de la columna y vuelven a su lugar al plegarla.
+- La opción C (libro de hechizos con buscador, solo último rango y aviso de lo que falta entrenar) queda para cuando el usuario la pida.
 
 ### Cómo quedó el 9.1 (v1.26.0)
 
