@@ -193,7 +193,7 @@ local function Update()
             if g == active then
                 r.left:SetText("|cffffd100" .. name .. "|r |cff1eff00(activa)|r")
             else
-                r.left:SetText("|cffb0a690" .. name .. "|r |cff999999(clic: cambiar)|r")
+                r.left:SetText("|cffb0a690" .. name .. "|r")
             end
             r.right:SetText(pts)
             Place(r, y, pad + 4)
@@ -227,6 +227,7 @@ local function Update()
         elseif gl.spell then
             local name = GetSpellInfo(gl.spell) or "?"
             name = name:gsub("^Glifo de ", ""):gsub("^Glifo ", "")
+            name = name:sub(1, 1):upper() .. name:sub(2)
             r.left:SetText("|cffffffff" .. name .. "|r")
         else
             r.left:SetText("|cffff5050Vacío|r")
@@ -262,7 +263,7 @@ local function Update()
         hint:ClearAllPoints()
         hint:SetPoint("TOPLEFT", side, "TOPLEFT", pad + 4, y - 2)
         hint:SetPoint("TOPRIGHT", side, "TOPRIGHT", -(pad + 4), y - 2)
-        hint:SetText("Todavía no guardaste ninguna build.")
+        hint:SetText("Sin builds guardadas.")
         hint:Show()
     else
         hint:Hide()
@@ -447,19 +448,19 @@ end
 
 local function PaintToggle()
     if not toggle then return end
-    -- abierta: botón de achicar; plegada: botón de agrandar
-    local base = DB().collapsed and "Interface\\Buttons\\UI-Panel-BiggerButton-" or "Interface\\Buttons\\UI-Panel-SmallerButton-"
+    -- abierta: botón de achicar; plegada: botón de agrandar. Esas texturas no
+    -- están en todos los clientes 3.3.5: se prueban con una textura oculta
+    -- (SetTexture devuelve nil si el archivo no existe) y, si faltan, se usan
+    -- las flechas del libro de hechizos.
+    local base = DB().collapsed and "Interface\Buttons\UI-Panel-BiggerButton-" or "Interface\Buttons\UI-Panel-SmallerButton-"
+    toggle.probe = toggle.probe or toggle:CreateTexture(nil, "BACKGROUND")
+    toggle.probe:Hide()
+    if not toggle.probe:SetTexture(base .. "Up") then
+        base = DB().collapsed and "Interface\Buttons\UI-SpellbookIcon-PrevPage-" or "Interface\Buttons\UI-SpellbookIcon-NextPage-"
+    end
     toggle:SetNormalTexture(base .. "Up")
     toggle:SetPushedTexture(base .. "Down")
     toggle:SetDisabledTexture(base .. "Disabled")
-    -- Si el cliente no tiene esas texturas, las flechas del libro de hechizos
-    local t = toggle:GetNormalTexture()
-    if not t or not t:GetTexture() then
-        base = DB().collapsed and "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-" or "Interface\\Buttons\\UI-SpellbookIcon-NextPage-"
-        toggle:SetNormalTexture(base .. "Up")
-        toggle:SetPushedTexture(base .. "Down")
-        toggle:SetDisabledTexture(base .. "Disabled")
-    end
 end
 
 local function ToggleButton()
@@ -529,6 +530,16 @@ function F:Create()
     ev:SetScript("OnEvent", function(_, e, arg1)
         if e == "ADDON_LOADED" then
             if arg1 == "Blizzard_TalentUI" then Hook() end
+        elseif e == "ACTIVE_TALENT_GROUP_CHANGED" then
+            -- Al cambiar de spec, la ventana pasa a mostrar la spec activa
+            -- (si no, Blizzard se queda en la otra con "Activar estos talentos")
+            H:After(0.2, function()
+                if PlayerTalentFrame and PlayerTalentFrame:IsShown() then
+                    local tab = _G["PlayerSpecTab" .. ActiveGroup()]
+                    if tab and tab:IsShown() and tab.Click then tab:Click() end
+                end
+                Update()
+            end)
         else
             Queue()
         end

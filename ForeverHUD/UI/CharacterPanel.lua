@@ -416,19 +416,19 @@ end
 
 local function PaintToggle()
     if not toggle then return end
-    -- abierta: botón de achicar; plegada: botón de agrandar
-    local base = DB().collapsed and "Interface\\Buttons\\UI-Panel-BiggerButton-" or "Interface\\Buttons\\UI-Panel-SmallerButton-"
+    -- abierta: botón de achicar; plegada: botón de agrandar. Esas texturas no
+    -- están en todos los clientes 3.3.5: se prueban con una textura oculta
+    -- (SetTexture devuelve nil si el archivo no existe) y, si faltan, se usan
+    -- las flechas del libro de hechizos.
+    local base = DB().collapsed and "Interface\Buttons\UI-Panel-BiggerButton-" or "Interface\Buttons\UI-Panel-SmallerButton-"
+    toggle.probe = toggle.probe or toggle:CreateTexture(nil, "BACKGROUND")
+    toggle.probe:Hide()
+    if not toggle.probe:SetTexture(base .. "Up") then
+        base = DB().collapsed and "Interface\Buttons\UI-SpellbookIcon-PrevPage-" or "Interface\Buttons\UI-SpellbookIcon-NextPage-"
+    end
     toggle:SetNormalTexture(base .. "Up")
     toggle:SetPushedTexture(base .. "Down")
     toggle:SetDisabledTexture(base .. "Disabled")
-    -- Si el cliente no tiene esas texturas, las flechas del libro de hechizos
-    local t = toggle:GetNormalTexture()
-    if not t or not t:GetTexture() then
-        base = DB().collapsed and "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-" or "Interface\\Buttons\\UI-SpellbookIcon-NextPage-"
-        toggle:SetNormalTexture(base .. "Up")
-        toggle:SetPushedTexture(base .. "Down")
-        toggle:SetDisabledTexture(base .. "Disabled")
-    end
 end
 
 -- Botón BiS abajo de la columna (con la columna apagada, arriba del modelo)
@@ -530,6 +530,18 @@ function F:Create()
 end
 
 function F:Refresh() Apply() end
+
+-- /fhud columna: pliega o despliega la columna del personaje y la de talentos
+H.commands["columna"] = function()
+    DB().collapsed = not DB().collapsed
+    local t = H.db.talentside
+    if t then t.collapsed = DB().collapsed end
+    Apply()
+    local T = H.features.talentside
+    if T and T.Refresh then T:Refresh() end
+    H:Print(DB().collapsed and "columnas plegadas." or "columnas abiertas.")
+end
+H.commandHelp[#H.commandHelp + 1] = "  /fhud columna        - pliega o abre la columna del personaje y la de talentos"
 
 function F:ConfigPages()
     return { { key = "charpanel", title = "Panel de personaje", section = "ui", short = "Personaje", build = function(C, p)
