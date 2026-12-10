@@ -599,6 +599,8 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 | 10.3 | En el mapa: ! para tomar, ? para entregar, puntos de los objetivos, con tooltips | **hecho, v1.35.0** (falta probar) |
 | 10.4 | Lista: misiones disponibles cerca, minimapa y filtros | |
 
+**Retomar en chat nuevo:** ver `docs/traspaso-mapa.md` (estado de la v1.35.2 y problemas vistos en las capturas).
+
 **10.1 (v1.34.0), `WorldMap.lua`, `worldmap.single`:** se fuerza la vista grande con lista (`WorldMap_ToggleSizeUp` + `WorldMapFrame_SetQuestMapView` aunque la zona no tenga misiones) y después se la hace ventana: `UIPanelLayout-enabled` en false (ya no es panel de pantalla completa: `ShowUIPanel` solo lo muestra), padre `UIParent`, 1024 x 768 con escala `winScale` (0,72), posición guardada en `winPos`, sin `BlackoutWorld`, `EnableKeyboard(false)` para poder caminar, en `UISpecialFrames` para cerrar con Esc, sin los botones de agrandar/achicar. Barra de arrastre arriba (Ctrl + rueda cambia el tamaño). `SetupFullscreenScale` del `OnShow` de Blizzard se pisa en nuestro `OnShow`.
 
 **10.2 y 10.3 (v1.35.0):** al revisar pfQuest se vio que el original no trae Rasganorte y que pfQuest Reforged lo completa con datos de Questie (GPL) y solo en inglés; el usuario aprobó usar **Questie-335** (https://github.com/corang/questie): base completa de WotLK + nombres esES. Licencia: el equipo de Questie acepta forks/copias bajo GPLv3 y pide no usar su nombre ni logo (LICENSE.md de Questie/Questie).
