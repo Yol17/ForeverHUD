@@ -30,6 +30,7 @@ local SIDE_W, ROW, HEAD_STEP, GAP = 214, 14, 20, 6
 local MAX_BUILDS = 6
 
 local side, heads = nil, {}
+local fold, bar   -- plegado (barrita); se crean en FoldParts
 local specRows, glyphRows, buildRows = {}, {}, {}
 local saveBtn, hint
 
@@ -453,18 +454,19 @@ end
 -- la columna.
 local function Follow(tab)
     if moving or not specShown or not PlayerTalentFrame then return end
-    -- Siempre contra la ventana (no contra la columna, que se esconde):
-    -- abierta, al borde de la columna; plegada, al borde de la barrita
-    -- plegada: pegada al borde de la barrita y a la misma altura
-    local x, y
+    -- plegada: pegada al borde derecho de la barrita, a su misma altura;
+    -- abierta: al borde derecho de la columna (se elige por el estado
+    -- guardado, no por IsShown, que tarda un cuadro en cambiar)
+    local target, x, y
     if DB().collapsed then
-        x, y = -36 + H.FOLD_BAR_W - 1, (H.FOLD_BAR_TOP or -50) + 2
+        target, x, y = bar, -1, 2
     else
-        x, y = -36 + SIDE_W - 6, -54
+        target, x, y = side, -6, -40
     end
+    if not target then return end
     moving = true
     tab:ClearAllPoints()
-    tab:SetPoint("TOPLEFT", PlayerTalentFrame, "TOPRIGHT", x, y)
+    tab:SetPoint("TOPLEFT", target, "TOPRIGHT", x, y)
     moving = false
 end
 
@@ -517,7 +519,6 @@ MoveSpecTabs = function(shown)
     end
 end
 
-local fold, bar
 local function SetCollapsed(v)
     DB().collapsed = v
     Apply()
