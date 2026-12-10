@@ -452,12 +452,13 @@ end
 -- vez que actualiza las specs: con la columna abierta se la pasa al borde de
 -- la columna.
 local function Follow(tab)
-    if moving or not specShown then return end
-    local target = (side and side:IsShown() and side) or (bar and bar:IsShown() and bar)
-    if not target then return end
+    if moving or not specShown or not PlayerTalentFrame then return end
+    -- Siempre contra la ventana (no contra la columna, que se esconde):
+    -- abierta, al borde de la columna; plegada, al borde de la barrita
+    local width = DB().collapsed and H.FOLD_BAR_W or SIDE_W
     moving = true
     tab:ClearAllPoints()
-    tab:SetPoint("TOPLEFT", target, "TOPRIGHT", -6, -40)
+    tab:SetPoint("TOPLEFT", PlayerTalentFrame, "TOPRIGHT", -36 + width - 6, -54)
     moving = false
 end
 
@@ -469,6 +470,7 @@ local function HookTabs()
             hookedTabs[t] = true
             hooksecurefunc(t, "SetPoint", function(self, _, rel)
                 if moving then return end
+                if type(rel) == "string" then rel = _G[rel] end
                 if rel == PlayerTalentFrame or rel == "PlayerTalentFrame" then
                     self.fhudHome = { self:GetPoint(1) }
                     Follow(self)
@@ -535,6 +537,8 @@ Apply = function()
     end
     if bar then if on and not show then bar:Show() else bar:Hide() end end
     MoveSpecTabs(on)
+    -- Blizzard acomoda las pestañas después de abrir la ventana: otra vez
+    H:After(0.05, function() MoveSpecTabs(DB().enabled) end)
     if type(UIPanelWindows) == "table" and type(UIPanelWindows.PlayerTalentFrame) == "table" then
         UIPanelWindows.PlayerTalentFrame.width = show and (384 + SIDE_W - 40) or (on and (384 + H.FOLD_BAR_W - 40)) or nil
     end
