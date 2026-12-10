@@ -627,6 +627,9 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 - **Diario:** `db.quests.diary`, hasta 600 entradas, se muestran 200; anota desde esta versión (aceptadas, entregadas, abandonadas, niveles y notas).
 - Falta probar en el juego.
 
+**10.7 (v1.39.0): botón "Lugares" y rutas** (maqueta "A", elegida por el usuario; la 1.38.0 probada: "anda todo bien"). La base (`Npcs.lua`) trae `towns` ([mapa] = máscara, pnj, x, y, facción, clases; de a 6) y `routes` ([pnj][mapa] = caminos), sacados como Questie (`npcFlags`, `ClassTrainers.lua`, `Mailboxes.lua`); los PNJ de lugares se suman a `npcs`. En `QuestPins.lua`, bloque `do` aparte: proveedor `places` (íconos de rastreo de Blizzard, agrupados a 40/1000 por campamento, con número), `T.Routes` dentro de `Pins` (claritas: dadores de los ! y objetivos de la elegida; roja con flechas: el PNJ elegido en Buscar) y el menú con casillas (`db.quests.places`). `WorldMap.lua`: los puntos aceptan `rot` (flecha girada). Sin íconos en el minimapa: el juego ya los marca con el rastreo.
+- Falta probar en el juego (sobre todo que se vean los íconos `Interface\Minimap\Tracking\*`).
+
 | Función de Questie | Estado |
 |---|---|
 | !, ?, objetivos, repetibles, nivel bajo, esconder una misión, Mayús para más datos, cadena | hecho, v1.36.0 |
@@ -635,7 +638,7 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 | Aceptar y entregar solo, avisar avances al grupo, sonidos, ícono en las nameplates | hecho, v1.37.0 |
 | Progreso de los compañeros en los tooltips (necesita que ellos también lo usen) | hecho, v1.37.0 |
 | Diario (Mi viaje), misiones por zona y buscador | hecho, v1.38.0 |
-| Rutas de los PNJ que caminan; instructores, buzones, vuelos, posadas, etc. | 10.7 (v1.39) |
+| Rutas de los PNJ que caminan; instructores, buzones, vuelos, posadas, etc. | hecho, v1.39.0 |
 | Seguimiento de misiones | lo trae Blizzard (hasta 25): no se hace salvo que lo pida |
 | Texto de misión instantáneo, nivel en el mapa, seguir solo al aceptar | los trae Blizzard (Interfaz) |
 | Flecha de TomTom, HUD de DBM, runas de SoD | dependen de otros addons o versiones: no van |

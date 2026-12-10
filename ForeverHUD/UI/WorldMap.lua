@@ -125,7 +125,16 @@ function M:Refresh()
                         b:ClearAllPoints()
                         b:SetPoint("CENTER", WorldMapButton, "TOPLEFT", d.x * w, -d.y * h)
                         b.tex:SetTexture(d.icon or "Interface\\Minimap\\ObjectIcons")
-                        if d.coords then b.tex:SetTexCoord(unpack(d.coords)) else b.tex:SetTexCoord(0, 1, 0, 1) end
+                        if d.coords then b.tex:SetTexCoord(unpack(d.coords))
+                        elseif d.rot then -- girada (radianes, a favor del reloj; la imagen mira para arriba)
+                            local c, n = math.cos(d.rot), math.sin(d.rot)
+                            local function at(x, y) return 0.5 + x * c + y * n, 0.5 - x * n + y * c end
+                            local ax, ay = at(-0.5, -0.5)
+                            local bx, by = at(-0.5, 0.5)
+                            local cx, cy = at(0.5, -0.5)
+                            local dx, dy = at(0.5, 0.5)
+                            b.tex:SetTexCoord(ax, ay, bx, by, cx, cy, dx, dy)
+                        else b.tex:SetTexCoord(0, 1, 0, 1) end
                         local c = d.color
                         b.tex:SetDesaturated(d.gray and 1 or nil)
                         if c then b.tex:SetVertexColor(c[1], c[2], c[3]) else b.tex:SetVertexColor(1, 1, 1) end

@@ -343,13 +343,83 @@ for id in pairs(needItem) do
     end
 end
 
+---------------------------------------------------------------------------
+-- Lugares (v1.39.0): vuelos, posadas, buzones, establos, reparar, vendedores,
+-- instructores, banco y subasta. Como Questie (Modules/QuestieMenu).
+---------------------------------------------------------------------------
+load("Modules/QuestieMenu/ClassTrainers.lua")
+load("Modules/QuestieMenu/Mailboxes.lua")
+local TF = modules.Townsfolk or {}
+local function has(f, m) return math.floor(f / m) % 2 == 1 end
+local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, DEATHKNIGHT = 32, SHAMAN = 64,
+    MAGE = 128, WARLOCK = 256, DRUID = 1024 }
+local classOf = {}
+if TF.GetClassTrainers then
+    for c, list in pairs(TF.GetClassTrainers()) do
+        for _, id in ipairs(list) do if CLASS_BIT[c] then classOf[id] = (classOf[id] or 0) + CLASS_BIT[c] end end
+    end
+end
+-- máscara: 1 vuelo, 2 posada, 4 buzón, 8 establo, 16 reparar, 32 vende, 64 profesión, 128 banco, 256 subasta, 512 clase
+local towns, nt = {}, 0
+local FACN = { A = 1, H = 2, AH = 3 }
+local function putTown(mask, id, sp, fac, cls)
+    if type(sp) ~= "table" then return end
+    for zone, list in pairs(sp) do
+        local key = MapKey(zone)
+        if key and type(list) == "table" then
+            local t = towns[key] or {}
+            towns[key] = t
+            for _, c in ipairs(list) do
+                if type(c) == "table" and type(c[1]) == "number" and c[1] >= 0 then
+                    for _, v in ipairs({ mask, id, math.floor(c[1] * 10 + 0.5), math.floor(c[2] * 10 + 0.5), fac, cls }) do t[#t + 1] = v end
+                    nt = nt + 1
+                end
+            end
+        end
+    end
+end
+for id, n in pairs(DB.npcData) do
+    local f = tonumber(n[NK.npcFlags]) or 0
+    local fac = FACN[n[NK.friendlyToFaction]]
+    local name, sub = n[NK.name], n[NK.subName]
+    if fac and type(name) == "string" and name:sub(1, 5) ~= "[DND]" then
+        local hasSub = type(sub) == "string" and #sub > 1
+        local m = 0
+        if has(f, 8192) then m = m + 1 end
+        if has(f, 65536) then m = m + 2 end
+        if has(f, 4194304) then m = m + 8 end
+        if has(f, 4096) then m = m + 16 end
+        if has(f, 128) and hasSub and not has(f, 8192) then m = m + 32 end
+        if classOf[id] then m = m + 512
+        elseif has(f, 16) and hasSub then m = m + 64 end
+        if has(f, 131072) then m = m + 128 end
+        if has(f, 2097152) then m = m + 256 end
+        if m > 0 then needNpc[id] = true; putTown(m, id, n[NK.spawns], fac, classOf[id] or 0) end
+    end
+end
+if TF.GetMailboxes then
+    local FT = DB.factionTemplate or {}
+    for _, id in ipairs(TF.GetMailboxes()) do
+        local o = DB.objectData[id]
+        if o then
+            local fid, fac = o[OK_.factionID] or 0, 3
+            local t = FT[fid]
+            if fid ~= 0 and t then
+                local h, a = math.floor(t / 4) % 4 == 0, (math.floor(t / 2) % 2 == 0 and math.floor(t / 8) % 2 == 0)
+                if h and not a then fac = 2 elseif a and not h then fac = 1 end
+            end
+            putTown(4, 0, o[OK_.spawns], fac, 0)
+        end
+    end
+end
+
 local npcs = {}
 for id in pairs(needNpc) do
     local n = DB.npcData[id]
     if n then
         local es = Ln[id]
         npcs[id] = { name = es and es[1] or n[NK.name], sub = es and es[2] or n[NK.subName],
-            lmin = n[NK.minLevel], lmax = n[NK.maxLevel], sp = Spawns(n[NK.spawns]) }
+            lmin = n[NK.minLevel], lmax = n[NK.maxLevel], sp = Spawns(n[NK.spawns]), wp = n[NK.waypoints] }
     end
 end
 local objs = {}
@@ -483,6 +553,48 @@ for _, id in ipairs(sorted(npcs)) do
     f:write("N[", id, "]={", S(n.name), ",", S(n.sub), ",", S(n.lmin), ",", S(n.lmax), ",", SP(n.sp), "}\n")
     nn = nn + 1
 end
+-- Rutas de los PNJ que caminan: [pnj] = { [mapa] = { { x, y, x, y, ... }, ... } }
+f:write("local R = {}\nForeverHUDQuestsDB.routes = R\n")
+local nr = 0
+for _, id in ipairs(sorted(npcs)) do
+    local wp = npcs[id].wp
+    if type(wp) == "table" then
+        local parts = {}
+        local zs = {}
+        for z in pairs(wp) do if type(z) == "number" then zs[#zs + 1] = z end end
+        table.sort(zs)
+        local byKey, keys = {}, {}
+        for _, z in ipairs(zs) do
+            local key = MapKey(z)
+            if key and type(wp[z]) == "table" then
+                for _, path in ipairs(wp[z]) do
+                    local t, lx, ly = {}, nil, nil
+                    if type(path) == "table" then
+                        for _, c in ipairs(path) do
+                            if type(c) == "table" and type(c[1]) == "number" and c[1] >= 0 then
+                                local x, y = math.floor(c[1] * 10 + 0.5), math.floor(c[2] * 10 + 0.5)
+                                if not lx or math.abs(x - lx) + math.abs(y - ly) >= 6 then
+                                    t[#t + 1] = x; t[#t + 1] = y; lx, ly = x, y
+                                end
+                            end
+                        end
+                    end
+                    if #t >= 4 then
+                        if not byKey[key] then byKey[key] = {}; keys[#keys + 1] = key end
+                        table.insert(byKey[key], L(t))
+                    end
+                end
+            end
+        end
+        table.sort(keys)
+        for _, k in ipairs(keys) do parts[#parts + 1] = "[" .. k .. "]={" .. table.concat(byKey[k], ",") .. "}" end
+        if #parts > 0 then f:write("R[", id, "]={", table.concat(parts, ","), "}\n"); nr = nr + 1 end
+    end
+end
+-- Lugares: [mapa] = { máscara, pnj (0: buzón), x, y, facción (1 Alianza, 2 Horda, 3 las dos), clases, ... }
+f:write("local T = {}\nForeverHUDQuestsDB.towns = T\n")
+for _, k in ipairs(sorted(towns)) do f:write("T[", k, "]=", L(towns[k]), "\n") end
+print(string.format("rutas %d, lugares %d", nr, nt))
 f:close()
 
 f = assert(io.open(OUT .. "/Objects.lua", "w"))

@@ -1,4 +1,4 @@
-ForeverHUD v1.38.0 - WotLK 3.3.5a
+ForeverHUD v1.39.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -62,6 +62,10 @@ INTERFAZ
   para cada una y cuanto llevas hecho), Buscar (mision, PNJ, objeto o
   item; tambien /fhud buscar texto) y Diario (se anota solo; las notas se
   borran con Mayus + clic).
+  Boton Lugares (arriba del mapa): maestros de vuelo, posaderos, buzones,
+  establos, reparar, vendedores, instructores, banco y subasta, cada uno
+  con su casilla; mouse encima: quienes estan ahi. Rutas de los PNJ que
+  caminan (la del PNJ elegido en Buscar, en rojo con flechas).
 - Misiones (ayudas): aceptar y entregar solo (Mayus al hablar: esa vez no),
   avisos al grupo, sonidos, progreso de tus compañeros con ForeverHUD y
   marca en las nameplates con el color y numero de la mision.

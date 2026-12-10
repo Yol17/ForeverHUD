@@ -35,6 +35,8 @@ H.defaults.quests = {
     tooltips = true,
     others = false,      -- lista: misiones de otras zonas desplegadas
     hidden = {},         -- misiones que escondiste (Mayús + clic en un !)
+    places = { vuelo = true, posada = true, buzon = true, establo = true, reparar = false, vende = true, prof = false,
+        clase = true, banco = true, subasta = true, rutas = true }, -- botón "Lugares" del mapa (v1.39.0)
     diary = {},          -- diario: lo que aceptaste, entregaste, tus niveles y notas
     done = {},           -- última lista de misiones hechas que mandó el servidor
 }
@@ -850,6 +852,7 @@ local function Pins()
                 end }
         end
     end
+    T.Routes(out, s, key)
     T.AddPins(out, s, key)
     return out
 end
@@ -1815,6 +1818,7 @@ T.Set = function(tab)
 end
 
 T.Layout = function()
+    if T.PlaceButton then T.PlaceButton() end
     for _, b in ipairs(ui.tabs) do
         local on = b.tab == T.tab
         b:SetBackdropColor(on and 0.48 or 0.12, on and 0.35 or 0.09, on and 0.13 or 0.06, 1)
@@ -1898,6 +1902,7 @@ T.Build = function(win)
     end)
     ui.find:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     ui.note = Edit("ForeverHUDMapNote", panel)
+    T.BuildPlaces(win)
     ui.note:SetScript("OnEnterPressed", function(self)
         local text = self:GetText()
         self:ClearFocus()
@@ -1914,6 +1919,285 @@ T.Draw = function()
     else
         for _, b in ipairs(ui.secs) do b:Hide() end
         DrawList()
+    end
+end
+end
+
+---------------------------------------------------------------------------
+-- Lugares (v1.39.0, maqueta "A"): vuelos, posadas, buzones, establos, reparar,
+-- vendedores, instructores, banco y subasta, con el botón "Lugares" arriba del
+-- mapa. Y las rutas de los PNJ que caminan (como Questie).
+---------------------------------------------------------------------------
+do
+local TRK = "Interface\\Minimap\\Tracking\\"
+local KINDS = { -- máscara (la de la base), clave, nombre, ícono
+    { 1, "vuelo", "Maestros de vuelo", TRK .. "FlightMaster" },
+    { 2, "posada", "Posaderos", TRK .. "Innkeeper" },
+    { 4, "buzon", "Buzones", TRK .. "Mailbox" },
+    { 8, "establo", "Maestros de establos", TRK .. "StableMaster" },
+    { 16, "reparar", "Reparar", TRK .. "Repair" },
+    { 32, "vende", "Vendedores", "Interface\\GossipFrame\\VendorGossipIcon" },
+    { 64, "prof", "Instructores de profesión", TRK .. "Profession" },
+    { 512, "clase", "Instructores de tu clase", TRK .. "Class" },
+    { 128, "banco", "Banco", TRK .. "Banker" },
+    { 256, "subasta", "Subasta", TRK .. "Auctioneer" },
+}
+local ARROW = "Interface\\AddOns\\ForeverHUD\\Media\\Arrow"
+local BG = { 0.10, 0.07, 0.04 }
+local cache = {}
+
+local function Opt() return DB().places end
+
+local function Groups(key)
+    local list = ForeverHUDQuestsDB.towns and ForeverHUDQuestsDB.towns[key]
+    if not list then return end
+    local o = Opt()
+    local fac = UnitFactionGroup("player") == "Alliance" and 1 or 2
+    local cls = CLASS_BIT[select(2, UnitClass("player"))] or 0
+    local on = 0
+    for _, k in ipairs(KINDS) do if o[k[2]] then on = on + k[1] end end
+    local sig = key .. ":" .. on .. ":" .. fac .. ":" .. cls
+    if cache[sig] then return cache[sig] end
+    local out = {}
+    for i = 1, #list - 5, 6 do
+        local m, id, x, y, f, c = list[i], list[i + 1], list[i + 2], list[i + 3], list[i + 4], list[i + 5]
+        if band(f, fac) > 0 then
+            if band(m, 512) > 0 and band(c, cls) == 0 then m = m - 512 end
+            m = band(m, on)
+            if m > 0 then
+                local g
+                for _, e in ipairs(out) do
+                    local dx, dy = x - e.x0, (y - e.y0) * 0.667
+                    if dx * dx + dy * dy < 1600 then g = e; break end
+                end
+                if not g then g = { x0 = x, y0 = y, sx = 0, sy = 0, n = 0, kinds = {}, seen = {} }; out[#out + 1] = g end
+                g.sx, g.sy, g.n = g.sx + x, g.sy + y, g.n + 1
+                for _, k in ipairs(KINDS) do
+                    if band(m, k[1]) > 0 and (id == 0 or not g.seen[k[1] .. ":" .. id]) then
+                        g.seen[k[1] .. ":" .. id] = true
+                        local l = g.kinds[k[1]] or {}
+                        g.kinds[k[1]] = l
+                        l[#l + 1] = id
+                    end
+                end
+            end
+        end
+    end
+    for _, g in ipairs(out) do g.x, g.y = g.sx / g.n / 1000, g.sy / g.n / 1000 end
+    cache[sig] = out
+    return out
+end
+
+local function PlaceTip(k, ids)
+    return function(tt)
+        tt:SetText(k[3] .. (#ids > 1 and " (" .. #ids .. ")" or ""), 1, 0.82, 0)
+        if k[1] == 4 then tt:AddLine("Buzón", 1, 1, 1); return end
+        for i = 1, min(#ids, 12) do
+            local e = N[ids[i]]
+            if e then tt:AddLine(e[1] .. (e[2] and e[2] ~= "" and " |cffb0b0b0<" .. e[2] .. ">|r" or ""), 1, 1, 1) end
+        end
+        if #ids > 12 then tt:AddLine(format("y %d más", #ids - 12), 0.7, 0.7, 0.7) end
+    end
+end
+
+T.Places = function()
+    if not Data() then return end
+    local key = MapKey()
+    local groups = key and Groups(key)
+    if not groups then return end
+    local w = WorldMapButton:GetWidth()
+    local step = 21 / max(0.3, WorldMapDetailFrame:GetScale()) / max(1, w)
+    local out = {}
+    for _, g in ipairs(groups) do
+        local ks = {}
+        for _, k in ipairs(KINDS) do if g.kinds[k[1]] then ks[#ks + 1] = k end end
+        local x0 = g.x - (#ks - 1) * step / 2
+        for j, k in ipairs(ks) do
+            local ids = g.kinds[k[1]]
+            local x = x0 + (j - 1) * step
+            local tip = PlaceTip(k, ids)
+            out[#out + 1] = { x = x, y = g.y, size = 21, icon = DOT, color = BG, level = 1, tip = tip }
+            out[#out + 1] = { x = x, y = g.y, size = 15, icon = k[4], level = 2, tip = tip }
+            if #ids > 1 then
+                out[#out + 1] = { x = x + step * 0.42, y = g.y - step * 0.6, size = 13, icon = DOT, color = { 1, 0.82, 0.25 },
+                    text = tostring(#ids), level = 3, tip = tip }
+            end
+        end
+    end
+    return out
+end
+
+-- Rutas -------------------------------------------------------------------------
+local function Route(out, path, strong, name)
+    local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
+    local k = 1 / max(0.3, WorldMapDetailFrame:GetScale())
+    local gap, col = (strong and 9 or 12) * k, strong and { 1, 0.42, 0.3 } or { 1, 0.9, 0.62 }
+    local carry, dist, nextArrow = 0, 0, 40 * k
+    local lines = { strong and "Camina por la línea roja; las flechas dicen hacia dónde." or "Camina por acá." }
+    for i = 1, #path - 3, 2 do
+        local x1, y1, x2, y2 = path[i] / 1000, path[i + 1] / 1000, path[i + 2] / 1000, path[i + 3] / 1000
+        local dx, dy = (x2 - x1) * w, (y2 - y1) * h
+        local len = sqrt(dx * dx + dy * dy)
+        local t = carry
+        while t < len do
+            local f = t / len
+            out[#out + 1] = { x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f, size = strong and 5 or 4, icon = DOT, color = col,
+                level = strong and 5 or 1, title = name, lines = lines }
+            t = t + gap
+        end
+        carry = t - len
+        dist = dist + len
+        if strong and len > 0 and dist >= nextArrow then
+            nextArrow = dist + 75 * k
+            out[#out + 1] = { x = (x1 + x2) / 2, y = (y1 + y2) / 2, size = 13, icon = ARROW, color = col, level = 6,
+                rot = math.atan2(dx, -dy), title = name, lines = lines }
+        end
+    end
+end
+
+T.Routes = function(out, s, key)
+    local R = ForeverHUDQuestsDB.routes
+    if not R then return end
+    local want = {}
+    if Opt().rutas then
+        for _, g in ipairs(s.avail) do
+            if g.key:sub(1, 1) == "n" then want[tonumber(g.key:sub(2))] = false end
+        end
+        if selId and Q[selId] then
+            EachTarget(selId, log[selId], function(kind, id) if kind == "n" then want[id] = false end end)
+        end
+    end
+    if T.other and T.other.type == "n" then want[T.other.id] = true end
+    local n = 0
+    for id, strong in pairs(want) do
+        local paths = R[id] and R[id][key]
+        if paths and n < 12 then
+            n = n + 1
+            for _, p in ipairs(paths) do Route(out, p, strong, Name("n", id)) end
+        end
+    end
+end
+
+-- Botón "Lugares" y su menú ------------------------------------------------------
+local btn, menu
+local function CloseMenu() if menu then menu:Hide(); menu.catch:Hide() end end
+local function Changed()
+    cache = {}
+    H.Map:Refresh()
+end
+local function MenuRow(i, k, label, icon)
+    local r = CreateFrame("CheckButton", nil, menu, "UICheckButtonTemplate")
+    r:SetWidth(22); r:SetHeight(22)
+    r:SetPoint("TOPLEFT", menu, "TOPLEFT", 10, -26 - (i - 1) * 22 - (k == "rutas" and 8 or 0))
+    if icon then
+        local t = r:CreateTexture(nil, "ARTWORK")
+        t:SetWidth(16); t:SetHeight(16)
+        t:SetPoint("LEFT", r, "RIGHT", 2, 0)
+        t:SetTexture(icon)
+        if k == "rutas" then t:SetVertexColor(1, 0.42, 0.3) end
+    end
+    local fs = r:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(H.FONT, 11)
+    fs:SetPoint("LEFT", r, "RIGHT", 22, 0)
+    fs:SetText(label)
+    r.label = fs
+    r.key = k
+    r:SetScript("OnClick", function(self)
+        Opt()[self.key] = self:GetChecked() and true or false
+        H:Sound(self:GetChecked() and "igMainMenuOptionCheckBoxOn" or "igMainMenuOptionCheckBoxOff")
+        Changed()
+    end)
+    menu.rows[#menu.rows + 1] = r
+end
+
+local function OpenMenu()
+    if menu and menu:IsShown() then CloseMenu(); return end
+    if not menu then
+        local win = btn:GetParent()
+        local catch = CreateFrame("Button", nil, win)
+        catch:SetAllPoints(UIParent)
+        catch:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        catch:SetScript("OnClick", CloseMenu)
+        menu = CreateFrame("Frame", nil, win)
+        menu.catch, menu.rows = catch, {}
+        menu:EnableMouse(true)
+        menu:SetWidth(236)
+        menu:SetHeight(26 + 11 * 22 + 8 + 30)
+        menu:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 14, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+        menu:SetBackdropColor(0.06, 0.05, 0.04, 0.97)
+        menu:SetBackdropBorderColor(0.75, 0.58, 0.28, 1)
+        local t = menu:CreateFontString(nil, "OVERLAY")
+        t:SetFont(H.FONT, 12)
+        t:SetTextColor(1, 0.82, 0)
+        t:SetPoint("TOPLEFT", menu, "TOPLEFT", 12, -9)
+        t:SetText("Mostrar en el mapa")
+        for i, k in ipairs(KINDS) do MenuRow(i, k[2], k[3], k[4]) end
+        MenuRow(#KINDS + 1, "rutas", "Rutas de PNJ que caminan", ARROW)
+        local line = menu:CreateTexture(nil, "ARTWORK")
+        line:SetTexture(0.45, 0.38, 0.25, 0.8)
+        line:SetHeight(1)
+        line:SetPoint("TOPLEFT", menu, "TOPLEFT", 12, -26 - #KINDS * 22 - 3)
+        line:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -12, -26 - #KINDS * 22 - 3)
+        local note = menu:CreateFontString(nil, "OVERLAY")
+        note:SetFont(H.FONT, 10)
+        note:SetTextColor(0.7, 0.7, 0.7)
+        note:SetWidth(212)
+        note:SetJustifyH("LEFT")
+        note:SetPoint("BOTTOMLEFT", menu, "BOTTOMLEFT", 12, 9)
+        note:SetText("Banco, subasta e instructores de clase: solo en las ciudades.")
+        win:HookScript("OnHide", CloseMenu)
+    end
+    for _, r in ipairs(menu.rows) do r:SetChecked(Opt()[r.key] and true or false) end
+    menu.catch:SetFrameStrata("FULLSCREEN")
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -2)
+    menu.catch:Show()
+    menu:Show()
+end
+
+T.BuildPlaces = function(win)
+    btn = CreateFrame("Button", "ForeverHUDMapPlaces", win)
+    btn:SetWidth(112); btn:SetHeight(22)
+    btn:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    btn:SetBackdropColor(0.09, 0.07, 0.05, 1)
+    btn:SetBackdropBorderColor(0.95, 0.82, 0.5, 1)
+    local t = btn:CreateFontString(nil, "OVERLAY")
+    t:SetFont(H.FONT, 11)
+    t:SetTextColor(1, 1, 1)
+    t:SetPoint("LEFT", btn, "LEFT", 9, 0)
+    t:SetText("Lugares")
+    local a = btn:CreateTexture(nil, "OVERLAY")
+    a:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+    a:SetWidth(18); a:SetHeight(18)
+    a:SetPoint("RIGHT", btn, "RIGHT", -2, 0)
+    local hl = btn:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture(1, 0.82, 0, 0.15)
+    hl:SetAllPoints(btn)
+    btn:SetScript("OnClick", function()
+        H:Sound("igMainMenuOptionCheckBoxOn")
+        local ok, err = pcall(OpenMenu)
+        if not ok then H:Print("|cffff4040error en el menú Lugares:|r " .. tostring(err)) end
+    end)
+    btn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Lugares", 1, 0.82, 0)
+        GameTooltip:AddLine("Vuelos, posadas, buzones, vendedores, instructores y PNJ que caminan.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+-- a la derecha de "Alejar", o del menú de pisos si está
+T.PlaceButton = function()
+    if not btn then return end
+    btn:SetFrameLevel(WorldMapFrame:GetFrameLevel() + 20)
+    local after = WorldMapLevelDropDown and WorldMapLevelDropDown:IsShown() and WorldMapLevelDropDown or WorldMapZoomOutButton
+    btn:ClearAllPoints()
+    if after == WorldMapZoomOutButton then
+        btn:SetPoint("LEFT", after, "RIGHT", 6, 0)
+    else
+        btn:SetPoint("LEFT", after, "RIGHT", -10, 2)
     end
 end
 end
@@ -2918,6 +3202,7 @@ function F:Create()
     H.Map.onWindow = BuildUI
     H.Map.onRefresh = DrawUI
     H.Map:Register("quests", "Misiones (para tomar, entregas y objetivos)", Pins)
+    H.Map:Register("places", "Lugares: vuelos, posadas, buzones, vendedores, instructores", T.Places)
 
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_QUERY_COMPLETE", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP",
