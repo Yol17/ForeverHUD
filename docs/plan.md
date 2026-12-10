@@ -541,7 +541,7 @@ Regla: **el diseño de Blizzard no se toca** salvo que el usuario lo pida; en ca
 | 9.R | Volver al aspecto de Blizzard con los plus prendidos | **hecho, v1.29.0** (falta probar) |
 | 9.5a | Personaje (C): equipo, reputación, monedas | **terminado y probado, v1.32.5** |
 | 9.5b | Hechizos, talentos y glifos (P, N) | **talentos terminados y probados, v1.32.5** (el usuario lo dio por cerrado el 09/12); libro de hechizos (opción C) sin pedir |
-| 9.5c | Profesiones e instructores | **profesiones (opción A) hecha, v1.33.0** (falta probar); instructor (D) sin pedir |
+| 9.5c | Profesiones e instructores | **ventana más alta, v1.33.1** (falta probar); instructor (D) sin pedir |
 | 9.5d | Misiones, diálogos y cartas | |
 | 9.5e | Social (amigos, hermandad, banda) | |
 | 9.5f | Buscador de grupo y JcJ | |
@@ -585,6 +585,7 @@ Regla: **el diseño de Blizzard no se toca** salvo que el usuario lo pida; en ca
 **Cómo quedó el 9.5c, profesiones (v1.33.0):** maquetas A (datos en la lista), B (columna), C (ventana más alta) y D (instructor con filtro y aprender todo); el usuario pidió maquetas más grandes y eligió la A.
 - `TradeSkill.lua` (nuevo, `tradeskill`; archivo nuevo = reiniciar el juego): `hooksecurefunc("TradeSkillFrame_Update")` y en cada fila de receta (`TradeSkillSkill1..8`, índice con `GetID`) un texto a la derecha: el cooldown que falta (`GetTradeSkillCooldown`, en rojo) o el costo de los materiales comprados a un vendedor. El nombre se acorta si no entra. Blizzard ya muestra `[n]` (cuántas podés hacer).
 - Precios: WoW no da el precio de compra sin el vendedor abierto; en `MERCHANT_SHOW/UPDATE` se anota `precio / cantidad` de lo que se paga con oro en `tradeskill.prices[itemID]` (cuenta entera). Si falta el precio de algún material, la receta no muestra costo.
+- **v1.33.1** (el usuario: "hiciste cambios con los que el juego ya cuenta; lo único que buscaba era que se pueda ver todo más claro, menos compacto"): error de las maquetas, se marcaron como nuevas cosas de Blizzard (`[n]`, buscador, "Tengo materiales", cooldown en el detalle). Se sacó todo lo de la A (costo y cooldown en la lista, precios de vendedor). Ahora `tradeskill.tall`: la ventana de Blizzard 144 px más alta: la lista pasa de 8 a 13 filas (se crean `TradeSkillSkill9..13` con `TradeSkillSkillButtonTemplate` y se sube `TRADE_SKILLS_DISPLAYED`), la barra horizontal y el detalle bajan 80, el detalle crece 64, Crear y Salir bajan 144; el hueco entre las esquinas de arriba (256) y las de abajo se rellena con la franja 236-250 de `UI-ClassTrainer-TopLeft/TopRight`. **Regla para maquetas:** antes de marcar algo como nuevo, revisar en la fuente de Blizzard 3.3.5 que el juego no lo tenga.
 - Fuente de Blizzard 3.3.5 para consultar: repo `wowgaming/3.3.5-interface-files` (FrameXML y Blizzard_*).
 
 ### Cómo quedó el 9.1 (v1.26.0)
