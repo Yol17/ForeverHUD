@@ -636,6 +636,8 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 
 **10.8 (v1.40.0): Recolección** (maqueta "A", botón aparte, y también en el minimapa, elegido por el usuario; la 1.39.2 probada: "anda todo bien"). `Objects.lua` trae `gather = { types = { clase, ítem, nivel, nombre }, nodes = { [mapa] = { { x, y, tipo, tipo... } } } }`: 113 tipos y ~21300 lugares de objetos de Questie, reconocidos por su nombre en inglés (tablas `ORES`, `HERBS`, `CHESTS` y " School" en `build.lua`); el nombre en español sale del ítem (menas y hierbas). En `QuestPins.lua`, bloque `do` aparte: proveedor `gather` (ícono del ítem, 11 px), menú con casillas por clase y por tipo del mapa, "solo lo que puedo juntar" (lee Minería/Herboristería/Pesca de `GetSkillLineInfo`), anotar lo que juntás (`UNIT_SPELLCAST_SUCCEEDED` de Minería o Herboristería y después `LOOT_OPENED`: el tipo sale del ítem; `db.quests.gathered`) y `T.MiniGather` en `MiniBuild` (el minimapa ahora muestra hasta 200 cerca). Falta probar en el juego.
 
+- **v1.40.1** (captura de Corona de Hielo: el mapa tapado de íconos de saronita): íconos de 9 px y uno cada ~14 px de pantalla (primero los que juntaste); con zoom aparecen los demás (x1: ~100 de 323, x4: casi todos).
+
 | Función de Questie | Estado |
 |---|---|
 | !, ?, objetivos, repetibles, nivel bajo, esconder una misión, Mayús para más datos, cadena | hecho, v1.36.0 |

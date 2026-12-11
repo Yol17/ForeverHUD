@@ -1,4 +1,4 @@
-ForeverHUD v1.40.0 - WotLK 3.3.5a
+ForeverHUD v1.40.1 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -70,7 +70,8 @@ INTERFAZ
 - Recoleccion (boton al lado de Lugares): minerales, hierbas, cofres y
   bancos de peces en el mapa y el minimapa (como GatherMate), con los
   lugares de la base de Questie. Una casilla por tipo, "solo lo que puedo
-  juntar" segun tu profesion, y lo que juntas se anota solo.
+  juntar" segun tu profesion, y lo que juntas se anota solo. Sin zoom se
+  ve uno cada tanto; al acercar el mapa aparecen todos.
 - Zoom del mapa: rueda del mouse (acerca hacia el cursor), botones + y -
   arriba a la derecha del mapa; acercado, se arrastra para moverse.
 - Misiones (ayudas): aceptar y entregar solo (Mayus al hablar: esa vez no),

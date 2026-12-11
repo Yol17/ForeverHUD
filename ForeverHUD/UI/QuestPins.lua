@@ -2318,17 +2318,32 @@ T.Gather = function()
     local key = MapKey()
     local spots = key and Spots(key)
     if not spots then return end
-    local out = {}
-    for _, s in ipairs(spots) do
-        out[#out + 1] = { x = s.x / 1000, y = s.y / 1000, size = 11, icon = TypeIcon(s.types[1]), level = 1, tip = SpotTip(s) }
+    -- (v1.40.1) sin zoom eran cientos pegados: se deja uno cada ~14 px de
+    -- pantalla (los tuyos primero); al acercar aparecen los demás
+    local w, h = max(1, WorldMapButton:GetWidth()), max(1, WorldMapButton:GetHeight())
+    local k = H.Map.K and H.Map.K() or 1
+    local cw, ch = 14 * k / w * 1000, 14 * k / h * 1000
+    local out, taken = {}, {}
+    local function put(s)
+        local cx, cy = floor(s.x / cw), floor(s.y / ch)
+        for dx = -1, 1 do
+            for dy = -1, 1 do
+                local o = taken[(cx + dx) .. ":" .. (cy + dy)]
+                if o and math.abs(o.x - s.x) < cw and math.abs(o.y - s.y) < ch then return end
+            end
+        end
+        taken[cx .. ":" .. cy] = s
+        out[#out + 1] = { x = s.x / 1000, y = s.y / 1000, size = 9, icon = TypeIcon(s.types[1]), level = 1, tip = SpotTip(s) }
     end
+    for _, s in ipairs(spots) do if s.n then put(s) end end
+    for _, s in ipairs(spots) do if not s.n then put(s) end end
     return out
 end
 
 -- Minimapa: se suman a la lista de QuestPins (MiniBuild)
 T.MiniGather = function(add, key)
     if not Opt().minimap or not GD() then return end
-    for _, s in ipairs(Spots(key) or {}) do add(s.x / 1000, s.y / 1000, 10, TypeIcon(s.types[1]), nil, SpotTip(s)) end
+    for _, s in ipairs(Spots(key) or {}) do add(s.x / 1000, s.y / 1000, 9, TypeIcon(s.types[1]), nil, SpotTip(s)) end
 end
 
 local function Changed()
