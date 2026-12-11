@@ -287,3 +287,6 @@ draw(out.replace('.png', '_solo.png'))
 L.execute('for _, k in ipairs(ALL) do if k.isBtn and k.label and (k.label.text == "Ver por secciones" or k.label.text == "Ver casillas") then VB = k end end')
 antes = L.eval('ForeverHUD.db.bags.view'); L.execute('VB.scripts.OnClick(VB)'); print('vista:', antes, '->', L.eval('ForeverHUD.db.bags.view'), '| botón dice:', L.eval('VB.label.text'))
 draw(out.replace('.png', '_boton.png'))
+# el pie se actualiza al entrar un objeto
+def pie(): return L.eval('(function() for _, k in ipairs(ALL) do if k.kind=="FontString" and k.text and tostring(k.text):find("Ocupadas") and k:IsVisible() then return k.text end end end)()')
+a = pie(); L.execute('CONT[4][20] = { 33470, 3 }; Event("BAG_UPDATE", 4); for i=1,10 do Tick(0.1) end'); print('pie:', a, '->', pie())

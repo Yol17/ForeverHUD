@@ -781,7 +781,8 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 - Pie: casillas libres de las bolsas comunes y de cada bolsa especial, oro y llavero.
 - Opciones (Interfaz > Bolsas y banco): usar la ventana (con /reload), vista, columnas, tamaño, borde, número sobre el equipo (nivel, GearScore o nada), BiS, nuevos, basura, no usables y tooltip. `/fhud bolsas`.
 - **v1.44.1** (el usuario: "el botón de ver por secciones no anda, sacaría lo de BOLSAS en amarillo"): la franja invisible para arrastrar la ventana estaba arriba del botón y le robaba los clics (ahora queda debajo del botón y del desplegable); sin los títulos "Bolsas" y "Banco" al lado de la barra de bolsas.
-- Errores al chat con `pcall` (cada mensaje una sola vez). Simulador: `herramientas/simulador/bolsas.py` (prueba dibujar, ordenar, guardar materiales, otro personaje y dibuja PNG).
+- **v1.44.2** (el usuario: "lo de libres anda raro... 59/80 no tiene sentido; que diga los espacios libres o los ocupados 21/80", y que no se actualiza): el pie dice "Ocupadas: 21 / 80" (y cada bolsa especial igual); después de cada cambio se vuelve a dibujar otra vez a los 0,6 s; los errores se vuelven a avisar cada 30 s en vez de una sola vez.
+- Errores al chat con `pcall` (cada mensaje se repite como mucho cada 30 s). Simulador: `herramientas/simulador/bolsas.py` (prueba dibujar, ordenar, guardar materiales, otro personaje y dibuja PNG).
 
 ## Hoja de ruta (un chat por etapa)
 

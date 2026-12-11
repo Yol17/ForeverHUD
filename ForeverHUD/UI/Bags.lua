@@ -81,8 +81,10 @@ local nLive = 0
 
 local function Err(where, e)
     local msg = tostring(e)
-    if S.errs[msg] then return end
-    S.errs[msg] = true
+    -- (v1.44.2) el mismo error se vuelve a avisar cada 30 segundos (antes, una sola vez)
+    local now = GetTime()
+    if S.errs[msg] and now - S.errs[msg] < 30 then return end
+    S.errs[msg] = now
     H:Print("|cffff4040ERROR en bolsas (" .. where .. "):|r " .. msg)
 end
 
@@ -780,11 +782,12 @@ local function FreeText(entries)
             if not e.link then t[1] = t[1] + 1 end
         end
     end
-    local txt = "Libres: |cffffffff" .. free .. "|r / " .. total
+    -- (v1.44.2) ocupadas sobre el total, como pidió el usuario ("21/80", no "59 libres de 80")
+    local txt = "Ocupadas: |cffffffff" .. (total - free) .. " / " .. total .. "|r"
     for fam, t in pairs(fams) do
         local name = FAMILY[fam]
         if not name then for bit_, n in pairs(FAMILY) do if band(fam, bit_) ~= 0 then name = n end end end
-        txt = txt .. "  |cff7fc46a" .. (name or "Especial") .. " " .. t[1] .. "/" .. t[2] .. "|r"
+        txt = txt .. "  |cff7fc46a" .. (name or "Especial") .. " " .. (t[2] - t[1]) .. " / " .. t[2] .. "|r"
     end
     return txt
 end
@@ -1647,6 +1650,9 @@ local function Dirty(bag)
     if not flushAt then
         flushAt = true
         H:After(0.1, Flush)
+        -- (v1.44.2) una segunda pasada un rato después: a veces el juego avisa el
+        -- cambio antes de tener la casilla actualizada y el número quedaba viejo
+        H:After(0.6, function() if not flushAt then F:Render() end end)
     end
 end
 
