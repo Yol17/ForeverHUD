@@ -283,3 +283,7 @@ print('métodos que faltan en el simulador:', sorted(L.eval('MISSING or {}').key
 # solo bolsas (lejos del banco), vista de este personaje
 L.execute('ForeverHUD.features.bags:Close(); ForeverHUD.features.bags:Toggle(); for i=1,3 do Tick(0.1) end')
 draw(out.replace('.png', '_solo.png'))
+# botón "Ver por secciones": cambia la vista
+L.execute('for _, k in ipairs(ALL) do if k.isBtn and k.label and (k.label.text == "Ver por secciones" or k.label.text == "Ver casillas") then VB = k end end')
+antes = L.eval('ForeverHUD.db.bags.view'); L.execute('VB.scripts.OnClick(VB)'); print('vista:', antes, '->', L.eval('ForeverHUD.db.bags.view'), '| botón dice:', L.eval('VB.label.text'))
+draw(out.replace('.png', '_boton.png'))

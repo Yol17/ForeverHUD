@@ -780,6 +780,7 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 - Barra de bolsas: arrastrar una bolsa para sacarla, soltar una para ponerla; en el banco, clic en una casilla roja abre la compra (`CONFIRM_BUY_BANK_SLOT`) y el pie dice cuánto cuesta.
 - Pie: casillas libres de las bolsas comunes y de cada bolsa especial, oro y llavero.
 - Opciones (Interfaz > Bolsas y banco): usar la ventana (con /reload), vista, columnas, tamaño, borde, número sobre el equipo (nivel, GearScore o nada), BiS, nuevos, basura, no usables y tooltip. `/fhud bolsas`.
+- **v1.44.1** (el usuario: "el botón de ver por secciones no anda, sacaría lo de BOLSAS en amarillo"): la franja invisible para arrastrar la ventana estaba arriba del botón y le robaba los clics (ahora queda debajo del botón y del desplegable); sin los títulos "Bolsas" y "Banco" al lado de la barra de bolsas.
 - Errores al chat con `pcall` (cada mensaje una sola vez). Simulador: `herramientas/simulador/bolsas.py` (prueba dibujar, ordenar, guardar materiales, otro personaje y dibuja PNG).
 
 ## Hoja de ruta (un chat por etapa)

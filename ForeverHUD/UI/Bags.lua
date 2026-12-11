@@ -849,7 +849,7 @@ local function DrawHalf(half, entries, cols, isLive, box)
     half.content:SetHeight(h)
     half.free:SetText(FreeText(entries))
     UpdateBagBar(half, half.list, isLive, box)
-    local headW = 60 + (#half.list) * 30
+    local headW = (#half.list) * 30
     half.w = max(w, headW, 300)
     half.h = 34 + h + 30 + (half.buy and 16 or 0)
     half:SetWidth(half.w)
@@ -1277,15 +1277,13 @@ end
 local function Half(key, title, list)
     local half = CreateFrame("Frame", nil, U.win)
     half.list = list
-    half.head = half:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    half.head:SetPoint("TOPLEFT", half, "TOPLEFT", 0, -6)
-    half.head:SetText(title)
+    -- (v1.44.1) sin el título amarillo al lado de las bolsas: el usuario lo pidió
     half.bagbtn = {}
     local prev
     for n, bag in ipairs(list) do
         local b = BagButton(half, bag)
         if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0)
-        else b:SetPoint("LEFT", half.head, "RIGHT", 12, 0) end
+        else b:SetPoint("TOPLEFT", half, "TOPLEFT", 0, -2) end
         if bag ~= -1 then prev = b end
         half.bagbtn[n] = b
     end
@@ -1426,6 +1424,10 @@ local function Build()
         if H.Config then H.Config:RefreshAll() end
     end, "Cambia entre ver cada objeto en su casilla (como Blizzard) o agrupados por secciones.")
     U.viewBtn:SetPoint("TOPRIGHT", win, "TOPRIGHT", -36, -14)
+    -- (v1.44.1) la franja para arrastrar la ventana tapaba el botón y no le llegaban los clics
+    drag:SetFrameLevel(win:GetFrameLevel() + 1)
+    U.viewBtn:SetFrameLevel(drag:GetFrameLevel() + 3)
+    dd:SetFrameLevel(drag:GetFrameLevel() + 3)
 
     -- buscador y botones
     local find = CreateFrame("EditBox", "ForeverHUDBagsFind", win, "InputBoxTemplate")
