@@ -2,7 +2,7 @@
 ## Title: |cffe6c34cForever|rHUD
 ## Notes: HUD de combate estilo WoW: Forever. Configuración con /fhud. Alertas en pantalla. Barra de casteo del objetivo y del foco con aviso de interrupción. Medidor de amenaza arriba de la vida. Medidor de daño propio por habilidad. Reparar y vender basura, recordatorios antes de pelear y contador de oro. Mover todo lo de la pantalla. Nivel de objeto y GearScore en el panel de personaje, al inspeccionar y en los tooltips. BiS de cada spec en el tooltip y lista BiS (/fhud bis). Marcos de jugador, objetivo y foco con estilo dorado. Marcos de grupo y banda con clic para curar y curaciones entrantes (/fhud banda). Cooldowns de banda (/fhud cds). Ventana de pelea (/fhud pelea). Panel de líder (/fhud lider). Nameplates, ventanas de Blizzard, mapa del mundo, botones de acción, minimapa y chat con estilo dorado. Módulos por clase (por ahora: Pícaro).
 ## Author: Yoel
-## Version: 1.39.2
+## Version: 1.40.0
 ## SavedVariablesPerCharacter: ForeverHUDDB, ForeverHUDMeterDB, ForeverHUDGoldDB
 ## SavedVariables: ForeverHUDGlobal
 

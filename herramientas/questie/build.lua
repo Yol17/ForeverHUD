@@ -422,6 +422,89 @@ for id in pairs(needNpc) do
             lmin = n[NK.minLevel], lmax = n[NK.maxLevel], sp = Spawns(n[NK.spawns]), wp = n[NK.waypoints] }
     end
 end
+---------------------------------------------------------------------------
+-- Recolección (v1.40.0): minerales, hierbas, cofres y bancos de peces, con los
+-- lugares de objetos de Questie (como GatherMate). Clase: 1 mineral, 2 hierba,
+-- 3 cofre, 4 peces.
+---------------------------------------------------------------------------
+local ORES = { -- nombre en inglés (contiene), ítem, nivel de Minería; los más largos primero
+    { "Dark Iron Deposit", 11370, 230 }, { "Fel Iron Deposit", 23424, 300 }, { "Small Thorium Vein", 10620, 245 },
+    { "Rich Thorium Vein", 10620, 275 }, { "Rich Adamantite Deposit", 23425, 350 }, { "Adamantite Deposit", 23425, 325 },
+    { "Rich Cobalt Deposit", 36909, 375 }, { "Cobalt Deposit", 36909, 350 }, { "Pure Saronite Deposit", 36912, 450 },
+    { "Rich Saronite Deposit", 36912, 425 }, { "Saronite Deposit", 36912, 400 }, { "Titanium Vein", 36910, 450 },
+    { "Khorium Vein", 23426, 375 }, { "Nethercite Deposit", 32464, 275 }, { "Copper Vein", 2770, 1 }, { "Tin Vein", 2771, 65 },
+    { "Incendicite Mineral Vein", 3340, 65 }, { "Silver Vein", 2775, 75 }, { "Lesser Bloodstone Deposit", 4278, 75 },
+    { "Iron Deposit", 2772, 125 }, { "Indurium Mineral Vein", 5833, 150 }, { "Gold Vein", 2776, 155 },
+    { "Mithril Deposit", 3858, 175 }, { "Truesilver Deposit", 7911, 230 },
+}
+local HERBS = { -- nombre exacto, ítem, nivel de Herboristería
+    { "Peacebloom", 2447, 1 }, { "Silverleaf", 765, 1 }, { "Bloodthistle", 22710, 1 }, { "Earthroot", 2449, 15 },
+    { "Mageroyal", 785, 50 }, { "Briarthorn", 2450, 70 }, { "Stranglekelp", 3820, 85 }, { "Bruiseweed", 2453, 100 },
+    { "Wild Steelbloom", 3355, 115 }, { "Grave Moss", 3369, 120 }, { "Kingsblood", 3356, 125 }, { "Liferoot", 3357, 150 },
+    { "Fadeleaf", 3818, 160 }, { "Goldthorn", 3821, 170 }, { "Khadgar's Whisker", 3358, 185 }, { "Wintersbite", 3819, 195 },
+    { "Firebloom", 4625, 205 }, { "Purple Lotus", 8831, 210 }, { "Arthas' Tears", 8836, 220 }, { "Sungrass", 8838, 230 },
+    { "Blindweed", 8839, 235 }, { "Ghost Mushroom", 8845, 245 }, { "Gromsblood", 8846, 250 }, { "Golden Sansam", 13464, 260 },
+    { "Dreamfoil", 13463, 270 }, { "Mountain Silversage", 13465, 280 }, { "Plaguebloom", 13466, 285 }, { "Icecap", 13467, 290 },
+    { "Black Lotus", 13468, 300 }, { "Felweed", 22785, 300 }, { "Dreaming Glory", 22786, 315 }, { "Ragveil", 22787, 325 },
+    { "Terocone", 22789, 325 }, { "Flame Cap", 22788, 335 }, { "Ancient Lichen", 22790, 340 }, { "Netherbloom", 22791, 350 },
+    { "Netherdust Bush", 32468, 350 }, { "Nightmare Vine", 22792, 365 }, { "Mana Thistle", 22793, 375 },
+    { "Goldclover", 36901, 350 }, { "Firethorn", 39970, 360 }, { "Tiger Lily", 36904, 375 }, { "Talandra's Rose", 36907, 385 },
+    { "Adder's Tongue", 36903, 400 }, { "Frozen Herb", 36905, 415 }, { "Lichbloom", 36905, 425 }, { "Icethorn", 36906, 435 },
+    { "Frost Lotus", 36908, 450 },
+}
+local CHESTS = { ["Battered Chest"] = true, ["Tattered Chest"] = true, ["Solid Chest"] = true, ["Large Battered Chest"] = true,
+    ["Large Solid Chest"] = true, ["Large Iron Bound Chest"] = true, ["Large Mithril Bound Chest"] = true,
+    ["Bound Fel Iron Chest"] = true, ["Bound Adamantite Chest"] = true, ["Solid Fel Iron Chest"] = true,
+    ["Solid Adamantite Chest"] = true, ["Adamantite Bound Chest"] = true }
+local herbBy = {}
+for _, h in ipairs(HERBS) do herbBy[h[1]] = h end
+local gTypes, gTypeOf, gNodes, gn = {}, {}, {}, 0
+local function gType(en, kind, item, skill, es)
+    if gTypeOf[en] then return gTypeOf[en] end
+    gTypes[#gTypes + 1] = { kind, item or 0, skill or 0, es }
+    gTypeOf[en] = #gTypes
+    return #gTypes
+end
+for id, o in pairs(DB.objectData) do
+    local name = o[OK_.name]
+    if type(name) == "string" then
+        local base = name:gsub("^Ooze Covered ", "")
+        local t
+        for _, r in ipairs(ORES) do
+            if base:find(r[1], 1, true) then
+                local es = Li[r[2]] or base
+                local extra = base:find("^Rich") and " (rico)" or base:find("^Small") and " (pequeño)" or base:find("^Pure") and " (puro)" or ""
+                t = gType(base, 1, r[2], r[3], es .. extra)
+                break
+            end
+        end
+        if not t and herbBy[base] then local h = herbBy[base]; t = gType(base, 2, h[2], h[3], Li[h[2]] or base) end
+        if not t and CHESTS[base] then t = gType(base, 3, 0, 0, Lo[id] or base) end
+        if not t and (base:find(" School$") or base == "Floating Wreckage" or base == "Floating Debris") then
+            t = gType(base, 4, 0, 0, Lo[id] or ("Banco de peces (" .. base .. ")"))
+        end
+        if t then
+            local sp = Spawns(o[OK_.spawns])
+            for key, pts in pairs(sp or {}) do
+                local l = gNodes[key] or {}
+                gNodes[key] = l
+                for i = 1, #pts - 1, 2 do
+                    local x, y, spot = pts[i], pts[i + 1], nil
+                    for _, e in ipairs(l) do
+                        if gTypes[e[3]][1] == gTypes[t][1] and math.abs(e[1] - x) <= 4 and math.abs(e[2] - y) <= 4 then spot = e; break end
+                    end
+                    if not spot then l[#l + 1] = { x, y, t }; gn = gn + 1
+                    else
+                        local have = false
+                        for j = 3, #spot do if spot[j] == t then have = true end end
+                        if not have then spot[#spot + 1] = t end
+                    end
+                end
+            end
+        end
+    end
+end
+
 local objs = {}
 for id in pairs(needObj) do
     local o = DB.objectData[id]
@@ -604,6 +687,16 @@ for _, id in ipairs(sorted(objs)) do
     f:write("O[", id, "]={", S(objs[id].name), ",", SP(objs[id].sp), "}\n")
     no = no + 1
 end
+-- Recolección: tipos { clase, ítem, nivel de profesión, nombre } y lugares
+-- [mapa] = { { x, y, tipo, tipo... }, ... } (los que comparten el lugar van juntos)
+f:write("local G = { types = {}, nodes = {} }\nForeverHUDQuestsDB.gather = G\n")
+for i, t in ipairs(gTypes) do f:write("G.types[", i, "]={", t[1], ",", t[2], ",", t[3], ",", S(t[4]), "}\n") end
+for _, k in ipairs(sorted(gNodes)) do
+    local r = {}
+    for _, e in ipairs(gNodes[k]) do r[#r + 1] = L(e) end
+    f:write("G.nodes[", k, "]={", table.concat(r, ","), "}\n")
+end
+print(string.format("recolección: %d tipos, %d lugares", #gTypes, gn))
 f:close()
 
 f = assert(io.open(OUT .. "/Items.lua", "w"))

@@ -35,6 +35,8 @@ H.defaults.quests = {
     tooltips = true,
     others = false,      -- lista: misiones de otras zonas desplegadas
     hidden = {},         -- misiones que escondiste (Mayús + clic en un !)
+    gather = { ore = true, herb = true, chest = false, fish = false, only = true, record = true, minimap = true, off = {} }, -- v1.40.0
+    gathered = {},       -- lo que juntaste: [mapa] = { { tipo, x, y, veces, cuándo }, ... }
     places = { vuelo = true, posada = true, buzon = true, establo = true, reparar = false, vende = true, prof = false,
         clase = true, banco = true, subasta = true, rutas = true }, -- botón "Lugares" del mapa (v1.39.0)
     diary = {},          -- diario: lo que aceptaste, entregaste, tus niveles y notas
@@ -1903,6 +1905,7 @@ T.Build = function(win)
     ui.find:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     ui.note = Edit("ForeverHUDMapNote", panel)
     T.BuildPlaces(win)
+    T.BuildGather(win, _G["ForeverHUDMapPlaces"])
     ui.note:SetScript("OnEnterPressed", function(self)
         local text = self:GetText()
         self:ClearFocus()
@@ -2196,6 +2199,348 @@ T.PlaceButton = function()
 end
 end
 
+---------------------------------------------------------------------------
+-- Recolección (v1.40.0, maqueta "A"): minerales, hierbas, cofres y bancos de
+-- peces en el mapa y en el minimapa, como GatherMate. Los lugares vienen de la
+-- base de Questie; lo que juntás se anota solo (db.quests.gathered).
+---------------------------------------------------------------------------
+do
+local KIND = { -- clase de la base: clave de la opción, nombre, ícono si no hay ítem
+    { "ore", "Minerales", "Interface\\Icons\\INV_Ore_Copper_01", "Mineral" },
+    { "herb", "Hierbas", "Interface\\Icons\\INV_Misc_Flower_02", "Hierba" },
+    { "chest", "Cofres", "Interface\\Icons\\INV_Box_01", "Cofre" },
+    { "fish", "Bancos de peces", "Interface\\Icons\\INV_Misc_Fish_02", "Banco de peces" },
+}
+local PROF = { { "Minería", "Mining" }, { "Herboristería", "Herbalism" }, nil, { "Pesca", "Fishing" } }
+local gskill = {}
+local cache = {}
+local function Opt() return DB().gather end
+local function GD() return ForeverHUDQuestsDB and ForeverHUDQuestsDB.gather end
+
+T.GatherSkills = function()
+    if not GetNumSkillLines then return end
+    for i = 1, GetNumSkillLines() do
+        local name, header, _, rank = GetSkillLineInfo(i)
+        if name and not header then
+            for k, p in pairs(PROF) do if name == p[1] or name == p[2] then gskill[k] = rank end end
+        end
+    end
+    cache = {}
+end
+
+local function TypeIcon(t)
+    local ty = GD().types[t]
+    return ty[2] > 0 and GetItemIcon and GetItemIcon(ty[2]) or KIND[ty[1]][3]
+end
+
+local function CanGather(ty)
+    if ty[1] == 3 then return true end
+    if ty[1] == 4 then return (gskill[4] or 0) > 0 end
+    return (gskill[ty[1]] or 0) >= max(1, ty[3])
+end
+
+-- ¿se muestra este tipo?
+local function Shown(t)
+    local ty = GD().types[t]
+    local o = Opt()
+    if not o[KIND[ty[1]][1]] or o.off[t] then return false end
+    if o.only and not CanGather(ty) then return false end
+    return true
+end
+
+local function Mine(key) return DB().gathered[key] end
+
+-- Lugares del mapa: los de la base y los tuyos, con lo que juntaste en cada uno
+local function Spots(key)
+    local g = GD()
+    if not g then return end
+    local o = Opt()
+    local sig = key .. (o.ore and "o" or "") .. (o.herb and "h" or "") .. (o.chest and "c" or "") .. (o.fish and "f" or "") ..
+        (o.only and "1" or "0") .. (T.gatherRev or 0)
+    if cache[key] and cache[key].sig == sig then return cache[key] end
+    local out = { sig = sig }
+    local mine = Mine(key) or {}
+    local used = {}
+    for _, e in ipairs(g.nodes[key] or {}) do
+        local ts = {}
+        for j = 3, #e do if Shown(e[j]) then ts[#ts + 1] = e[j] end end
+        if #ts > 0 then
+            table.sort(ts, function(a, b) return g.types[a][3] < g.types[b][3] end)
+            local spot = { x = e[1], y = e[2], types = ts }
+            for i, m in ipairs(mine) do
+                if not used[i] and math.abs(m[2] - e[1]) <= 8 and math.abs(m[3] - e[2]) <= 8 and g.types[m[1]][1] == g.types[ts[1]][1] then
+                    used[i] = true
+                    spot.n, spot.last = (spot.n or 0) + m[4], max(spot.last or 0, m[5])
+                end
+            end
+            out[#out + 1] = spot
+        end
+    end
+    for i, m in ipairs(mine) do
+        if not used[i] and g.types[m[1]] and Shown(m[1]) then
+            out[#out + 1] = { x = m[2], y = m[3], types = { m[1] }, n = m[4], last = m[5], own = true }
+        end
+    end
+    cache[key] = out
+    return out
+end
+
+local function Ago(t)
+    local d = time() - t
+    if d < 3600 then return format("hace %d min", max(1, floor(d / 60))) end
+    if d < 86400 then return format("hace %d h", floor(d / 3600)) end
+    return format("hace %d días", floor(d / 86400))
+end
+
+local function SpotTip(spot)
+    return function(tt)
+        local g = GD()
+        local ty1 = g.types[spot.types[1]]
+        tt:SetText(KIND[ty1[1]][4], 1, 0.82, 0)
+        for _, t in ipairs(spot.types) do
+            local ty = g.types[t]
+            local need = ""
+            if ty[1] <= 2 and ty[3] > 1 then
+                local ok = CanGather(ty)
+                need = format("  %s%s %d|r", ok and "|cff9d9d9d" or "|cffff4040", PROF[ty[1]][1], ty[3])
+            end
+            tt:AddLine(ty[4] .. need, 1, 1, 1)
+        end
+        if #spot.types > 1 then tt:AddLine("Comparten el lugar: sale uno de estos.", 0.7, 0.7, 0.7, true) end
+        if spot.n then
+            tt:AddLine(format("Lo juntaste acá %d %s, la última %s.", spot.n, spot.n == 1 and "vez" or "veces", Ago(spot.last)), 0.6, 0.9, 0.6, true)
+        end
+    end
+end
+
+T.Gather = function()
+    if not Data() or not GD() then return end
+    local key = MapKey()
+    local spots = key and Spots(key)
+    if not spots then return end
+    local out = {}
+    for _, s in ipairs(spots) do
+        out[#out + 1] = { x = s.x / 1000, y = s.y / 1000, size = 11, icon = TypeIcon(s.types[1]), level = 1, tip = SpotTip(s) }
+    end
+    return out
+end
+
+-- Minimapa: se suman a la lista de QuestPins (MiniBuild)
+T.MiniGather = function(add, key)
+    if not Opt().minimap or not GD() then return end
+    for _, s in ipairs(Spots(key) or {}) do add(s.x / 1000, s.y / 1000, 10, TypeIcon(s.types[1]), nil, SpotTip(s)) end
+end
+
+local function Changed()
+    cache = {}
+    if T.MiniDirty then T.MiniDirty() end
+    H.Map:Refresh()
+end
+
+-- Anotar lo que juntás --------------------------------------------------------------
+local castKind, castAt = nil, 0
+local CAST = {}
+T.GatherEvent = function(e, a1, a2)
+    local g = GD()
+    if not g then return end
+    if e == "SKILL_LINES_CHANGED" then T.GatherSkills(); Changed(); return end
+    if e == "UNIT_SPELLCAST_SUCCEEDED" then
+        if a1 ~= "player" then return end
+        if not CAST[1] then
+            CAST[GetSpellInfo(2575) or "?"] = 1  -- Minería
+            CAST[GetSpellInfo(2366) or "?"] = 2  -- Herboristería
+            CAST[1] = true
+        end
+        if CAST[a2] then castKind, castAt = CAST[a2], GetTime() end
+        return
+    end
+    if e ~= "LOOT_OPENED" or not castKind or GetTime() - castAt > 4 or not Opt().record then return end
+    local kind = castKind
+    castKind = nil
+    -- qué salió: el tipo es el de ese ítem (si hay varios, el de menor nivel)
+    local items = {}
+    for i = 1, GetNumLootItems() do
+        local link = GetLootSlotLink(i)
+        local id = link and tonumber(link:match("item:(%d+)"))
+        if id then items[id] = true end
+    end
+    local best
+    for t, ty in ipairs(g.types) do
+        if ty[1] == kind and items[ty[2]] and (not best or ty[3] < g.types[best][3]) then best = t end
+    end
+    if not best then return end
+    if not WorldMapFrame:IsShown() then SetMapToCurrentZone() end
+    local key = MapKey()
+    local px, py = GetPlayerMapPosition("player")
+    if not key or not px or (px == 0 and py == 0) then return end
+    local x, y = floor(px * 1000 + 0.5), floor(py * 1000 + 0.5)
+    local l = DB().gathered[key] or {}
+    DB().gathered[key] = l
+    for _, m in ipairs(l) do
+        if m[1] == best and math.abs(m[2] - x) <= 8 and math.abs(m[3] - y) <= 8 then
+            m[4], m[5] = m[4] + 1, time()
+            T.gatherRev = (T.gatherRev or 0) + 1
+            Changed()
+            return
+        end
+    end
+    l[#l + 1] = { best, x, y, 1, time() }
+    T.gatherRev = (T.gatherRev or 0) + 1
+    Changed()
+end
+
+-- Botón "Recolección" y su menú ------------------------------------------------------
+local btn, menu
+local function CloseMenu() if menu then menu:Hide(); menu.catch:Hide() end end
+
+local function Row(i)
+    local r = menu.rows[i]
+    if r then return r end
+    r = CreateFrame("CheckButton", nil, menu, "UICheckButtonTemplate")
+    r:SetWidth(22); r:SetHeight(22)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetWidth(16); r.icon:SetHeight(16)
+    r.icon:SetPoint("LEFT", r, "RIGHT", 2, 0)
+    r.label = r:CreateFontString(nil, "OVERLAY")
+    r.label:SetFont(H.FONT, 11)
+    r.label:SetPoint("LEFT", r, "RIGHT", 22, 0)
+    r:SetScript("OnClick", function(self)
+        local on = self:GetChecked() and true or false
+        H:Sound(on and "igMainMenuOptionCheckBoxOn" or "igMainMenuOptionCheckBoxOff")
+        self.set(on)
+        Changed()
+        if self.reopen then CloseMenu(); T.OpenGather() end
+    end)
+    menu.rows[i] = r
+    return r
+end
+
+local function Head(i, text)
+    local h = menu.heads[i]
+    if not h then
+        h = menu:CreateFontString(nil, "OVERLAY")
+        h:SetFont(H.FONT, 12)
+        h:SetTextColor(1, 0.82, 0)
+        menu.heads[i] = h
+    end
+    h:SetText(text)
+    return h
+end
+
+T.OpenGather = function()
+    if menu and menu:IsShown() then CloseMenu(); return end
+    if not Data() or not GD() then H:Print("todavía no se cargó la base de misiones."); return end
+    T.GatherSkills()
+    if not menu then
+        local win = btn:GetParent()
+        local catch = CreateFrame("Button", nil, win)
+        catch:SetAllPoints(UIParent)
+        catch:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        catch:SetScript("OnClick", CloseMenu)
+        menu = CreateFrame("Frame", nil, win)
+        menu.catch, menu.rows, menu.heads = catch, {}, {}
+        menu:EnableMouse(true)
+        menu:SetWidth(280)
+        menu:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 14, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+        menu:SetBackdropColor(0.06, 0.05, 0.04, 0.97)
+        menu:SetBackdropBorderColor(0.75, 0.58, 0.28, 1)
+        win:HookScript("OnHide", CloseMenu)
+    end
+    for _, r in ipairs(menu.rows) do r:Hide() end
+    for _, h in ipairs(menu.heads) do h:Hide() end
+    local g, o, y, n, nh = GD(), Opt(), 8, 0, 0
+    -- tipos que hay en este mapa, por clase
+    local key = MapKey()
+    local here = {}
+    for _, e in ipairs(key and g.nodes[key] or {}) do for j = 3, #e do here[e[j]] = true end end
+    for _, m in ipairs(key and Mine(key) or {}) do here[m[1]] = true end
+    local function row(label, checked, set, icon, reopen, sub)
+        n = n + 1
+        local r = Row(n)
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", menu, "TOPLEFT", sub and 26 or 10, -y)
+        r.icon:SetTexture(icon)
+        if icon then r.icon:Show() else r.icon:Hide() end
+        r.label:ClearAllPoints()
+        r.label:SetPoint("LEFT", r, "RIGHT", icon and 22 or 2, 0)
+        r.label:SetText(label)
+        r:SetChecked(checked and true or false)
+        r.set, r.reopen = set, reopen
+        r:Show()
+        y = y + 21
+    end
+    local function head(text)
+        nh = nh + 1
+        local h = Head(nh, text)
+        h:ClearAllPoints()
+        h:SetPoint("TOPLEFT", menu, "TOPLEFT", 12, -y - 4)
+        h:Show()
+        y = y + 20
+    end
+    head("Mostrar en el mapa")
+    for k, kd in ipairs(KIND) do
+        row(kd[2], o[kd[1]], function(v) o[kd[1]] = v end, kd[3], true)
+        if o[kd[1]] and k <= 2 then
+            local list = {}
+            for t in pairs(here) do if g.types[t][1] == k then list[#list + 1] = t end end
+            table.sort(list, function(a, b) return g.types[a][3] < g.types[b][3] end)
+            for _, t in ipairs(list) do
+                local ty = g.types[t]
+                local ok = CanGather(ty)
+                row(format("%s %s(%d)|r", ty[4], ok and "|cff9d9d9d" or "|cffff6060", ty[3]), not o.off[t],
+                    function(v) o.off[t] = (not v) or nil end, TypeIcon(t), false, true)
+            end
+        end
+    end
+    y = y + 6
+    head("Opciones")
+    row("Solo lo que puedo juntar (según tu profesión)", o.only, function(v) o.only = v end, nil, true)
+    row("Anotar lo que junto (se suma a la base)", o.record, function(v) o.record = v end)
+    row("También en el minimapa", o.minimap, function(v) o.minimap = v end)
+    menu:SetHeight(y + 10)
+    menu.catch:SetFrameStrata("FULLSCREEN")
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -2)
+    menu.catch:Show()
+    menu:Show()
+end
+
+T.BuildGather = function(win, after)
+    btn = CreateFrame("Button", "ForeverHUDMapGather", win)
+    btn:SetWidth(128); btn:SetHeight(22)
+    btn:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    btn:SetBackdropColor(0.09, 0.07, 0.05, 1)
+    btn:SetBackdropBorderColor(0.95, 0.82, 0.5, 1)
+    btn:SetPoint("LEFT", after, "RIGHT", 4, 0)
+    local t = btn:CreateFontString(nil, "OVERLAY")
+    t:SetFont(H.FONT, 11)
+    t:SetTextColor(1, 1, 1)
+    t:SetPoint("LEFT", btn, "LEFT", 9, 0)
+    t:SetText("Recolección")
+    local a = btn:CreateTexture(nil, "OVERLAY")
+    a:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+    a:SetWidth(18); a:SetHeight(18)
+    a:SetPoint("RIGHT", btn, "RIGHT", -2, 0)
+    local hl = btn:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture(1, 0.82, 0, 0.15)
+    hl:SetAllPoints(btn)
+    btn:SetScript("OnClick", function()
+        H:Sound("igMainMenuOptionCheckBoxOn")
+        local ok, err = pcall(T.OpenGather)
+        if not ok then H:Print("|cffff4040error en el menú Recolección:|r " .. tostring(err)) end
+    end)
+    btn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Recolección", 1, 0.82, 0)
+        GameTooltip:AddLine("Minerales, hierbas, cofres y bancos de peces en el mapa y el minimapa.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    T.gatherBtn = btn
+end
+end
+
 local function DrawDetail()
     for _, b in ipairs(ui.objs) do b:Hide() end
     for _, b in ipairs(ui.rewards) do b:Hide() end
@@ -2450,6 +2795,7 @@ local mini = { pins = {}, near = {}, rev = -1 }
 local OUT = { [0] = 466.67, 400, 333.33, 266.67, 200, 133.33 }
 local IN = { [0] = 300, 240, 180, 120, 80, 50 }
 
+T.MiniDirty = function() mini.rev = -1 end
 local function MiniHide(from) for i = from, #mini.pins do mini.pins[i]:Hide() end end
 
 local function MiniPin(i)
@@ -2476,22 +2822,23 @@ local function MiniBuild(key, dims)
     local function add(x, y, size, icon, color, tip, gray)
         l[#l + 1] = { x * dims[1], y * dims[2], size, icon, color, tip = tip, gray = gray }
     end
-    if db.minimapDots and db.objectives then
+    if db.minimap and db.minimapDots and db.objectives then
         for _, e in ipairs(s.own) do
             for _, p in ipairs(Thin(e.pts, 9 / dims[1], 400)) do add(p[1], p[2], 7, DOT, e.color, DotTip(e, p)) end
         end
     end
-    if db.available then for _, g in ipairs(s.avail) do add(g.x, g.y, 13, ICON_AVAIL, AvailColor(g), AvailTip(g), g.low or g.rep) end end
-    if db.turnIn then
+    if db.minimap and db.available then for _, g in ipairs(s.avail) do add(g.x, g.y, 13, ICON_AVAIL, AvailColor(g), AvailTip(g), g.low or g.rep) end end
+    if db.minimap and db.turnIn then
         for _, e in ipairs(s.own) do
             if e.st.complete then for _, p in ipairs(e.ends) do add(p[1], p[2], 13, ICON_TURNIN, nil, EndTip(p[3], { e.id })) end end
         end
     end
+    if T.MiniGather then T.MiniGather(add, key) end
     mini.list, mini.key, mini.rev, mini.nearAt = l, key, rev, 0
 end
 
 local function MiniUpdate()
-    if not DB().minimap or not Q or not Minimap:IsVisible() then MiniHide(1); return end
+    if not (DB().minimap or DB().gather.minimap) or not Q or not Minimap:IsVisible() then MiniHide(1); return end
     local key = MapKey()
     local dims = key and MAPS[key]
     local px, py = GetPlayerMapPosition("player")
@@ -2510,7 +2857,7 @@ local function MiniUpdate()
         wipe(mini.near)
         for _, p in ipairs(mini.list) do
             local dx, dy = p[1] - x0, p[2] - y0
-            if dx * dx + dy * dy < 72900 and #mini.near < 120 then mini.near[#mini.near + 1] = p end
+            if dx * dx + dy * dy < 72900 and #mini.near < 200 then mini.near[#mini.near + 1] = p end
         end
     end
     local zoom = Minimap:GetZoom()
@@ -3197,6 +3544,10 @@ function F:Create()
     H.Map.onRefresh = DrawUI
     H.Map:Register("quests", "Misiones (para tomar, entregas y objetivos)", Pins)
     H.Map:Register("places", "Lugares: vuelos, posadas, buzones, vendedores, instructores", T.Places)
+    H.Map:Register("gather", "Recolección: minerales, hierbas, cofres y bancos de peces", T.Gather)
+    local gev = CreateFrame("Frame")
+    for _, e in ipairs({ "UNIT_SPELLCAST_SUCCEEDED", "LOOT_OPENED", "SKILL_LINES_CHANGED" }) do gev:RegisterEvent(e) end
+    gev:SetScript("OnEvent", Safe("recolección", function(_, e, a1, a2) T.GatherEvent(e, a1, a2) end))
 
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_QUERY_COMPLETE", "QUEST_LOG_UPDATE", "PLAYER_LEVEL_UP",
@@ -3213,7 +3564,7 @@ function F:Create()
         if e == "PLAYER_ENTERING_WORLD" then
             -- la base se carga unos segundos después de entrar, no al abrir el mapa
             Soon("data", 6, function()
-                if Data() then ReadReps(); ReadSkills(); ReadLog(); Refresh() end
+                if Data() then ReadReps(); ReadSkills(); T.GatherSkills(); ReadLog(); Refresh() end
             end)
             if not doneReady then Soon("done", 3, AskDone) end
         elseif e == "QUEST_QUERY_COMPLETE" then

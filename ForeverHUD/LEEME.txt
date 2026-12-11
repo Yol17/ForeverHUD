@@ -1,4 +1,4 @@
-ForeverHUD v1.39.2 - WotLK 3.3.5a
+ForeverHUD v1.40.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -67,6 +67,10 @@ INTERFAZ
   con su casilla, cada uno en su lugar; mouse encima: quienes estan ahi.
   Rutas de los PNJ que caminan, como linea (la del PNJ elegido en Buscar,
   en rojo con flechas).
+- Recoleccion (boton al lado de Lugares): minerales, hierbas, cofres y
+  bancos de peces en el mapa y el minimapa (como GatherMate), con los
+  lugares de la base de Questie. Una casilla por tipo, "solo lo que puedo
+  juntar" segun tu profesion, y lo que juntas se anota solo.
 - Zoom del mapa: rueda del mouse (acerca hacia el cursor), botones + y -
   arriba a la derecha del mapa; acercado, se arrastra para moverse.
 - Misiones (ayudas): aceptar y entregar solo (Mayus al hablar: esa vez no),
