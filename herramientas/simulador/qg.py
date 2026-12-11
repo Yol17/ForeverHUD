@@ -88,6 +88,11 @@ ForeverHUDQuestLogFind:SetText("cantera"); ForeverHUDQuestLogFind:Fire("OnTextCh
 ''')
 draw('/tmp/qg7.png')
 L.execute('''
+ForeverHUDQuestLogFind:SetText("sarathstra"); ForeverHUDQuestLogFind:Fire("OnTextChanged"); for i = 1, 3 do Tick(.2) end
+FIND("Sarathstra"):Click()
+''')
+draw('/tmp/qg10.png')
+L.execute('''
 ForeverHUDQuestLogFind:SetText("brecha"); ForeverHUDQuestLogFind:Fire("OnTextChanged"); for i = 1, 3 do Tick(.2) end
 FIND("Una vez más en la brecha"):Click(); print("resultados brecha ok")
 ''')

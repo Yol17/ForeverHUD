@@ -1,4 +1,4 @@
-ForeverHUD v1.43.2 - WotLK 3.3.5a
+ForeverHUD v1.43.3 - WotLK 3.3.5a
 ================================
 
 INSTALACION

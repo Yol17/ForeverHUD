@@ -157,10 +157,16 @@ local function ZoneOf(q)
     local key = db.zones and db.zones[z]
     return key and db.zoneNames and db.zoneNames[key]
 end
+-- objetos que en la base están en inglés y dan muchas misiones
+local OBJ_ES = { ["Wanted!"] = "un cartel de Se busca", ["Wanted Poster"] = "un cartel de Se busca",
+    ["Wanted Board"] = "un tablón de Se busca", ["Bounty Board"] = "un tablón de recompensas",
+    ["Notice Board"] = "un tablón de anuncios" }
 local function Npc(list, kind)
     local id = list and list[1]
     local e = id and (kind == "n" and N or O)[id]
-    return e and e[1]
+    local name = e and e[1]
+    if name and kind == "o" then name = OBJ_ES[name] or name end
+    return name
 end
 local function Giver(q) return Npc(q[6], "n") or Npc(q[7], "o") end
 local function Ender(q) return Npc(q[9], "n") or Npc(q[10], "o") end
@@ -913,6 +919,38 @@ local function Visible(e)
     return keep, other
 end
 
+-- (v1.43.3) "Qué hace falta", explicado según los tipos de la cadena
+local NEED = {
+    { "Banda", "Se hace en banda: hace falta un grupo de banda." },
+    { "Heroica", "Se hace en una mazmorra en dificultad heroica." },
+    { "Mazmorra", "Se hace en una mazmorra, con un grupo de 5." },
+    { "Élite", "Hay enemigos de élite: conviene ir en grupo." },
+    { "JcJ", "Es de JcJ (contra jugadores)." },
+    { "Escolta", "Hay que escoltar a alguien: no te alejes." },
+    { "Semanal", "Se puede repetir una vez por semana." },
+    { "Diaria", "Se puede repetir una vez por día." },
+}
+local function NeedText(chain, single)
+    local found = {}
+    for _, id in ipairs(chain) do
+        local tg = Tag(id):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        for _, n in ipairs(NEED) do if tg:find(n[1], 1, true) then found[n[1]] = true end end
+    end
+    local out = {}
+    for _, n in ipairs(NEED) do
+        if found[n[1]] then
+            local t = n[2]
+            if not single and n[1] ~= "Diaria" and n[1] ~= "Semanal" then t = "Algunos pasos: " .. t:sub(1, 1):lower() .. t:sub(2) end
+            out[#out + 1] = t
+        end
+    end
+    if found.Banda then
+        for i = #out, 1, -1 do if out[i]:find("élite", 1, true) then table.remove(out, i) end end
+    end
+    if #out == 0 then return nil end
+    return table.concat(out, "|n")
+end
+
 local STATUS_TEXT = { done = "Hecha", log = "En tu registro", turn = "Lista para entregar", avail = "Para tomar ahora" }
 local STATUS_COLOR = { done = GREEN, avail = GOLD, log = GOLD, turn = GOLD }
 
@@ -1360,7 +1398,40 @@ local function DrawGuidePage()
         elseif not nextId and (code == "log" or code == "turn") then nextId = id
         elseif not availId and code == "avail" then availId = id end
     end
+    -- (v1.43.3) La base a veces pide de más (por ejemplo, los tres carteles de
+    -- "Se busca" antes de "A Caída del Dragón", y alcanza con uno): si ya hiciste
+    -- o tenés un paso, lo que quedó sin hacer antes de él no hacía falta y pasa
+    -- a "Opcional" (no cuenta para el avance ni para "la que sigue").
+    local optional, inSet = {}, {}
+    for _, id in ipairs(chain) do inSet[id] = true end
+    for _, id in ipairs(chain) do
+        local c0 = codes[id][1]
+        if c0 == "done" or c0 == "log" or c0 == "turn" then
+            local stack, seen = { id }, {}
+            while #stack > 0 do
+                local cur = table.remove(stack)
+                for _, p in ipairs(G.pre[cur] or {}) do
+                    if inSet[p] and not seen[p] then
+                        seen[p] = true
+                        if codes[p][1] ~= "done" then optional[p] = true end
+                        stack[#stack + 1] = p
+                    end
+                end
+            end
+        end
+    end
+    if nextId and optional[nextId] then nextId = nil end
+    if not nextId then
+        availId = nil
+        for _, id in ipairs(chain) do
+            local c0 = codes[id][1]
+            if not optional[id] and (c0 == "log" or c0 == "turn") then nextId = id; break end
+            if not optional[id] and c0 == "avail" and not availId then availId = id end
+        end
+    end
     nextId = nextId or availId
+    local nOpt = 0
+    for _ in pairs(optional) do nOpt = nOpt + 1 end
     local icon = EntryIcon(e)
     local ib = ui.itemBtn
     ib:SetParent(ui.page.child)
@@ -1401,7 +1472,7 @@ local function DrawGuidePage()
         local pt = PText(13, GREEN, 160)
         pt:SetJustifyH("RIGHT")
         pt:SetPoint("TOPRIGHT", ui.page.child, "TOPRIGHT", 0, -6)
-        pt:SetText(format("%d de %d pasos", nDone, #chain))
+        pt:SetText(format("%d de %d pasos", nDone, #chain - nOpt))
         local bar = Card()
         bar:SetPoint("TOPRIGHT", ui.page.child, "TOPRIGHT", 0, -26)
         bar:SetWidth(160); bar:SetHeight(12)
@@ -1416,7 +1487,7 @@ local function DrawGuidePage()
         fill:ClearAllPoints()
         fill:SetPoint("LEFT", bar, "LEFT", 2, 0)
         fill:SetHeight(8)
-        fill:SetWidth(max(1, 156 * nDone / #chain))
+        fill:SetWidth(max(1, 156 * min(1, nDone / max(1, #chain - nOpt))))
         if nDone > 0 then fill:Show() else fill:Hide() end
     end
     y = y + max(48, 8 + t:GetHeight() + st:GetHeight()) + 12
@@ -1445,10 +1516,7 @@ local function DrawGuidePage()
         cards[#cards + 1] = { single and "Dónde" or "Cómo empieza", how }
     end
     local need = e.off or e.note
-    if not need and first then
-        local tg = Tag(chain[1]):gsub("^ · ", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-        if tg ~= "" then need = "Es de tipo " .. tg .. "." end
-    end
+    if not need and first then need = NeedText(chain, single) end
     if need then cards[#cards + 1] = { e.off and "No se puede hacer" or "Qué hace falta", need } end
     y = CardRow(y, cards)
 
@@ -1497,6 +1565,7 @@ local function DrawGuidePage()
             local line
             if id == nextId then line = "|cff8a5a00La que sigue · " .. (STATUS_TEXT[code] or "") .. "|r"
             elseif code == "done" then line = "Hecha"
+            elseif optional[id] then line = "Opcional: no hacía falta para seguir"
             else
                 local z = ZoneOf(q)
                 line = (z or "") .. Tag(id)

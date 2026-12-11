@@ -671,7 +671,12 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 **v1.43.2** (el usuario, con capturas de "El honor es para los blandengues": la Guía decía que estaba en el paso 25, "Oportunidad", y Mis misiones "paso 30 de 30" con la barra toda verde, como si la hubiera terminado):
 - Las previas de una cadena: del campo 15 ("pide una de estas") se toma una sola (la que hiciste, o la primera que es para vos), no todas; también la anterior por "siguiente" (`G.prevn`). Así no se meten ramas que no hacen falta, como "Oportunidad".
 - "La que sigue" es la que estás haciendo (en tu registro o lista para entregar); si no tenés ninguna, la primera que podés tomar.
-- La barra de "Es parte de" muestra los 20 pasos alrededor del tuyo (antes, los primeros 20: el tuyo, el 30, no se veía) y dice "(la última)" si es el último paso. Simulador: `qg.py` imita la API del registro con misiones de ejemplo y dibuja las dos pestañas.
+- La barra de "Es parte de" muestra los 20 pasos alrededor del tuyo (antes, los primeros 20: el tuyo, el 30, no se veía) y dice "(la última)" si es el último paso.
+
+**v1.43.3** (el usuario, con captura de "Sarathstra, Plaga del norte": los pasos 1 y 2, "Se busca: Magister Keldonus" y "Gigantauro", salían sin hacer y como "la que sigue", aunque ya había hecho el 4 y tenía el 5; "La da: Wanted!."; "Es de tipo Élite."):
+- La base de Questie pide los tres carteles antes de "A Caída del Dragón" y alcanza con uno. Regla general: si hiciste o tenés un paso, lo que quedó sin hacer antes de él (sus previas dentro de la cadena) pasa a "Opcional: no hacía falta para seguir"; no cuenta en "N de M pasos" ni puede ser "la que sigue".
+- Objetos en inglés que dan misiones: "Wanted!"/"Wanted Poster" → "un cartel de Se busca" (y tablones), tabla `OBJ_ES`.
+- "Qué hace falta" explicado según los tipos de la cadena (banda, heroica, mazmorra, élite, JcJ, escolta, diaria, semanal); en una cadena, "Algunos pasos: ...". Simulador: `qg.py` imita la API del registro con misiones de ejemplo y dibuja las dos pestañas.
 
 | Función de Questie | Estado |
 |---|---|
