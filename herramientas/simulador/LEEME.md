@@ -1,0 +1,11 @@
+# Simulador del mapa de misiones
+
+Corre `ForeverHUD/UI/WorldMap.lua` y `ForeverHUD/UI/QuestPins.lua` fuera del juego (Lua 5.1 con `lupa`) con un
+WoW 3.3.5 de mentira (`stub.lua`, `world.lua`) y dibuja la ventana en PNG para revisar.
+
+- Requisitos: `pip install lupa pillow` (lupa con Lua 5.1: `import lupa.lua51`).
+- `python3 b.py`: prueba general (misiones, tooltips, minimapa, globales nuevos).
+- `g.py` pestañas (zona, buscar, diario), `l.py` Lugares, `r.py` Recolección, `z.py` zoom, `perf.py` tirones.
+- En un script: `from t1 import *`, después `L.execute('...lua...')` y `draw('/tmp/x.png', crop=(340,70,1580,960))`.
+- `mapa.jpg` es un dibujo de referencia de Corona de Hielo (no es el arte del juego).
+- No dibuja recortes (ScrollFrame), líneas ni texturas reales: eso se prueba en el juego.
