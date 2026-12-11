@@ -1272,6 +1272,7 @@ local function ForMe(q)
     MyBits()
     return not (q[4] and q[4] ~= 0 and band(q[4], raceBit) == 0) and not (q[5] and q[5] ~= 0 and band(q[5], classBit) == 0)
 end
+T.ForMe = ForMe -- (v1.42.0) para la guía del registro
 local function Repeats(q) return q[19] or (q[21] and q[21].flags and (band(q[21].flags, 4096) > 0 or band(q[21].flags, 32768) > 0)) end
 
 -- En qué estado está cualquier misión: log, turn, done, avail, lock (falta algo
@@ -3770,4 +3771,30 @@ function F:ConfigPages()
         C:Text(p, 0, y, "|cff999999Datos: ForeverHUD_Quests (de Questie-335, GPLv3, en español). " ..
             "En un servidor privado puede haber misiones que no coincidan.|r")
     end }, X.Page }
+end
+
+---------------------------------------------------------------------------
+-- Para la guía del registro de misiones (QuestGuide.lua, v1.42.0)
+---------------------------------------------------------------------------
+do
+    H.QuestAPI = {
+        Data = function() return Data() end,
+        Status = function(id) return T.Status(id) end,
+        ForMe = function(q) return T.ForMe(q) end,
+        Done = function(id) return done[id] and true or false end,
+        InLog = function(id) return log[id] and true or false end,
+        Tag = function(id, dark) return T.Tag(id, dark) end,
+        -- Lleva el mapa del addon a la misión (como la pestaña Buscar)
+        Show = function(id)
+            if not Data() then return end
+            if not (H.db.worldmap and H.db.worldmap.single) then
+                H:Print("para ver la misión en el mapa, prendé la opción del mapa en una sola ventana (/fhud).")
+                return
+            end
+            if not WorldMapFrame:IsShown() then ToggleFrame(WorldMapFrame) end
+            if not ui then return end
+            T.Set("find")
+            T.Pick("quest", id)
+        end,
+    }
 end

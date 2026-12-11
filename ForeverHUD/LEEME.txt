@@ -1,4 +1,4 @@
-ForeverHUD v1.41.1 - WotLK 3.3.5a
+ForeverHUD v1.42.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -76,6 +76,17 @@ INTERFAZ
   ve uno cada tanto; al acercar el mapa aparecen todos. En el minimapa,
   con Buscar minerales / hierbas prendido, ese tipo lo muestra el juego
   (solo los que estan); lo que juntaste hace menos de 5 min no aparece.
+- Guia de misiones (registro de misiones, tecla L; nuevo en 1.42.0): abajo de
+  tus misiones esta la seccion "Guia" (clic para abrirla o cerrarla), con
+  buscador y categorias plegables: Legendarios, Misiones de clase (la tuya
+  abierta y las de las otras clases), Accesos a bandas, Monturas por mision,
+  Cadenas largas por zona, Reputaciones, Eventos y festividades, Diarias y
+  semanales y Profesiones. Clic en una entrada: a la derecha se ve su pagina
+  (que es, quien la puede hacer, como empieza y la cadena paso a paso con lo
+  hecho, la que sigue y lo que falta, con zona, PNJ y tipo). Clic en un paso:
+  su detalle; clic derecho o "Ver en el mapa": la lleva al mapa del addon.
+  Al elegir una mision tuya vuelve el detalle de Blizzard.
+  Archivo nuevo: despues de copiar, cerrar el juego y volver a abrirlo.
 - Zoom del mapa: rueda del mouse (acerca hacia el cursor), botones + y -
   arriba a la derecha del mapa; acercado, se arrastra para moverse.
 - Misiones (ayudas): aceptar y entregar solo (Mayus al hablar: esa vez no),
