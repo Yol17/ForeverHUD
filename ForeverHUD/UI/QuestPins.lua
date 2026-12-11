@@ -2032,12 +2032,12 @@ end
 local function Route(out, path, strong, name)
     local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
     local k = H.Map.K and H.Map.K() or 1
-    local col = strong and { 1, 0.32, 0.22, 1 } or { 1, 0.9, 0.62, 0.75 }
+    local col = strong and { 1, 0.3, 0.2, 0.95 } or { 1, 0.86, 0.45, 0.8 }
     local dist, nextArrow = 0, 40 * k
     local lines = { strong and "Camina por la línea roja; las flechas dicen hacia dónde." or "Camina por acá." }
     for i = 1, #path - 3, 2 do
         local x1, y1, x2, y2 = path[i] / 1000, path[i + 1] / 1000, path[i + 2] / 1000, path[i + 3] / 1000
-        out[#out + 1] = { line = { x1, y1, x2, y2 }, width = strong and 5 or 3.5, color = col }
+        out[#out + 1] = { line = { x1, y1, x2, y2 }, width = strong and 3 or 2, color = col }
         local dx, dy = (x2 - x1) * w, (y2 - y1) * h
         local len = sqrt(dx * dx + dy * dy)
         dist = dist + len

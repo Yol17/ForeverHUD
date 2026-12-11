@@ -70,7 +70,7 @@ end
 -- Líneas (rutas): textura de las rutas de vuelo de Blizzard, con DrawRouteLine
 -- de TaxiFrame.lua
 local lines, lineUsed = {}, 0
-local LINE_TEX = "Interface\\TaxiFrame\\UI-Taxi-Line"
+local LINE_TEX = "Interface\\AddOns\\ForeverHUD\\Media\\Line" -- franja blanca (v1.39.2: la de los vuelos se veía punteada)
 
 local function NewPin()
     local b = CreateFrame("Button", nil, layer)
@@ -642,9 +642,10 @@ local function ApplyZoom()
     local m = 1 - 1 / Z.z
     Z.ox = max(0, min(m, Z.ox))
     Z.oy = max(0, min(m, Z.oy))
-    local rx, ry = clip:GetHorizontalScrollRange() or 0, clip:GetVerticalScrollRange() or 0
-    clip:SetHorizontalScroll(m > 0 and rx * Z.ox / m or 0)
-    clip:SetVerticalScroll(m > 0 and ry * Z.oy / m or 0)
+    -- (v1.39.2) el desplazamiento va en unidades del marco de adentro (sin el
+    -- zoom); el rango que da el juego viene con el zoom: no se usa
+    clip:SetHorizontalScroll(Z.ox * zc:GetWidth())
+    clip:SetVerticalScroll(Z.oy * zc:GetHeight())
     if zoomBox then
         if Z.z > 1 then zoomBox.out:Enable() else zoomBox.out:Disable() end
         if Z.z < MAXZ then zoomBox.into:Enable() else zoomBox.into:Disable() end
