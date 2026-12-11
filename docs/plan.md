@@ -805,7 +805,7 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 | 11 | Rastreador de auras y HUD de las demás clases | Medio por clase | El motor primero; después cada clase con su lista |
 | 12 | Pulido, perfiles y correcciones de marcas de mapas | Continuo | — |
 | 13 | Boss mod propio para WotLK (reemplaza a DBM) | Grande | Cuando haya tiempo; mientras tanto, DBM por separado |
-| 14 | Bolsas y banco unificados (**hecho, v1.44.0**, falta probar; ver "Etapa 14") | Grande | Reemplaza una parte importante de la UI |
+| 14 | Bolsas y banco unificados (**hecho y probado, v1.44.0 a v1.44.2**; ver "Etapa 14") | Grande | Reemplaza una parte importante de la UI |
 
 ## Decisiones (03/12/2026)
 
