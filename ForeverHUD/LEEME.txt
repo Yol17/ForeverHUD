@@ -1,4 +1,4 @@
-ForeverHUD v1.43.0 - WotLK 3.3.5a
+ForeverHUD v1.43.1 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -82,8 +82,8 @@ INTERFAZ
   falta); a la derecha, objetivos, recompensa, descripcion y "Es parte de
   ...: paso N de M" con el boton "Ver en la Guia". Abajo: Abandonar,
   Compartir y Seguir. Clic en una zona: la pliega.
-  Guia: Legendarios, Misiones de clase (la tuya abierta y las de las otras
-  clases), Accesos a bandas, Monturas por mision, Cadenas largas por zona,
+  Guia: Legendarios, Misiones de clase (de cada clase: "de la clase", las del
+  instructor y la historia de la clase, y "equipo y bandas"), Accesos a bandas, Monturas por mision, Cadenas largas por zona,
   Reputaciones, Eventos y festividades, Diarias y semanales y Profesiones,
   con buscador. Cada entrada tiene su pagina: quien la puede hacer, como
   empieza, que hace falta y la cadena en dos columnas (hechas, la que sigue

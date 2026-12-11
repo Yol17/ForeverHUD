@@ -88,6 +88,20 @@ ForeverHUDQuestLogFind:SetText("cantera"); ForeverHUDQuestLogFind:Fire("OnTextCh
 ''')
 draw('/tmp/qg7.png')
 L.execute('''
+ForeverHUDQuestLogFind:SetText("brecha"); ForeverHUDQuestLogFind:Fire("OnTextChanged"); for i = 1, 3 do Tick(.2) end
+FIND("Una vez más en la brecha"):Click(); print("resultados brecha ok")
+''')
+draw('/tmp/qg8.png')
+L.execute('''
+ForeverHUDQuestLogFind:SetText(""); ForeverHUDQuestLogFind:Fire("OnTextChanged"); for i = 1, 3 do Tick(.2) end
+FIND("Misiones de clase"):Click()
+local n = 0
+for _, f in ipairs(ALL) do if f.kind == "FontString" and f:IsVisible() and type(f.text) == "string" and f.text:find("equipo y bandas") then n = n + 1 end end
+print("grupos de equipo visibles", n)
+FIND("Pícaro: equipo y bandas"):Click()
+''')
+draw('/tmp/qg9.png')
+L.execute('''
 QuestLogFrame:Hide(); SEL = 2; QuestLogFrame:Show()  -- L otra vez: cierra
 print("ventana tras L", ForeverHUDQuestLog:IsShown())
 print("NUEVOS"); local t = {} for k in pairs(NG) do t[#t+1]=k end table.sort(t) print(table.concat(t, " "))

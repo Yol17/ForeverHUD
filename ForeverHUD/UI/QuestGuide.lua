@@ -238,14 +238,34 @@ end
 local function Chain(e)
     if e.chain then return e.chain, e.other end
     Graph()
+    local opens
     local function build(cls)
+        opens = nil
         local function ok(id) local q = Q[id]; return Fits(q, cls) and (e.rep or not Repeats(q)) end
         local set = {}
         if e.quest then
+            -- (v1.43.1) antes se juntaba todo lo que se abría después (una zona
+            -- entera, como Corona de Hielo, salía como "cadena" de 91 pasos).
+            -- Ahora: las previas que pide de verdad, y hacia adelante solo
+            -- mientras se abra una sola misión; donde se abren varias, se corta
+            -- y se avisa ("Después se abren ...").
             if Q[e.quest] then
                 set[e.quest] = true
                 Walk(e.quest, "pre", ok, set)
-                Walk(e.quest, "fwd", ok, set)
+                local cur = e.quest
+                for _ = 1, LIMIT do
+                    local kids, seen = {}, {}
+                    for _, nx in ipairs(G.fwd[cur] or {}) do
+                        if not seen[nx] and not set[nx] and ok(nx) then seen[nx] = true; kids[#kids + 1] = nx end
+                    end
+                    if #kids == 1 then
+                        cur = kids[1]
+                        set[cur] = true
+                    else
+                        if #kids > 1 then opens = kids end
+                        break
+                    end
+                end
             end
         else
             local up = {}
@@ -272,7 +292,7 @@ local function Chain(e)
     local set = build(e.cls)
     local other = false
     if not next(set) then set = build(ALL_CLASSES); other = true end
-    e.chain, e.other = Order(set), other and not e.cls
+    e.chain, e.other, e.opens = Order(set), other and not e.cls, opens
     return e.chain, e.other
 end
 
@@ -281,13 +301,23 @@ end
 ---------------------------------------------------------------------------
 local groupsOf = {}
 
--- Entradas de un conjunto: una por cada misión que no depende de otra del conjunto
-local function Roots(set, cls, rep)
-    local out = {}
+-- (v1.43.1) todas las misiones del conjunto (no solo la primera de cada cadena),
+-- por nivel; las que tienen el mismo nombre (versiones por facción) una vez
+local function All(set, cls, rep)
+    local out, seen = {}, {}
     for id in pairs(set) do
-        local root = true
-        for _, p in ipairs(G.pre[id] or {}) do if set[p] then root = false; break end end
-        if root then out[#out + 1] = { name = Q[id][1], quest = id, cls = cls, rep = rep, level = Q[id][2] } end
+        local q = Q[id]
+        local k = q[1] .. "|" .. (q[2] or 0)
+        if not seen[k] or id < seen[k].quest then
+            if seen[k] then seen[k].quest = id
+            else
+                -- nivel 0 o -1 (la misión sube con vos): se ordena por el nivel desde el que se toma
+                local lv = (q[2] and q[2] > 0) and q[2] or q[3]
+                local e = { name = q[1], quest = id, cls = cls, rep = rep, level = lv }
+                seen[k] = e
+                out[#out + 1] = e
+            end
+        end
     end
     tsort(out, function(a, b)
         if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
@@ -302,16 +332,40 @@ local function SortGroups(list)
 end
 
 local BUILD = {}
+-- (v1.43.1) "De la clase": las de la categoría de clase de Questie (instructor e
+-- historia de la clase) y las de nivel bajo solo para esa clase. "Equipo y
+-- bandas": las otras que puede tomar solo esa clase (o dos), como las de
+-- Naxxramas, Ahn'Qiraj o Zul'Gurub. Las que son "para todas menos una" (una
+-- versión para el Caballero de la Muerte y otra para el resto) no son de clase.
+local CLASS_SORT = { WARRIOR = -81, PALADIN = -141, HUNTER = -261, ROGUE = -162, PRIEST = -262, DEATHKNIGHT = -372,
+    SHAMAN = -82, MAGE = -161, WARLOCK = -61, DRUID = -263 }
+local function Classes(mask)
+    local n = 0
+    for _, b in pairs(CLASS_BIT) do if band(mask, b) > 0 then n = n + 1 end end
+    return n
+end
 BUILD.class = function()
     local out = {}
     for _, tok in ipairs(CLASSES) do
-        local cb, set = CLASS_BIT[tok], {}
+        local cb, sort, own, gear = CLASS_BIT[tok], CLASS_SORT[tok], {}, {}
         for id, q in pairs(Q) do
-            if q[5] and q[5] ~= 0 and band(q[5], cb) > 0 and RaceOK(q) and Starts(q) then set[id] = true end
+            if RaceOK(q) and Starts(q) then
+                local m = q[5] or 0
+                if q[17] == sort and (m == 0 or band(m, cb) > 0) then
+                    own[id] = true
+                elseif m ~= 0 and band(m, cb) > 0 and Classes(m) <= 2 then
+                    if Classes(m) == 1 and (q[2] or 0) > 0 and q[2] < 60 then own[id] = true else gear[id] = true end
+                end
+            end
         end
-        local g = { key = tok, name = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[tok]) or CLASS_ES[tok],
-            entries = Roots(set, cb) }
-        if tok == myToken then tinsert(out, 1, g) else out[#out + 1] = g end
+        local name = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[tok]) or CLASS_ES[tok]
+        local g1 = { key = tok, name = name, entries = All(own, cb) }
+        local g2 = { key = tok .. "-gear", name = name .. ": equipo y bandas", entries = All(gear, cb) }
+        if tok == myToken then
+            tinsert(out, 1, g2); tinsert(out, 1, g1)
+        else
+            out[#out + 1] = g1; out[#out + 1] = g2
+        end
     end
     return out
 end
@@ -325,7 +379,7 @@ BUILD.prof = function()
         end
     end
     local out = {}
-    for sk, set in pairs(sets) do out[#out + 1] = { key = tostring(sk), name = SKILLS[sk], entries = Roots(set, nil, true) } end
+    for sk, set in pairs(sets) do out[#out + 1] = { key = tostring(sk), name = SKILLS[sk], entries = All(set, nil, true) } end
     return SortGroups(out)
 end
 BUILD.events = function()
@@ -338,7 +392,7 @@ BUILD.events = function()
     end
     local out = {}
     for _, s in ipairs(EVENT_SORTS) do
-        if sets[s] then out[#out + 1] = { key = tostring(s), name = SORTS[s], entries = Roots(sets[s], nil, true) } end
+        if sets[s] then out[#out + 1] = { key = tostring(s), name = SORTS[s], entries = All(sets[s], nil, true) } end
     end
     return out
 end
@@ -372,7 +426,7 @@ BUILD.rep = function()
         end
     end
     local out = {}
-    for fid, set in pairs(sets) do out[#out + 1] = { key = tostring(fid), name = names[fid], entries = Roots(set, nil, true) } end
+    for fid, set in pairs(sets) do out[#out + 1] = { key = tostring(fid), name = names[fid], entries = All(set, nil, true) } end
     return SortGroups(out)
 end
 BUILD.chains = function()
@@ -383,13 +437,14 @@ BUILD.chains = function()
             local root = true
             for _, p in ipairs(G.pre[id] or {}) do if ok(p) then root = false; break end end
             if root then
-                local n = 0
-                for _ in pairs(Walk(id, "fwd", ok, {})) do n = n + 1 end
-                if n + 1 >= 8 then
+                local e = { name = q[1], quest = id, level = q[2] }
+                local n = #Chain(e)
+                if n >= 6 then
+                    e.size = n
                     local z = ZoneOf(q) or "Otras"
                     byZone[z] = byZone[z] or {}
                     local l = byZone[z]
-                    l[#l + 1] = { name = q[1], quest = id, level = q[2], size = n + 1 }
+                    l[#l + 1] = e
                 end
             end
         end
@@ -431,7 +486,7 @@ end
 local function Search(text)
     local out = {}
     for id, q in pairs(Q) do
-        if q[1] and RaceOK(q) and Starts(q) and Plain(q[1]):find(text, 1, true) then
+        if q[1] and Fits(q) and Starts(q) and Plain(q[1]):find(text, 1, true) then
             out[#out + 1] = { name = q[1], quest = id, level = q[2], rep = true }
         end
     end
@@ -810,6 +865,17 @@ local function Tag(id)
     return inner and (" · " .. inner) or t
 end
 
+-- (v1.43.1) la cadena sin los pasos que no son para vos (la versión de la otra
+-- facción o de otra clase, o una que ya no se puede porque hiciste la otra)
+local function Visible(e)
+    local chain, other = Chain(e)
+    if other or e.cls then return chain, other end
+    local keep = {}
+    for _, id in ipairs(chain) do if API().Status(id) ~= "no" then keep[#keep + 1] = id end end
+    if #keep == 0 then return chain, other end
+    return keep, other
+end
+
 local STATUS_TEXT = { done = "Hecha", log = "En tu registro", turn = "Lista para entregar", avail = "Para tomar ahora" }
 local STATUS_COLOR = { done = GREEN, avail = GOLD, log = GOLD, turn = GOLD }
 
@@ -965,7 +1031,7 @@ local function PartOf(y, qid)
     if not (Q and qid and Q[qid]) then return y end
     local hand = HandOf(qid)
     local e = hand or { quest = qid, name = Q[qid][1] }
-    local chain = Chain(e)
+    local chain = Visible(e)
     if #chain < 2 then return y end
     local pos = 0
     for k, id in ipairs(chain) do if id == qid then pos = k end end
@@ -1144,11 +1210,11 @@ local function EntryLines(e)
     local lines = {}
     local q = e.quest and Q[e.quest]
     if e.hand then
-        local chain = Chain(e)
+        local chain = Visible(e)
         local n = 0
         for _, id in ipairs(chain) do if Done(id) then n = n + 1 end end
         local first = chain[1] and Q[chain[1]]
-        local z = first and ZoneOf(first)
+        local z = first and first[17] and first[17] > 0 and ZoneOf(first) or nil
         if e.off then lines[1] = { e.off, GREY }
         else lines[1] = { (z and (z .. " · ") or "") .. format("%d de %d pasos", n, #chain), INK2 } end
     else
@@ -1156,7 +1222,13 @@ local function EntryLines(e)
         if e.level and e.level > 0 then parts[#parts + 1] = "Nivel " .. e.level end
         local z = q and ZoneOf(q)
         if z then parts[#parts + 1] = z end
-        if e.size then parts[#parts + 1] = e.size .. " pasos" end
+        if e.size then parts[#parts + 1] = e.size .. " pasos"
+        elseif q then
+            local chain = Chain(e)
+            if #chain > 1 then
+                for k, id in ipairs(chain) do if id == e.quest then parts[#parts + 1] = format("paso %d de %d", k, #chain) end end
+            end
+        end
         if e.tag then parts[#parts + 1] = e.tag end
         if q and Done(e.quest) and not e.size then parts[#parts + 1] = "hecha" end
         lines[1] = { table.concat(parts, " · "), INK2 }
@@ -1232,7 +1304,7 @@ local function DrawGuidePage()
         PageEnd(200)
         return
     end
-    local chain, other = Chain(e)
+    local chain, other = Visible(e)
     local first = chain[1] and Q[chain[1]]
     local single = #chain == 1
     local y = 0
@@ -1405,6 +1477,14 @@ local function DrawGuidePage()
             end
         end
         y = max(colY[1], colY[2]) + 8
+    end
+    -- donde se corta la cadena porque se abren varias a la vez
+    if e.opens and #e.opens > 0 then
+        local names = {}
+        for k = 1, min(#e.opens, 8) do names[k] = Q[e.opens[k]][1] end
+        local more = #e.opens > 8 and format(" y %d más", #e.opens - 8) or ""
+        y = CardRow(y, { { format("Después se abren %d misiones", #e.opens),
+            table.concat(names, ", ") .. more .. ". Buscalas en el mapa o por su nombre arriba." } })
     end
 
     -- El paso elegido
