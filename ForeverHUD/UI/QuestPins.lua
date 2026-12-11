@@ -409,10 +409,23 @@ local function Available(id, q, level)
 end
 
 local function Level(q) return (q[2] and q[2] > 0) and q[2] or (UnitLevel("player") or 1) end
+-- Tipo de misión (v1.41.0): mazmorra, banda, élite... { nombre, color en tooltip, color en pergamino }
+T.TAGS = { [1] = { "Élite", "ffd24a", "8a5200" }, [41] = { "JcJ", "d38cff", "5a2a8e" }, [62] = { "Banda", "ff8040", "a3330e" },
+    [81] = { "Mazmorra", "6fb6ff", "1f4f9e" }, [82] = { "Evento", "7fe07f", "1d6b1d" }, [83] = { "Legendaria", "ff9b30", "8a4a00" },
+    [84] = { "Escolta", "a0e0ff", "2a6a8a" }, [85] = { "Heroica", "d38cff", "5a2a8e" }, [88] = { "Banda (10)", "ff8040", "a3330e" },
+    [89] = { "Banda (25)", "ff8040", "a3330e" } }
+-- " (Mazmorra)" con color; dark: para el pergamino de la lista
+T.Tag = function(qid, dark)
+    local t = ForeverHUDQuestsDB and ForeverHUDQuestsDB.tags and ForeverHUDQuestsDB.tags[qid]
+    local d = t and T.TAGS[t]
+    if not d then return "" end
+    return format(" |cff%s(%s)|r", dark and d[3] or d[2], d[1])
+end
+
 local function QuestLine(qid)
     local q = Q[qid]
     if not q then return "?" end
-    return format("|cffffd100[%s]|r %s", Level(q), q[1] or "?")
+    return format("|cffffd100[%s]|r %s", Level(q), q[1] or "?") .. T.Tag(qid)
 end
 
 ---------------------------------------------------------------------------
@@ -730,7 +743,7 @@ end
 local function DotTip(e, p)
     return function(tt)
         tt:SetText(p[3], 1, 0.82, 0)
-        tt:AddLine(format("[%d] %s", Level(Q[e.id]), e.st.title), e.color[1], e.color[2], e.color[3])
+        tt:AddLine(format("[%d] %s", Level(Q[e.id]), e.st.title) .. T.Tag(e.id), e.color[1], e.color[2], e.color[3])
         if p[4] then tt:AddLine(p[4][1], 1, 1, 1) end
         X.PartyLines(tt, e.id, p[4])
     end
@@ -738,7 +751,7 @@ end
 
 local function NumTip(e)
     return function(tt)
-        tt:SetText(format("[%d] %s", Level(Q[e.id]), e.st.title), e.color[1], e.color[2], e.color[3])
+        tt:SetText(format("[%d] %s", Level(Q[e.id]), e.st.title) .. T.Tag(e.id), e.color[1], e.color[2], e.color[3])
         for _, b in ipairs(e.st.boards) do
             if b[2] then tt:AddLine(b[1], 0.5, 0.5, 0.5) else tt:AddLine(b[1], 1, 1, 1) end
         end
@@ -1055,7 +1068,7 @@ local function DrawList()
             r.tip = nil
             r.onClick = function() H:Sound("igMainMenuOptionCheckBoxOn"); Select(e.id) end
             pos[e.id] = y
-            y = FillRow(r, y, not selAvail and selId == e.id, format("[%d] %s", Level(Q[e.id]), e.st.title), lines)
+            y = FillRow(r, y, not selAvail and selId == e.id, format("[%d] %s", Level(Q[e.id]), e.st.title) .. T.Tag(e.id, true), lines)
         end
     end
 
@@ -1078,7 +1091,7 @@ local function DrawList()
                 if st.complete then r.icon:SetVertexColor(1, 1, 1) else r.icon:SetVertexColor(0.6, 0.6, 0.6) end
                 r.num:SetText(""); r.tip = nil
                 r.onClick = function() GoTo(qid) end
-                y = FillRow(r, y, false, format("[%d] %s", st.level or 0, st.title),
+                y = FillRow(r, y, false, format("[%d] %s", st.level or 0, st.title) .. T.Tag(qid, true),
                     { { (st.zone or "") .. (st.complete and " · lista para entregar" or ""), st.complete and GREEN or INK2 } })
             end
         end
@@ -1123,7 +1136,7 @@ local function DrawList()
                     Select(v.id, true)
                 end
                 pos[v.id] = y
-                y = FillRow(r, y, selAvail and selId == v.id, format("[%d] %s", Level(Q[v.id]), Q[v.id][1]),
+                y = FillRow(r, y, selAvail and selId == v.id, format("[%d] %s", Level(Q[v.id]), Q[v.id][1]) .. T.Tag(v.id, true),
                     { { v.who .. " · " .. Coords({ g.x, g.y }) .. (v.rep and " · repetible" or "") } })
             end
             if #g.quests == 1 then
@@ -1482,7 +1495,7 @@ local function QuestRow(L, id, code, line)
     QuestIcon(r, id, code)
     r.onClick = function() T.Pick("quest", id) end
     if Q[id][20] then r.tip = function(tt) tt:SetText(QuestLine(id), 1, 1, 1); Wrap(tt, Q[id][20]) end end
-    L.y = FillRow(r, L.y, IsOther("quest", id), format("[%d] %s", Level(Q[id]), Q[id][1]), line and { { line } } or {})
+    L.y = FillRow(r, L.y, IsOther("quest", id), format("[%d] %s", Level(Q[id]), Q[id][1]) .. T.Tag(id, true), line and { { line } } or {})
 end
 
 -- Toda la zona ---------------------------------------------------------------
@@ -2730,7 +2743,8 @@ local function DrawDetail()
         ui.title:SetFont(H.FONT, size)
         if ui.title:GetStringWidth() <= 314 then break end
     end
-    ui.meta:SetText(format("Nivel %d · %s", Level(q), st and (st.complete and "Lista para entregar" or "En tu registro") or
+    local tg = ForeverHUDQuestsDB.tags and T.TAGS[ForeverHUDQuestsDB.tags[selId] or 0]
+    ui.meta:SetText(format("Nivel %d · %s%s", Level(q), tg and format("|cff%s%s|r · ", tg[3], tg[1]) or "", st and (st.complete and "Lista para entregar" or "En tu registro") or
         code == "done" and ("Ya la hiciste" .. (T.When(selId) and " (" .. T.When(selId) .. ")" or "")) or
         code == "lock" and "Todavía no se puede tomar" or code == "no" and "No la podés tomar" or "Para tomar"))
     local parts = {}
@@ -2996,7 +3010,7 @@ local function AddQuestLines(tt, list)
             if t and title and t:find(title, 1, true) then dup = true; break end
         end
         if title and not dup then
-            tt:AddLine(format("[%d] %s", Level(Q[v[1]]), title), 1, 0.82, 0)
+            tt:AddLine(format("[%d] %s", Level(Q[v[1]]), title) .. T.Tag(v[1]), 1, 0.82, 0)
             if v[2] then tt:AddLine("   " .. v[2][1], 1, 1, 1) end
             X.PartyLines(tt, v[1], v[2])
             added = true

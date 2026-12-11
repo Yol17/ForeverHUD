@@ -617,6 +617,15 @@ do
     table.sort(ks)
     for _, k in ipairs(ks) do f:write("[", k, "]=", S(names[k]), ",") end
 end
+f:write("}\n-- Tipo de misión (v1.41.0): 1 élite, 41 JcJ, 62 banda, 81 mazmorra, 82 evento, 83 legendaria,\n-- 84 escolta, 85 heroica, 88 banda de 10, 89 banda de 25\nForeverHUDQuestsDB.tags = {")
+do
+    load("Compat/QuestTag.lua")
+    local qt = rawget(QuestieCompat, "QuestTag") or {}
+    for _, id in ipairs(sorted(quests)) do
+        local t = qt[id]
+        if type(t) == "number" and t > 0 then f:write("[", id, "]=", t, ",") end
+    end
+end
 f:write("}\n-- Nombre de facción (esES) -> número\nForeverHUDQuestsDB.factions = {")
 do
     load("Compat/FactionId.lua")
