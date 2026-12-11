@@ -2341,9 +2341,35 @@ T.Gather = function()
 end
 
 -- Minimapa: se suman a la lista de QuestPins (MiniBuild)
+-- (v1.40.2) El addon no puede saber si una veta o una hierba está de verdad
+-- (eso solo lo ve el rastreo del juego). Entonces, en el minimapa: si tenés
+-- prendido Buscar minerales / Buscar hierbas / Buscar tesoros / pesca, los de
+-- ese tipo los muestra solo el juego (los reales); y lo que juntaste hace
+-- menos de 5 minutos no aparece (todavía no reapareció).
+local RECENT = 300
+local function Tracked()
+    local t = {}
+    for i = 1, (GetNumTrackingTypes and GetNumTrackingTypes() or 0) do
+        local name, tex, active = GetTrackingInfo(i)
+        if active then
+            local s = ((tex or "") .. " " .. (name or "")):lower()
+            if s:find("earthquake") or s:find("mineral") then t[1] = true end
+            if s:find("flower") or s:find("hierba") or s:find("herb") then t[2] = true end
+            if s:find("treasure") or s:find("tesoro") then t[3] = true end
+            if s:find("fish") or s:find("pesca") or s:find("peces") then t[4] = true end
+        end
+    end
+    return t
+end
 T.MiniGather = function(add, key)
     if not Opt().minimap or not GD() then return end
-    for _, s in ipairs(Spots(key) or {}) do add(s.x / 1000, s.y / 1000, 9, TypeIcon(s.types[1]), nil, SpotTip(s)) end
+    local tr, now, g = Tracked(), time(), GD()
+    for _, s in ipairs(Spots(key) or {}) do
+        local kind = g.types[s.types[1]][1]
+        if not tr[kind] and not (s.last and now - s.last < RECENT) then
+            add(s.x / 1000, s.y / 1000, 9, TypeIcon(s.types[1]), nil, SpotTip(s))
+        end
+    end
 end
 
 local function Changed()
@@ -2359,6 +2385,7 @@ T.GatherEvent = function(e, a1, a2)
     local g = GD()
     if not g then return end
     if e == "SKILL_LINES_CHANGED" then T.GatherSkills(); Changed(); return end
+    if e == "MINIMAP_UPDATE_TRACKING" then if T.MiniDirty then T.MiniDirty() end; return end
     if e == "UNIT_SPELLCAST_SUCCEEDED" then
         if a1 ~= "player" then return end
         if not CAST[1] then
@@ -2396,12 +2423,14 @@ T.GatherEvent = function(e, a1, a2)
             m[4], m[5] = m[4] + 1, time()
             T.gatherRev = (T.gatherRev or 0) + 1
             Changed()
+            H:After(RECENT + 2, function() if T.MiniDirty then T.MiniDirty() end end)
             return
         end
     end
     l[#l + 1] = { best, x, y, 1, time() }
     T.gatherRev = (T.gatherRev or 0) + 1
     Changed()
+    H:After(RECENT + 2, function() if T.MiniDirty then T.MiniDirty() end end)
 end
 
 -- Botón "Recolección" y su menú ------------------------------------------------------
@@ -2512,6 +2541,17 @@ T.OpenGather = function()
     row("Solo lo que puedo juntar (según tu profesión)", o.only, function(v) o.only = v end, nil, true)
     row("Anotar lo que junto (se suma a la base)", o.record, function(v) o.record = v end)
     row("También en el minimapa", o.minimap, function(v) o.minimap = v end)
+    nh = nh + 1
+    local note = Head(nh, "")
+    note:SetFont(H.FONT, 10)
+    note:SetTextColor(0.7, 0.7, 0.7)
+    note:SetWidth(256)
+    note:SetJustifyH("LEFT")
+    note:SetText("En el minimapa, con Buscar minerales o Buscar hierbas prendido, ese tipo lo muestra el juego: solo los que están de verdad.")
+    note:ClearAllPoints()
+    note:SetPoint("TOPLEFT", menu, "TOPLEFT", 12, -y - 4)
+    note:Show()
+    y = y + 30
     menu:SetHeight(y + 10)
     menu.catch:SetFrameStrata("FULLSCREEN")
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -3561,7 +3601,7 @@ function F:Create()
     H.Map:Register("places", "Lugares: vuelos, posadas, buzones, vendedores, instructores", T.Places)
     H.Map:Register("gather", "Recolección: minerales, hierbas, cofres y bancos de peces", T.Gather)
     local gev = CreateFrame("Frame")
-    for _, e in ipairs({ "UNIT_SPELLCAST_SUCCEEDED", "LOOT_OPENED", "SKILL_LINES_CHANGED" }) do gev:RegisterEvent(e) end
+    for _, e in ipairs({ "UNIT_SPELLCAST_SUCCEEDED", "LOOT_OPENED", "SKILL_LINES_CHANGED", "MINIMAP_UPDATE_TRACKING" }) do gev:RegisterEvent(e) end
     gev:SetScript("OnEvent", Safe("recolección", function(_, e, a1, a2) T.GatherEvent(e, a1, a2) end))
 
     local ev = CreateFrame("Frame")

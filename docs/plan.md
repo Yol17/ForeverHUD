@@ -638,6 +638,8 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 
 - **v1.40.1** (captura de Corona de Hielo: el mapa tapado de íconos de saronita): íconos de 9 px y uno cada ~14 px de pantalla (primero los que juntaste); con zoom aparecen los demás (x1: ~100 de 323, x4: casi todos).
 
+- **v1.40.2** (el usuario: "que en el minimapa solo aparezca si realmente está"): ningún addon de 3.3.5 puede saber si una veta está de verdad (solo el rastreo del juego). En el minimapa: los tipos con su rastreo prendido (`GetTrackingInfo`: minerales, hierbas, tesoros, pesca) no se dibujan, así quedan solo los reales del juego; lo juntado hace menos de 5 min no aparece. `MINIMAP_UPDATE_TRACKING` rearma el minimapa.
+
 | Función de Questie | Estado |
 |---|---|
 | !, ?, objetivos, repetibles, nivel bajo, esconder una misión, Mayús para más datos, cadena | hecho, v1.36.0 |
