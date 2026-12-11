@@ -60,6 +60,18 @@ local function Tooltip()
     return WorldMapTooltip or GameTooltip
 end
 
+-- Cuánto hay que agrandar algo puesto en el mapa para que se vea del mismo
+-- tamaño en pantalla, con cualquier escala o zoom (v1.39.1)
+function M.K()
+    local a = WorldMapButton:GetEffectiveScale()
+    return a > 0 and WorldMapFrame:GetEffectiveScale() / a or 1
+end
+
+-- Líneas (rutas): textura de las rutas de vuelo de Blizzard, con DrawRouteLine
+-- de TaxiFrame.lua
+local lines, lineUsed = {}, 0
+local LINE_TEX = "Interface\\TaxiFrame\\UI-Taxi-Line"
+
 local function NewPin()
     local b = CreateFrame("Button", nil, layer)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -104,18 +116,29 @@ function M:Refresh()
     if not layer or not WorldMapFrame or not WorldMapFrame:IsShown() then return end
     for i = 1, used do pool[i]:Hide() end
     used = 0
+    for i = 1, lineUsed do lines[i]:Hide() end
+    lineUsed = 0
     local mapFile = GetMapInfo and GetMapInfo() or ""
     local level = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 0
     local cont, zone = GetCurrentMapContinent(), GetCurrentMapZone()
     local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
-    local k = 1 / max(0.3, WorldMapDetailFrame:GetScale())
+    local k = M.K()
     for _, key in ipairs(M.order) do
         local p = M.providers[key]
         if M:Enabled(key) then
             local ok, pins = pcall(p.fn, mapFile, level, cont, zone)
             if ok and type(pins) == "table" then
                 for _, d in ipairs(pins) do
-                    if d.x and d.y and d.x >= 0 and d.x <= 1 and d.y >= 0 and d.y <= 1 then
+                    if d.line and DrawRouteLine then
+                        lineUsed = lineUsed + 1
+                        local t = lines[lineUsed]
+                        if not t then t = layer:CreateTexture(nil, "ARTWORK"); t:SetTexture(LINE_TEX); lines[lineUsed] = t end
+                        local c = d.color or { 1, 1, 1 }
+                        t:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+                        local l = d.line
+                        DrawRouteLine(t, WorldMapButton, l[1] * w, -l[2] * h, l[3] * w, -l[4] * h, (d.width or 3) * k, "TOPLEFT")
+                        t:Show()
+                    elseif d.x and d.y and d.x >= 0 and d.x <= 1 and d.y >= 0 and d.y <= 1 then
                         used = used + 1
                         local b = pool[used]
                         if not b then b = NewPin(); pool[used] = b end
@@ -147,6 +170,7 @@ function M:Refresh()
                             b.text:Hide()
                         end
                         b.data = d
+                        b:EnableMouse(not d.noMouse)
                         b:Show()
                     end
                 end
@@ -282,16 +306,16 @@ local function MakeCoords()
     -- franja oscura dentro del mapa, abajo, para que no pise los textos de Blizzard
     local strip = coordFrame:CreateTexture(nil, "BACKGROUND")
     strip:SetTexture(H.FLAT)
-    strip:SetPoint("BOTTOMLEFT", WorldMapDetailFrame, "BOTTOMLEFT", 0, 0)
-    strip:SetPoint("BOTTOMRIGHT", WorldMapDetailFrame, "BOTTOMRIGHT", 0, 0)
+    strip:SetPoint("BOTTOMLEFT", coordFrame, "BOTTOMLEFT", 0, 0)
+    strip:SetPoint("BOTTOMRIGHT", coordFrame, "BOTTOMRIGHT", 0, 0)
     strip:SetHeight(18)
     strip:SetGradientAlpha("VERTICAL", 0, 0, 0, 0.75, 0, 0, 0, 0)
     playerText = coordFrame:CreateFontString(nil, "OVERLAY")
     playerText:SetFont(H.FONT, 11, "OUTLINE")
-    playerText:SetPoint("BOTTOMLEFT", WorldMapDetailFrame, "BOTTOMLEFT", 6, 4)
+    playerText:SetPoint("BOTTOMLEFT", coordFrame, "BOTTOMLEFT", 6, 4)
     cursorText = coordFrame:CreateFontString(nil, "OVERLAY")
     cursorText:SetFont(H.FONT, 11, "OUTLINE")
-    cursorText:SetPoint("BOTTOMRIGHT", WorldMapDetailFrame, "BOTTOMRIGHT", -6, 4)
+    cursorText:SetPoint("BOTTOMRIGHT", coordFrame, "BOTTOMRIGHT", -6, 4)
 end
 
 local function CursorPos()
@@ -303,11 +327,19 @@ local function CursorPos()
     x = (x / s - l) / d:GetWidth()
     y = (t - y / s) / d:GetHeight()
     if x < 0 or x > 1 or y < 0 or y > 1 then return end
+    local c = M.clip
+    if c and c:GetLeft() then -- con zoom: solo la parte que se ve
+        local cs = c:GetEffectiveScale()
+        local sx, sy = GetCursorPosition()
+        sx, sy = sx / cs, sy / cs
+        if sx < c:GetLeft() or sx > c:GetRight() or sy < c:GetBottom() or sy > c:GetTop() then return end
+    end
     return x, y
 end
 
 local acc = 0
 local function OnUpdate(_, el)
+    if M.DragUpdate then M.DragUpdate() end
     acc = acc + el
     if acc < 0.08 then return end
     acc = 0
@@ -591,6 +623,185 @@ local function TakeMenu(dd, items)
     dd.fhudMenu = b
 end
 
+
+---------------------------------------------------------------------------
+-- Zoom del mapa (v1.39.1): rueda del mouse para acercar o alejar (hacia donde
+-- está el cursor), arrastrar para moverse y botones + y -. El mapa de Blizzard
+-- (dibujo y botón) se pasa a un marco que se agranda, dentro de un recorte.
+---------------------------------------------------------------------------
+local Z = { z = 1, ox = 0, oy = 0 }
+M.zoom = Z
+local zc, zoomBox, areaBox
+local MAXZ = 4
+
+local function ApplyZoom()
+    local clip = M.clip
+    if not clip then return end
+    zc:SetScale(Z.z)
+    clip:UpdateScrollChildRect()
+    local m = 1 - 1 / Z.z
+    Z.ox = max(0, min(m, Z.ox))
+    Z.oy = max(0, min(m, Z.oy))
+    local rx, ry = clip:GetHorizontalScrollRange() or 0, clip:GetVerticalScrollRange() or 0
+    clip:SetHorizontalScroll(m > 0 and rx * Z.ox / m or 0)
+    clip:SetVerticalScroll(m > 0 and ry * Z.oy / m or 0)
+    if zoomBox then
+        if Z.z > 1 then zoomBox.out:Enable() else zoomBox.out:Disable() end
+        if Z.z < MAXZ then zoomBox.into:Enable() else zoomBox.into:Disable() end
+        zoomBox.label:SetText(Z.z > 1 and format("x%.1f", Z.z) or "")
+    end
+end
+
+local pendingRefresh
+local function SoonRefresh()
+    if pendingRefresh then return end
+    pendingRefresh = true
+    H:After(0.05, function() pendingRefresh = false; ApplyZoom(); M:Refresh() end)
+end
+
+local function ZoomTo(z, atCursor)
+    local clip = M.clip
+    if not clip then return end
+    z = max(1, min(MAXZ, z))
+    if z < 1.04 then z = 1 end
+    local fx, fy = CursorPos()
+    local cx, cy = 0.5, 0.5
+    if atCursor and fx then
+        local s = clip:GetEffectiveScale()
+        local x, y = GetCursorPosition()
+        cx = (x / s - clip:GetLeft()) / clip:GetWidth()
+        cy = (clip:GetTop() - y / s) / clip:GetHeight()
+    else
+        fx, fy = Z.ox + 0.5 / Z.z, Z.oy + 0.5 / Z.z
+    end
+    Z.z = z
+    Z.ox, Z.oy = fx - cx / z, fy - cy / z
+    ApplyZoom()
+    SoonRefresh()
+end
+M.ZoomTo = ZoomTo
+
+function M.ResetZoom()
+    Z.z, Z.ox, Z.oy, Z.drag, Z.moved = 1, 0, 0, nil, false
+    ApplyZoom()
+end
+
+-- arrastrar con el botón izquierdo (si se movió, no cuenta como clic)
+function M.DragUpdate()
+    local d = Z.drag
+    if not d or not M.clip then return end
+    if not IsMouseButtonDown("LeftButton") then Z.drag = nil; return end
+    local s = M.clip:GetEffectiveScale()
+    local x, y = GetCursorPosition()
+    local dx, dy = (x - d[1]) / s / M.clip:GetWidth(), (y - d[2]) / s / M.clip:GetHeight()
+    if not Z.moved and math.abs(dx) + math.abs(dy) > 0.012 then Z.moved = true end
+    if Z.moved then
+        Z.ox, Z.oy = d[3] - dx / Z.z, d[4] + dy / Z.z
+        ApplyZoom()
+    end
+end
+
+local function ZoomButtons(f)
+    zoomBox = CreateFrame("Frame", nil, f)
+    zoomBox:SetWidth(76); zoomBox:SetHeight(24)
+    zoomBox:SetPoint("TOPRIGHT", M.clip, "TOPRIGHT", -4, -4)
+    zoomBox:SetFrameLevel(WorldMapButton:GetFrameLevel() + 12)
+    local function B(text, dz, x)
+        local b = CreateFrame("Button", nil, zoomBox, "UIPanelButtonTemplate")
+        b:SetWidth(24); b:SetHeight(22)
+        b:SetPoint("RIGHT", zoomBox, "RIGHT", x, 0)
+        b:SetText(text)
+        b:SetScript("OnClick", function() ZoomTo(Z.z * dz, false) end)
+        b:SetScript("OnEnter", function(self)
+            local tt = Tooltip()
+            tt:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+            tt:SetText(dz > 1 and "Acercar" or "Alejar", 1, 0.82, 0)
+            tt:AddLine("También con la rueda del mouse sobre el mapa. Con el mapa acercado, arrastralo para moverte.", 1, 1, 1, true)
+            tt:Show()
+        end)
+        b:SetScript("OnLeave", function() Tooltip():Hide() end)
+        return b
+    end
+    zoomBox.into = B("+", 1.5, 0)
+    zoomBox.out = B("-", 1 / 1.5, -26)
+    zoomBox.label = zoomBox:CreateFontString(nil, "OVERLAY")
+    zoomBox.label:SetFont(H.FONT, 11, "OUTLINE")
+    zoomBox.label:SetPoint("RIGHT", zoomBox, "RIGHT", -54, 0)
+end
+
+function M.SetupZoom(f, s)
+    local W, Ht = WorldMapDetailFrame:GetWidth() * s, WorldMapDetailFrame:GetHeight() * s
+    local L0 = WorldMapDetailFrame:GetFrameLevel()
+    if not M.clip then
+        local clip = CreateFrame("ScrollFrame", "ForeverHUDMapClip", f)
+        zc = CreateFrame("Frame", nil, clip)
+        zc:SetWidth(W); zc:SetHeight(Ht)
+        clip:SetScrollChild(zc)
+        M.clip = clip
+        WorldMapButton:EnableMouseWheel(true)
+        WorldMapButton:SetScript("OnMouseWheel", function(_, d) ZoomTo(Z.z * (d > 0 and 1.25 or 0.8), true) end)
+        WorldMapButton:HookScript("OnMouseDown", function(_, button)
+            if button == "LeftButton" and Z.z > 1 then
+                local x, y = GetCursorPosition()
+                Z.drag, Z.moved = { x, y, Z.ox, Z.oy }, false
+            end
+        end)
+        local up = WorldMapButton:GetScript("OnMouseUp")
+        WorldMapButton:SetScript("OnMouseUp", function(self, button, ...)
+            local moved = Z.moved
+            Z.drag, Z.moved = nil, false
+            if moved then return end
+            if up then return up(self, button, ...) end
+        end)
+        -- la flecha del jugador la ubica el juego sin saber del zoom: se corrige
+        WorldMapButton:HookScript("OnUpdate", function()
+            if Z.z == 1 or not PositionWorldMapArrowFrame then return end
+            local px, py = GetPlayerMapPosition("player")
+            if not px or (px == 0 and py == 0) then return end
+            if px < Z.ox or px > Z.ox + 1 / Z.z or py < Z.oy or py > Z.oy + 1 / Z.z then
+                ShowWorldMapArrowFrame(nil)
+                return
+            end
+            local k = (WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size or s) * Z.z
+            PositionWorldMapArrowFrame("CENTER", "WorldMapDetailFrame", "TOPLEFT",
+                px * WorldMapDetailFrame:GetWidth() * k, -py * WorldMapDetailFrame:GetHeight() * k)
+            ShowWorldMapArrowFrame(1)
+        end)
+        ZoomButtons(f)
+    end
+    local clip = M.clip
+    clip:ClearAllPoints()
+    clip:SetPoint("TOPLEFT", f, "TOPLEFT", MAP_X, -MAP_Y)
+    clip:SetWidth(W); clip:SetHeight(Ht)
+    zc:SetWidth(W); zc:SetHeight(Ht)
+    if WorldMapDetailFrame:GetParent() ~= zc then WorldMapDetailFrame:SetParent(zc) end
+    if WorldMapButton:GetParent() ~= zc then WorldMapButton:SetParent(zc) end
+    WorldMapDetailFrame:ClearAllPoints()
+    WorldMapDetailFrame:SetPoint("TOPLEFT", zc, "TOPLEFT", 0, 0)
+    clip:SetFrameLevel(max(1, L0 - 2))
+    zc:SetFrameLevel(max(1, L0 - 1))
+    WorldMapDetailFrame:SetFrameLevel(L0)
+    WorldMapButton:SetFrameLevel(L0 + 2)
+    if layer then layer:SetFrameLevel(WorldMapButton:GetFrameLevel() + 5) end
+    if coordFrame then
+        coordFrame:ClearAllPoints()
+        coordFrame:SetAllPoints(clip)
+        coordFrame:SetFrameLevel(WorldMapButton:GetFrameLevel() + 10)
+    end
+    if zoomBox then zoomBox:SetFrameLevel(WorldMapButton:GetFrameLevel() + 12) end
+    -- el nombre de la zona bajo el cursor (continentes): arriba de lo que se ve
+    if WorldMapFrameAreaFrame and not areaBox then
+        areaBox = CreateFrame("Frame", nil, f)
+        areaBox:SetAllPoints(clip)
+        WorldMapFrameAreaFrame:SetParent(areaBox)
+        WorldMapFrameAreaFrame:SetScale(s)
+        WorldMapFrameAreaFrame:ClearAllPoints()
+        WorldMapFrameAreaFrame:SetPoint("TOP", areaBox, "TOP", 0, -10 / s)
+    end
+    if areaBox then areaBox:SetFrameLevel(WorldMapButton:GetFrameLevel() + 11) end
+    ApplyZoom()
+end
+
 local guard, warned
 local function ApplyWindowBody()
     local f = WorldMapFrame
@@ -627,8 +838,14 @@ local function ApplyWindowBody()
     handle:SetFrameLevel(f:GetFrameLevel() + 2)
     -- el mapa: los puntos se miden en la escala del propio marco
     local s = WorldMapDetailFrame:GetScale()
-    WorldMapDetailFrame:ClearAllPoints()
-    WorldMapDetailFrame:SetPoint("TOPLEFT", f, "TOPLEFT", MAP_X / s, -MAP_Y / s)
+    local ok, err = pcall(M.SetupZoom, f, s)
+    if not ok then
+        if not M.zoomTold then M.zoomTold = true; H:Print("|cffff4040error en el zoom del mapa:|r " .. tostring(err)) end
+        if not M.clip then
+            WorldMapDetailFrame:ClearAllPoints()
+            WorldMapDetailFrame:SetPoint("TOPLEFT", f, "TOPLEFT", MAP_X / s, -MAP_Y / s)
+        end
+    end
     -- barra de arriba: continente, zona, alejar y piso
     WorldMapContinentDropDown:ClearAllPoints()
     WorldMapContinentDropDown:SetPoint("TOPLEFT", f, "TOPLEFT", -4, -32)
@@ -718,6 +935,8 @@ function F:Create()
         elseif e == "PLAYER_REGEN_ENABLED" then
             if DB().single and not blobOut then ApplyWindow() end
         else
+            local key = (GetCurrentMapAreaID and GetCurrentMapAreaID() or 0) .. ":" .. (GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 0)
+            if key ~= M.zoomKey then M.zoomKey = key; if M.ResetZoom then M.ResetZoom() end end
             M:Refresh()
         end
     end)

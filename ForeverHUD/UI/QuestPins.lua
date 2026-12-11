@@ -1948,6 +1948,13 @@ local cache = {}
 
 local function Opt() return DB().places end
 
+-- en el orden en que se elige el ícono de un PNJ que hace varias cosas
+local PRIO = { 1, 2, 4, 128, 256, 512, 64, 8, 16, 32 }
+local KIND_OF = {}
+for _, k in ipairs(KINDS) do KIND_OF[k[1]] = k end
+
+-- Cada PNJ en su lugar real; solo se juntan los del mismo tipo que están
+-- casi encima (con un número)
 local function Groups(key)
     local list = ForeverHUDQuestsDB.towns and ForeverHUDQuestsDB.towns[key]
     if not list then return end
@@ -1964,26 +1971,25 @@ local function Groups(key)
         if band(f, fac) > 0 then
             if band(m, 512) > 0 and band(c, cls) == 0 then m = m - 512 end
             m = band(m, on)
-            if m > 0 then
+            local kind
+            for _, p in ipairs(PRIO) do if band(m, p) > 0 then kind = p; break end end
+            if kind then
                 local g
                 for _, e in ipairs(out) do
-                    local dx, dy = x - e.x0, (y - e.y0) * 0.667
-                    if dx * dx + dy * dy < 1600 then g = e; break end
-                end
-                if not g then g = { x0 = x, y0 = y, sx = 0, sy = 0, n = 0, kinds = {}, seen = {} }; out[#out + 1] = g end
-                g.sx, g.sy, g.n = g.sx + x, g.sy + y, g.n + 1
-                for _, k in ipairs(KINDS) do
-                    if band(m, k[1]) > 0 and (id == 0 or not g.seen[k[1] .. ":" .. id]) then
-                        g.seen[k[1] .. ":" .. id] = true
-                        local l = g.kinds[k[1]] or {}
-                        g.kinds[k[1]] = l
-                        l[#l + 1] = id
+                    if e.kind == kind then
+                        local dx, dy = x - e.x0, (y - e.y0) * 0.667
+                        if dx * dx + dy * dy < 64 then g = e; break end
                     end
+                end
+                if not g then g = { kind = kind, x0 = x, y0 = y, ids = {}, seen = {} }; out[#out + 1] = g end
+                if id == 0 or not g.seen[id] then
+                    g.seen[id] = true
+                    g.ids[#g.ids + 1] = id
                 end
             end
         end
     end
-    for _, g in ipairs(out) do g.x, g.y = g.sx / g.n / 1000, g.sy / g.n / 1000 end
+    for _, g in ipairs(out) do g.x, g.y = g.x0 / 1000, g.y0 / 1000 end
     cache[sig] = out
     return out
 end
@@ -2005,23 +2011,18 @@ T.Places = function()
     local key = MapKey()
     local groups = key and Groups(key)
     if not groups then return end
-    local w = WorldMapButton:GetWidth()
-    local step = 21 / max(0.3, WorldMapDetailFrame:GetScale()) / max(1, w)
+    local w = max(1, WorldMapButton:GetWidth())
+    local k = H.Map.K and H.Map.K() or 1
     local out = {}
     for _, g in ipairs(groups) do
-        local ks = {}
-        for _, k in ipairs(KINDS) do if g.kinds[k[1]] then ks[#ks + 1] = k end end
-        local x0 = g.x - (#ks - 1) * step / 2
-        for j, k in ipairs(ks) do
-            local ids = g.kinds[k[1]]
-            local x = x0 + (j - 1) * step
-            local tip = PlaceTip(k, ids)
-            out[#out + 1] = { x = x, y = g.y, size = 21, icon = DOT, color = BG, level = 1, tip = tip }
-            out[#out + 1] = { x = x, y = g.y, size = 15, icon = k[4], level = 2, tip = tip }
-            if #ids > 1 then
-                out[#out + 1] = { x = x + step * 0.42, y = g.y - step * 0.6, size = 13, icon = DOT, color = { 1, 0.82, 0.25 },
-                    text = tostring(#ids), level = 3, tip = tip }
-            end
+        local kd = KIND_OF[g.kind]
+        local tip = PlaceTip(kd, g.ids)
+        out[#out + 1] = { x = g.x, y = g.y, size = 15, icon = DOT, color = BG, level = 1, tip = tip }
+        out[#out + 1] = { x = g.x, y = g.y, size = 11, icon = kd[4], level = 2, tip = tip }
+        if #g.ids > 1 then
+            local d = 7 * k / w
+            out[#out + 1] = { x = g.x + d, y = g.y - d * 1.5, size = 10, icon = DOT, color = { 1, 0.82, 0.25 },
+                text = tostring(#g.ids), level = 3, tip = tip }
         end
     end
     return out
@@ -2030,25 +2031,18 @@ end
 -- Rutas -------------------------------------------------------------------------
 local function Route(out, path, strong, name)
     local w, h = WorldMapButton:GetWidth(), WorldMapButton:GetHeight()
-    local k = 1 / max(0.3, WorldMapDetailFrame:GetScale())
-    local gap, col = (strong and 9 or 12) * k, strong and { 1, 0.42, 0.3 } or { 1, 0.9, 0.62 }
-    local carry, dist, nextArrow = 0, 0, 40 * k
+    local k = H.Map.K and H.Map.K() or 1
+    local col = strong and { 1, 0.32, 0.22, 1 } or { 1, 0.9, 0.62, 0.75 }
+    local dist, nextArrow = 0, 40 * k
     local lines = { strong and "Camina por la línea roja; las flechas dicen hacia dónde." or "Camina por acá." }
     for i = 1, #path - 3, 2 do
         local x1, y1, x2, y2 = path[i] / 1000, path[i + 1] / 1000, path[i + 2] / 1000, path[i + 3] / 1000
+        out[#out + 1] = { line = { x1, y1, x2, y2 }, width = strong and 5 or 3.5, color = col }
         local dx, dy = (x2 - x1) * w, (y2 - y1) * h
         local len = sqrt(dx * dx + dy * dy)
-        local t = carry
-        while t < len do
-            local f = t / len
-            out[#out + 1] = { x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f, size = strong and 5 or 4, icon = DOT, color = col,
-                level = strong and 5 or 1, title = name, lines = lines }
-            t = t + gap
-        end
-        carry = t - len
         dist = dist + len
         if strong and len > 0 and dist >= nextArrow then
-            nextArrow = dist + 75 * k
+            nextArrow = dist + 80 * k
             out[#out + 1] = { x = (x1 + x2) / 2, y = (y1 + y2) / 2, size = 13, icon = ARROW, color = col, level = 6,
                 rot = math.atan2(dx, -dy), title = name, lines = lines }
         end

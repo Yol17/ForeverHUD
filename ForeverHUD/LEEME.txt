@@ -1,4 +1,4 @@
-ForeverHUD v1.39.0 - WotLK 3.3.5a
+ForeverHUD v1.39.1 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -64,8 +64,11 @@ INTERFAZ
   borran con Mayus + clic).
   Boton Lugares (arriba del mapa): maestros de vuelo, posaderos, buzones,
   establos, reparar, vendedores, instructores, banco y subasta, cada uno
-  con su casilla; mouse encima: quienes estan ahi. Rutas de los PNJ que
-  caminan (la del PNJ elegido en Buscar, en rojo con flechas).
+  con su casilla, cada uno en su lugar; mouse encima: quienes estan ahi.
+  Rutas de los PNJ que caminan, como linea (la del PNJ elegido en Buscar,
+  en rojo con flechas).
+- Zoom del mapa: rueda del mouse (acerca hacia el cursor), botones + y -
+  arriba a la derecha del mapa; acercado, se arrastra para moverse.
 - Misiones (ayudas): aceptar y entregar solo (Mayus al hablar: esa vez no),
   avisos al grupo, sonidos, progreso de tus compañeros con ForeverHUD y
   marca en las nameplates con el color y numero de la mision.
