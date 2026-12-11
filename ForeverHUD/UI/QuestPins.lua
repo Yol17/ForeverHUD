@@ -415,11 +415,24 @@ T.TAGS = { [1] = { "Élite", "ffd24a", "8a5200" }, [41] = { "JcJ", "d38cff", "5a
     [84] = { "Escolta", "a0e0ff", "2a6a8a" }, [85] = { "Heroica", "d38cff", "5a2a8e" }, [88] = { "Banda (10)", "ff8040", "a3330e" },
     [89] = { "Banda (25)", "ff8040", "a3330e" } }
 -- " (Mazmorra)" con color; dark: para el pergamino de la lista
+T.DAILY = { "Diaria", "6fd0ff", "1d6b8a" }
+T.WEEKLY = { "Semanal", "6fd0ff", "1d6b8a" }
+-- (v1.41.1) también diaria y semanal (marcas de la misión: 4096 y 32768)
+T.Period = function(qid)
+    local q = Q and Q[qid]
+    local f = q and q[21] and q[21].flags
+    if f and band(f, 4096) > 0 then return T.DAILY end
+    if f and band(f, 32768) > 0 then return T.WEEKLY end
+end
 T.Tag = function(qid, dark)
     local t = ForeverHUDQuestsDB and ForeverHUDQuestsDB.tags and ForeverHUDQuestsDB.tags[qid]
-    local d = t and T.TAGS[t]
-    if not d then return "" end
-    return format(" |cff%s(%s)|r", dark and d[3] or d[2], d[1])
+    local d, p = t and T.TAGS[t], T.Period(qid)
+    if not d and not p then return "" end
+    local out = ""
+    for _, e in ipairs({ d or false, p or false }) do
+        if e then out = out .. format("|cff%s%s|r", dark and e[3] or e[2], (out == "" and "" or ", ") .. e[1]) end
+    end
+    return " (" .. out .. ")"
 end
 
 local function QuestLine(qid)
@@ -2744,7 +2757,9 @@ local function DrawDetail()
         if ui.title:GetStringWidth() <= 314 then break end
     end
     local tg = ForeverHUDQuestsDB.tags and T.TAGS[ForeverHUDQuestsDB.tags[selId] or 0]
-    ui.meta:SetText(format("Nivel %d · %s%s", Level(q), tg and format("|cff%s%s|r · ", tg[3], tg[1]) or "", st and (st.complete and "Lista para entregar" or "En tu registro") or
+    local pd = T.Period(selId)
+    ui.meta:SetText(format("Nivel %d · %s%s%s", Level(q), tg and format("|cff%s%s|r · ", tg[3], tg[1]) or "",
+        pd and format("|cff%s%s|r · ", pd[3], pd[1]) or "", st and (st.complete and "Lista para entregar" or "En tu registro") or
         code == "done" and ("Ya la hiciste" .. (T.When(selId) and " (" .. T.When(selId) .. ")" or "")) or
         code == "lock" and "Todavía no se puede tomar" or code == "no" and "No la podés tomar" or "Para tomar"))
     local parts = {}

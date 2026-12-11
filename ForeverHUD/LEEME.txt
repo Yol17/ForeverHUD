@@ -1,4 +1,4 @@
-ForeverHUD v1.41.0 - WotLK 3.3.5a
+ForeverHUD v1.41.1 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -68,7 +68,7 @@ INTERFAZ
   Rutas de los PNJ que caminan, como linea (la del PNJ elegido en Buscar,
   en rojo con flechas).
 - Tipo de mision al lado del nombre, en la lista, los tooltips y el
-  detalle: (Mazmorra), (Banda), (Elite), (JcJ), (Heroica), (Escolta)...
+  detalle: (Mazmorra), (Banda), (Elite), (JcJ), (Heroica), (Escolta), (Diaria), (Semanal)...
 - Recoleccion (boton al lado de Lugares): minerales, hierbas, cofres y
   bancos de peces en el mapa y el minimapa (como GatherMate), con los
   lugares de la base de Questie. Una casilla por tipo, "solo lo que puedo

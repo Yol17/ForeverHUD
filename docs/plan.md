@@ -642,6 +642,8 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 
 - **v1.41.0** (el usuario: "¿podés especificar cuándo una misión es de mazmorra, banda, élite, etc.?"): la base trae `tags` (de `Compat/QuestTag.lua` de Questie-335: 1 élite, 41 JcJ, 62 banda, 81 mazmorra, 82 evento, 83 legendaria, 84 escolta, 85 heroica, 88/89 banda de 10/25). `T.Tag(id, oscuro)` agrega "(Mazmorra)" con color a los títulos de la lista (colores oscuros, sobre el pergamino), a los tooltips (`QuestLine` y los demás, claros) y al renglón "Nivel N · Mazmorra · ..." del detalle.
 
+- **v1.41.1** (el usuario: "faltó diaria"): `T.Period` lee las marcas de la misión (4096 diaria, 32768 semanal) y se suman al tipo: "(Heroica, Diaria)".
+
 | Función de Questie | Estado |
 |---|---|
 | !, ?, objetivos, repetibles, nivel bajo, esconder una misión, Mayús para más datos, cadena | hecho, v1.36.0 |
