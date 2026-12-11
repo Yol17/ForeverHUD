@@ -599,7 +599,7 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 | 10.3 | En el mapa: ! para tomar, ? para entregar, puntos de los objetivos, con tooltips | **hecho, v1.35.0** (falta probar) |
 | 10.4 | Ventana propia con la maqueta B2, lista propia, minimapa, filtros y tooltips | **hecho, v1.36.0** (falta probar) |
 | 10.5 a 10.7 | El resto de las funciones de Questie (tabla en 10.4) | |
-| 10.9 | Guía tipo wiki en el registro de misiones (L) | **hecho, v1.42.0** (falta probar) |
+| 10.9 | Guía tipo wiki en el registro de misiones (L) | v1.42.0 dentro del registro de Blizzard; **v1.43.0: ventana propia con el estilo del mapa** (falta probar) |
 
 **Retomar en chat nuevo:** leer el 10.4; `docs/traspaso-mapa.md` describe la v1.35.2 y ya está resuelto en la v1.36.0.
 
@@ -655,6 +655,13 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 - `QuestPins.lua`: `T.ForMe` y, al final, `H.QuestAPI` (Data, Status, ForMe, Done, InLog, Tag, Show; Show abre el mapa en Buscar con la misión elegida). Sin locales nuevos.
 - Opción: página "Guía de misiones" (Interfaz). Simulador: `herramientas/simulador/qg.py` (imita el registro de 3.3.5 y dibuja `/tmp/qg*.png`).
 - Pendiente: la "capa de Onyxia" que pidió el usuario (falta saber cuál) y más objetos importantes en `HAND`; no hay recompensas en la base, así que se cargan a mano.
+
+**v1.43.0: el registro con el estilo del mapa.** Al probar la 1.42 el usuario dijo "no me gusta la ui, me gustaría que se parezca más al mapa, objetivamente que se vea más amplia y entendible". Maquetas nuevas: 1 (lista a la izquierda y página grande), 2 (tres columnas) y 3 (pestaña Mis misiones con el mismo estilo); eligió **la 1 con la pestaña de la 3**.
+- `UI/QuestGuide.lua` (mismo archivo; no hace falta reiniciar si ya estaba la 1.42): se saca todo lo que iba dentro del registro de Blizzard. Ventana `ForeverHUDQuestLog` de 902x640, con el marco, el fondo, los pergaminos, los botones y las filas del mapa (mismas texturas y colores que `WorldMap.lua`/`QuestPins.lua`), la escala del mapa, se arrastra por el título, se cierra con Esc (`UISpecialFrames`) y guarda su lugar.
+- **La tecla L:** `QuestLogFrame:HookScript("OnShow")` → `HideUIPanel(QuestLogFrame)` y abre la nuestra; si ya estaba abierta con la misma misión, la cierra (así la L abre y cierra); si viene de otra misión (clic en el seguimiento) muestra esa. Lo mismo con `QuestLogDetailFrame`. Opción "La tecla L abre el registro con el estilo del mapa" (apagada: Blizzard; `/fhud registro` y `/fhud guia` siempre).
+- **Mis misiones:** lista por zonas (cabeceras que se pliegan con `CollapseQuestHeader`/`ExpandQuestHeader`), cada misión en un recuadro con su número y color (la paleta del mapa, en el orden del registro) o el ? si está completa, y hasta 2 objetivos. Página: título, nivel, tipo, zona, quién la da y a quién se entrega (de la base), "Es parte de ...: paso N de M" con un segmento por paso y "Ver en la Guía", Objetivos y Recompensa lado a lado (objetos para elegir y fijos con su tooltip, oro) y Descripción (`GetQuestLogQuestText`), "Ver en el mapa". Abandonar (`SetAbandonQuest` + `ABANDON_QUEST`), Compartir (`QuestLogPushQuest`, solo en grupo) y Seguir/Dejar de seguir.
+- **Guía (maqueta 1):** lista con títulos de sección como el mapa y entradas en recuadros (ícono del objeto o !, nombre y "zona · N de M pasos"). Página: ícono, nombre (color de la calidad del objeto), qué es, "N de M pasos" con barra; tres tarjetas (Quién la puede hacer, Cómo empieza o Dónde, Qué hace falta); la cadena en dos columnas de tarjetas (estado con ícono, "La que sigue"); el paso elegido abajo con su detalle y "Ver en el mapa". Una misión sola: "Qué hay que hacer" sin repetir quién la da.
+- Los textos de las tarjetas son de cada tarjeta (no se cambia de padre a un FontString). Simulador: `qg.py` imita la API del registro con misiones de ejemplo y dibuja las dos pestañas.
 
 | Función de Questie | Estado |
 |---|---|

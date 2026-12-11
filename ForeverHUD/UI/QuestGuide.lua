@@ -1,14 +1,20 @@
 -- ForeverHUD - UI\QuestGuide.lua
--- v1.42.0: guía tipo wiki dentro del registro de misiones de Blizzard (L).
--- Maqueta "C", elegida por el usuario el 10/12: debajo de tus misiones aparece
--- la sección "Guía" con categorías plegables (como las zonas del registro); al
--- elegir una entrada, el panel de la derecha muestra su página: qué es, quién
--- la puede hacer, cómo empieza y la cadena paso a paso (hechas, la que sigue y
--- las que faltan), con zona, PNJ, tipo y "Ver en el mapa".
---
--- El registro de Blizzard no cambia: su lista solo se achica cuando la guía
--- está abierta, y la página propia ocupa el lugar del detalle mientras se mira
--- la guía (al elegir una misión tuya vuelve el detalle de Blizzard).
+-- Registro de misiones propio con el estilo del mapa del addon (v1.43.0).
+-- v1.42.0 puso una guía tipo wiki dentro del registro de Blizzard (maqueta C);
+-- al probarla el usuario pidió que se pareciera al mapa, "más amplia y
+-- entendible". Eligió la maqueta "1" (lista a la izquierda y página grande a
+-- la derecha) con la pestaña "Mis misiones" de la maqueta "3":
+--   - Mis misiones: tus misiones en recuadros por zona (número de color y
+--     avance), y a la derecha su detalle: objetivos, recompensa, descripción
+--     y "Es parte de ...: paso N de M" con el botón "Ver en la Guía".
+--     Abandonar, Compartir y Seguir abajo de la lista.
+--   - Guía: legendarios, misiones de clase, accesos, monturas, cadenas
+--     largas, reputaciones, eventos, diarias y profesiones; cada entrada con su
+--     página: qué es, quién la puede hacer, cómo empieza, qué hace falta, la
+--     cadena en dos columnas (hechas, la que sigue y las que faltan) y el paso
+--     elegido con "Ver en el mapa".
+-- La tecla L abre esta ventana en lugar del registro de Blizzard (se puede
+-- apagar en la configuración: entonces se abre con /fhud registro).
 -- Datos: ForeverHUD_Quests (por H.QuestAPI, en QuestPins.lua) y la tabla HAND
 -- de acá abajo (objetos importantes, accesos y monturas, armada a mano).
 
@@ -17,9 +23,9 @@ local F = {}
 H:RegisterFeature("questguide", F)
 
 H.defaults.questguide = {
-    enabled = true,
-    shown = false,  -- sección Guía abierta
-    open = {},      -- categorías y grupos abiertos
+    enabled = true, -- la tecla L abre esta ventana (si no, el registro de Blizzard)
+    open = {},      -- categorías y grupos abiertos de la guía
+    pos = nil,      -- dónde quedó la ventana
 }
 local function DB() return H.db.questguide end
 
@@ -27,10 +33,6 @@ local band = bit.band
 local format, floor, min, max = string.format, math.floor, math.min, math.max
 local tinsert, tsort = table.insert, table.sort
 
-local ROW_H = 16
-local LIST_TOP = -75          -- QuestLogScrollFrame en QuestLogFrame
-local LIST_H = 335
-local HEAD_H = 22             -- barra "Guía" con el buscador
 
 ---------------------------------------------------------------------------
 -- Tabla a mano: objetos importantes (por la misión con la que empieza y las
@@ -472,361 +474,325 @@ local function BuildRows()
 end
 
 ---------------------------------------------------------------------------
--- Ventana: lista (abajo de tus misiones) y página (en el lugar del detalle)
+-- La ventana (mismas medidas, marco, pergamino y filas que el mapa)
 ---------------------------------------------------------------------------
-local ui = {}
-local pageOn = false
+local WIN_W, WIN_H = 902, 640
+local LIST_W = 262                 -- como la lista del mapa
+local PW = 540                     -- ancho útil de la página
+local INK, INK2, RED, GREEN = { 0.15, 0.09, 0.03 }, { 0.29, 0.20, 0.09 }, { 0.36, 0.10, 0.03 }, { 0.08, 0.38, 0.08 }
+local GREY, ORANGE, GOLD = { 0.38, 0.34, 0.28 }, { 0.62, 0.30, 0.0 }, { 0.55, 0.36, 0.0 }
+local PARCH = "Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal"
+local DOT = "Interface\\AddOns\\ForeverHUD\\Media\\Dot"
+local QICON = "Interface\\GossipFrame\\AvailableQuestIcon"
+local COLORS = { -- los mismos del mapa: un color por misión
+    { 1, 0.35, 0.28 }, { 0.22, 0.86, 1 }, { 0.58, 0.94, 0.24 }, { 1, 0.48, 0.85 }, { 1, 0.62, 0.20 }, { 0.55, 0.62, 1 },
+    { 0.20, 0.90, 0.65 }, { 0.80, 0.50, 1 }, { 1, 0.75, 0.70 }, { 0.75, 0.90, 1 }, { 0.80, 0.80, 0.45 }, { 0.90, 0.90, 0.90 },
+}
 
-local function FO(n) return _G[n] or GameFontBlack end
-local fonts = {}
-local function Font(name, r, g, b, base)
-    if not fonts[name] then
-        local f = CreateFont("ForeverHUDGuide" .. name)
-        f:SetFontObject(base or QuestDifficulty_Standard or GameFontNormalLeft)
-        f:SetTextColor(r, g, b)
-        fonts[name] = f
-    end
-    return fonts[name]
+local win
+local ui = { rows = {}, secs = {}, fs = {}, cards = {}, items = {} }
+local tab = "log"
+local logQid, logIdx          -- misión tuya elegida (id y su lugar en el registro)
+local Draw, DrawPage
+
+local function Text(parent, size, color, w)
+    local t = parent:CreateFontString(nil, "OVERLAY")
+    t:SetFont(H.FONT, size)
+    t:SetTextColor(color[1], color[2], color[3])
+    t:SetJustifyH("LEFT")
+    t:SetJustifyV("TOP")
+    if w then t:SetWidth(w) end
+    return t
 end
 
-local function EntryColor(e)
-    local chain = e.chain
-    if e.hand then
-        if e.off then return Font("Off", 0.5, 0.5, 0.5), 0.5, 0.5, 0.5 end
-        return Font("Orange", 1, 0.5, 0), 1, 0.5, 0
-    end
-    if e.quest and Done(e.quest) and not (chain and #chain > 1) then
-        return Font("Done", 0.5, 0.5, 0.5), 0.5, 0.5, 0.5
-    end
-    local c = GetQuestDifficultyColor(e.level and e.level > 0 and e.level or UnitLevel("player"))
-    return c.font, c.r, c.g, c.b
+local function Parchment(parent, x, y, w, h)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    f:SetWidth(w); f:SetHeight(h)
+    f:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    f:SetBackdropColor(0.89, 0.80, 0.60, 1)
+    f:SetBackdropBorderColor(0.75, 0.58, 0.28, 1)
+    local t = f:CreateTexture(nil, "BORDER")
+    t:SetTexture(PARCH)
+    t:SetAlpha(0.35)
+    t:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -4)
+    t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 4)
+    return f
 end
 
-local function EntryTag(e)
-    if e.hand then
-        local chain = Chain(e)
-        local n = 0
-        for _, id in ipairs(chain) do if Done(id) then n = n + 1 end end
-        return format("%d/%d", n, #chain)
-    end
-    if e.size then return format("%d pasos", e.size) end
-    if e.tag then return e.tag end
-    if e.quest and Done(e.quest) then return "hecha" end
-    if e.level and e.level > 0 then return "nivel " .. e.level end
-end
-
-local ShowPage, HidePage, DrawPage
-
-local function DrawList()
-    if not ui.list then return end
-    local nVis = ui.nVis or 0
-    local offset = FauxScrollFrame_GetOffset(ui.scroll) or 0
-    for i = 1, #ui.rows do
-        local b, r = ui.rows[i], rows[i + offset]
-        if i > nVis or not r then
-            b:Hide()
-        else
-            b.row = r
-            b.tag:Hide(); b.groupMates:Hide(); b.check:Hide()
-            b.sel:Hide()
-            local indent = r.kind == "sub" and 14 or r.kind == "entry" and (r.depth == 2 and 24 or 8) or 0
-            b.normalText:ClearAllPoints()
-            b.normalText:SetPoint("LEFT", b, "LEFT", 20 + indent, 0)
-            local nt = b:GetNormalTexture()
-            if r.kind == "cat" or r.kind == "sub" then
-                b:SetText(r.name)
-                if r.fixed then
-                    b:SetNormalTexture("")
-                    b:SetHighlightTexture("")
-                else
-                    b:SetNormalTexture(r.open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
-                    b:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight")
-                end
-                nt = b:GetNormalTexture()
-                if nt then nt:ClearAllPoints(); nt:SetPoint("LEFT", b, "LEFT", 3 + indent, 0) end
-                local ht = b:GetHighlightTexture()
-                if ht then ht:ClearAllPoints(); ht:SetPoint("LEFT", b, "LEFT", 3 + indent, 0) end
-                local font = r.kind == "cat" and Font("Cat", 1, 0.82, 0, GameFontNormalLeft) or QuestDifficulty_Header
-                b:SetNormalFontObject(font)
-                b.r, b.g, b.b = 1, 0.82, 0
-            elseif r.kind == "note" then
-                b:SetText("  " .. r.name)
-                b:SetNormalTexture(""); b:SetHighlightTexture("")
-                b:SetNormalFontObject(Font("Done", 0.5, 0.5, 0.5))
-            else
-                local e = r.e
-                b:SetText(e.name)
-                b:SetNormalTexture(""); b:SetHighlightTexture("")
-                local font, cr, cg, cb = EntryColor(e)
-                b:SetNormalFontObject(font)
-                b.r, b.g, b.b = cr, cg, cb
-                local tag = EntryTag(e)
-                if tag then
-                    b.tag:SetText("(" .. tag .. ")")
-                    b.tag:SetTextColor(cr, cg, cb)
-                    b.tag:Show()
-                end
-                if selected == e then
-                    b.sel:SetVertexColor(cr, cg, cb)
-                    b.sel:Show()
-                    b.tag:SetTextColor(1, 1, 1)
-                end
-            end
-            QuestLogTitleButton_Resize(b)
-            b:Show()
-        end
-    end
-    FauxScrollFrame_Update(ui.scroll, #rows, nVis, ROW_H)
-end
-
--- Alto de cada parte: la lista de Blizzard se achica cuando la guía está abierta
-local function Layout()
-    if not ui.list then return end
-    local on = DB().enabled
-    local listH = LIST_H
+-- recuadro como las filas del mapa (crema con borde marrón; dorado si está elegido)
+local function BoxColor(f, on)
     if on then
-        if DB().shown then
-            local n = GetNumQuestLogEntries() or 0
-            listH = max(2, min(n, 8)) * ROW_H + 2
-        else
-            listH = LIST_H - HEAD_H
-        end
-    end
-    QuestLogScrollFrame:SetHeight(listH)
-    if not on then
-        ui.list:Hide()
-        HidePage()
-        return
-    end
-    ui.list:ClearAllPoints()
-    ui.list:SetPoint("TOPLEFT", QuestLogFrame, "TOPLEFT", 19, LIST_TOP - listH)
-    ui.list:SetWidth(305)
-    local h = LIST_H - listH
-    ui.list:SetHeight(h)
-    ui.list:Show()
-    ui.head:SetNormalTexture(DB().shown and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
-    if DB().shown then
-        ui.find:Show()
-        ui.nVis = floor((h - HEAD_H) / ROW_H)
-        ui.scroll:SetHeight(ui.nVis * ROW_H)
-        DrawList()
+        f:SetBackdropColor(1, 0.90, 0.58, 1)
+        f:SetBackdropBorderColor(0.85, 0.55, 0.05, 1)
     else
-        ui.find:Hide()
-        ui.nVis = 0
-        ui.scroll:Hide()
-        for _, b in ipairs(ui.rows) do b:Hide() end
+        f:SetBackdropColor(0.97, 0.92, 0.80, 0.95)
+        f:SetBackdropBorderColor(0.62, 0.50, 0.30, 0.9)
     end
 end
+local function Boxed(f)
+    f:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    BoxColor(f, false)
+end
 
--- Lo que sobresale de la lista de Blizzard (más abajo de su alto) no se ve ni se cliquea
-local function ClipBlizzard()
-    if not ui.list or not DB().enabled then return end
-    local buttons = QuestLogScrollFrame.buttons
-    if not buttons then return end
-    local hgt, vs = QuestLogScrollFrame:GetHeight(), QuestLogScrollFrame:GetVerticalScroll() or 0
-    for i, b in ipairs(buttons) do
-        if (i - 1) * ROW_H - vs > hgt - 4 then b:Hide() end
+-- botón como las pestañas del mapa
+local function Btn(parent, text, w, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetWidth(w); b:SetHeight(24)
+    b:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    b.text = b:CreateFontString(nil, "OVERLAY")
+    b.text:SetFont(H.FONT, 11)
+    b.text:SetPoint("CENTER", b, "CENTER", 0, 1)
+    b.text:SetText(text)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture(1, 0.82, 0, 0.15)
+    hl:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -3)
+    hl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
+    b.SetOn = function(self, on)
+        self:SetBackdropColor(on and 0.48 or 0.12, on and 0.35 or 0.09, on and 0.13 or 0.06, 1)
+        self:SetBackdropBorderColor(on and 0.95 or 0.55, on and 0.82 or 0.45, on and 0.5 or 0.28, 1)
+        if on then self.text:SetTextColor(1, 1, 1) else self.text:SetTextColor(1, 0.82, 0) end
     end
-    if DB().shown and EmptyQuestLogFrame and EmptyQuestLogFrame:IsShown() then EmptyQuestLogFrame:Hide() end
-    if pageOn then QuestLogHighlightFrame:Hide() end
-end
-
-local function Refresh()
-    if not ui.list or not QuestLogFrame:IsShown() then return end
-    if DB().shown then BuildRows() end
-    Layout()
-    if QuestLog_Update then QuestLog_Update() end
-end
-
-local function MakeRow(i, parent)
-    local b = CreateFrame("Button", "ForeverHUDGuideRow" .. i, parent, "QuestLogTitleButtonTemplate")
-    b:UnregisterAllEvents()
-    b:SetScript("OnEvent", nil)
-    b.sel = b:CreateTexture(nil, "BACKGROUND")
-    b.sel:SetTexture("Interface\\QuestFrame\\UI-QuestLogTitleHighlight")
-    b.sel:SetBlendMode("ADD")
-    b.sel:SetAllPoints(b)
-    b.sel:Hide()
-    b:SetScript("OnClick", function(self, button)
-        local r = self.row
-        if not r then return end
-        if r.kind == "cat" or r.kind == "sub" then
-            if r.fixed then return end
-            DB().open[r.key] = not r.open
-            BuildRows()
-            DrawList()
-        elseif r.kind == "entry" then
-            if button == "RightButton" and r.e.quest then
-                API().Show(r.e.quest)
-                return
-            end
-            selected = r.e
-            r.e.step = nil
-            ShowPage()
-            DrawList()
-        end
-    end)
-    b:SetScript("OnEnter", function(self)
-        local r = self.row
-        if not r or r.kind ~= "entry" then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(r.e.name, 1, 0.82, 0)
-        if r.e.quest and Q[r.e.quest] then
-            local z = ZoneOf(Q[r.e.quest])
-            if z then GameTooltip:AddLine(z, 1, 1, 1) end
-            if Q[r.e.quest][20] then GameTooltip:AddLine(Q[r.e.quest][20], 0.9, 0.9, 0.9, true) end
-        elseif r.e.sub then
-            GameTooltip:AddLine(r.e.sub, 1, 1, 1)
-        end
-        GameTooltip:AddLine("Clic: ver su página." .. (r.e.quest and " Clic derecho: verla en el mapa." or ""), 0.6, 0.6, 0.6, true)
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b.SetEnabledLook = function(self, on)
+        if on then self:Enable(); self:SetAlpha(1) else self:Disable(); self:SetAlpha(0.45) end
+    end
+    b:SetOn(false)
+    b:SetScript("OnClick", function(self, button) H:Sound("igMainMenuOptionCheckBoxOn"); onClick(self, button) end)
     return b
 end
 
-local function BuildList()
-    local f = CreateFrame("Frame", "ForeverHUDGuide", QuestLogFrame)
-    f:SetFrameLevel(QuestLogScrollFrame:GetFrameLevel() + 10)
-    ui.list = f
-    -- barra de arriba: "Guía", con +/- y el buscador
-    local head = CreateFrame("Button", nil, f)
-    head:SetHeight(HEAD_H)
-    head:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-    head:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
-    head:SetNormalTexture("Interface\\Buttons\\UI-PlusButton-Up")
-    local nt = head:GetNormalTexture()
-    nt:SetWidth(16); nt:SetHeight(16)
-    nt:ClearAllPoints(); nt:SetPoint("LEFT", head, "LEFT", 3, 0)
-    head:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD")
-    local ht = head:GetHighlightTexture()
-    ht:SetWidth(16); ht:SetHeight(16)
-    ht:ClearAllPoints(); ht:SetPoint("LEFT", head, "LEFT", 3, 0)
-    local line = head:CreateTexture(nil, "ARTWORK")
-    line:SetTexture(0.55, 0.45, 0.28, 0.8)
-    line:SetHeight(1)
-    line:SetPoint("TOPLEFT", head, "TOPLEFT", 2, 0)
-    line:SetPoint("TOPRIGHT", head, "TOPRIGHT", -2, 0)
-    local label = head:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    label:SetPoint("LEFT", head, "LEFT", 22, 0)
-    label:SetText("Guía")
-    head:SetScript("OnClick", function()
-        DB().shown = not DB().shown
-        H:Sound("igMainMenuOptionCheckBoxOn")
-        Refresh()
-    end)
-    head:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Guía de misiones", 1, 0.82, 0)
-        GameTooltip:AddLine("Legendarios, misiones de clase, accesos, monturas, cadenas largas, reputaciones, eventos, diarias y profesiones, con la cadena paso a paso.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    head:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    ui.head = head
-
-    local find = CreateFrame("EditBox", "ForeverHUDGuideFind", head, "InputBoxTemplate")
-    find:SetAutoFocus(false)
-    find:SetWidth(170); find:SetHeight(18)
-    find:SetPoint("RIGHT", head, "RIGHT", -4, 0)
-    find:SetMaxLetters(40)
-    local hint = find:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("LEFT", find, "LEFT", 2, 0)
-    hint:SetText("Buscar en la guía")
-    local turn = 0
-    find:SetScript("OnTextChanged", function(self)
-        local t = self:GetText() or ""
-        if t == "" then hint:Show() else hint:Hide() end
-        turn = turn + 1
-        local my = turn
-        H:After(0.3, function()
-            if my ~= turn then return end
-            local p = Plain(t:gsub("^%s+", ""):gsub("%s+$", ""))
-            query = #p >= 3 and p or nil
-            FauxScrollFrame_SetOffset(ui.scroll, 0)
-            _G[ui.scroll:GetName() .. "ScrollBar"]:SetValue(0)
-            BuildRows()
-            DrawList()
-        end)
-    end)
-    find:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    find:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    ui.find = find
-
-    local scroll = CreateFrame("ScrollFrame", "ForeverHUDGuideScroll", f, "FauxScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -HEAD_H)
-    scroll:SetWidth(305)
-    scroll:SetScript("OnVerticalScroll", function(self, value)
-        FauxScrollFrame_OnVerticalScroll(self, value, ROW_H, DrawList)
-    end)
-    ui.scroll = scroll
-    ui.rows = {}
-    local maxRows = floor((LIST_H - HEAD_H) / ROW_H)
-    for i = 1, maxRows do
-        local b = MakeRow(i, f)
-        b:SetFrameLevel(scroll:GetFrameLevel() + 2)
-        b:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -HEAD_H - (i - 1) * ROW_H)
-        ui.rows[i] = b
-    end
-end
-
----------------------------------------------------------------------------
--- Página de una entrada (en el lugar del detalle de Blizzard)
----------------------------------------------------------------------------
-local PAGE_W = 290
-local pool = { fs = {}, bt = {} }
-local used = { fs = 0, bt = 0 }
-
-local function FS(font, r, g, b, w)
-    used.fs = used.fs + 1
-    local s = pool.fs[used.fs]
-    if not s then
-        s = ui.page.child:CreateFontString(nil, "OVERLAY")
-        s:SetJustifyH("LEFT")
-        pool.fs[used.fs] = s
-    end
-    s:SetFontObject(font or FO("QuestFont"))
-    s:SetTextColor(r or 0, g or 0, b or 0)
-    s:SetWidth(w or PAGE_W)
-    s:ClearAllPoints()
-    s:Show()
+local function Scroll(name, parent, x, y, w, h)
+    local s = CreateFrame("ScrollFrame", name, parent, "UIPanelScrollFrameTemplate")
+    s.scrollBarHideable = true
+    s:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+    s:SetWidth(w); s:SetHeight(h)
+    local c = CreateFrame("Frame", name .. "Child", s)
+    c:SetWidth(w); c:SetHeight(h)
+    s:SetScrollChild(c)
+    s.child = c
     return s
 end
 
-local function StepButton()
-    used.bt = used.bt + 1
-    local b = pool.bt[used.bt]
+local function Tip(owner, fill)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    fill(GameTooltip)
+    GameTooltip:Show()
+end
+
+---------------------------------------------------------------------------
+-- Lista de la izquierda: títulos de sección y filas en recuadros
+---------------------------------------------------------------------------
+local function Sec(i)
+    local b = ui.secs[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, ui.list.child)
+    b:SetWidth(LIST_W); b:SetHeight(20)
+    b.text = Text(b, 12, RED, LIST_W - 50)
+    b.text:SetPoint("LEFT", b, "LEFT", 2, 0)
+    b.count = Text(b, 11, RED)
+    b.count:SetJustifyH("RIGHT")
+    b.count:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture(0.6, 0.3, 0.1, 0.12)
+    hl:SetAllPoints(b)
+    b:SetScript("OnClick", function(self) if self.onClick then H:Sound("igMainMenuOptionCheckBoxOn"); self.onClick() end end)
+    ui.secs[i] = b
+    return b
+end
+
+local function Row(i)
+    local r = ui.rows[i]
+    if r then return r end
+    r = CreateFrame("Button", nil, ui.list.child)
+    r:SetWidth(LIST_W)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    Boxed(r)
+    local hl = r:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture(1, 1, 1, 0.25)
+    hl:SetPoint("TOPLEFT", r, "TOPLEFT", 3, -3)
+    hl:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -3, 3)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 7, -7)
+    r.num = r:CreateFontString(nil, "OVERLAY")
+    r.num:SetFont(H.FONT, 11)
+    r.num:SetTextColor(0.08, 0.05, 0.02)
+    r.num:SetPoint("CENTER", r.icon, "CENTER", 0, 0)
+    r.title = Text(r, 12, INK, LIST_W - 58)
+    r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 38, -7)
+    r.lines = {}
+    r:SetScript("OnClick", function(self, button) if self.onClick then self.onClick(button) end end)
+    r:SetScript("OnEnter", function(self) if self.tip then Tip(self, self.tip) end end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ui.rows[i] = r
+    return r
+end
+
+-- icon: { tex, color = {r,g,b} | nil, num = texto | nil, size }
+local function FillRow(r, y, on, icon, title, tcolor, lines)
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", ui.list.child, "TOPLEFT", 0, -y)
+    r:SetWidth(LIST_W)
+    BoxColor(r, on)
+    local sz = icon.size or 24
+    r.icon:SetWidth(sz); r.icon:SetHeight(sz)
+    r.icon:SetTexture(icon.tex)
+    r.icon:SetTexCoord(icon.crop and 0.07 or 0, icon.crop and 0.93 or 1, icon.crop and 0.07 or 0, icon.crop and 0.93 or 1)
+    if icon.color then r.icon:SetVertexColor(icon.color[1], icon.color[2], icon.color[3]) else r.icon:SetVertexColor(1, 1, 1) end
+    r.icon:SetDesaturated(icon.grey and true or false)
+    r.num:SetText(icon.num or "")
+    r.title:SetText(title)
+    local c = tcolor or INK
+    r.title:SetTextColor(c[1], c[2], c[3])
+    local h = 7 + r.title:GetHeight()
+    for i, l in ipairs(lines) do
+        local t = r.lines[i]
+        if not t then t = Text(r, 10.5, INK2, LIST_W - 58); r.lines[i] = t end
+        t:SetText(l[1])
+        local lc = l[2] or INK2
+        t:SetTextColor(lc[1], lc[2], lc[3])
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", r, "TOPLEFT", 38, -h - 2)
+        t:Show()
+        h = h + t:GetHeight() + 2
+    end
+    for i = #lines + 1, #r.lines do r.lines[i]:Hide() end
+    h = max(38, h + 8)
+    r:SetHeight(h)
+    r:Show()
+    return y + h + 4
+end
+
+---------------------------------------------------------------------------
+-- Página de la derecha: piezas que se reusan en cada dibujo
+---------------------------------------------------------------------------
+local P = { fs = 0, cards = 0, items = 0 }
+local function PText(size, color, w)
+    P.fs = P.fs + 1
+    local t = ui.fs[P.fs]
+    if not t then t = Text(ui.page.child, size, color, w); ui.fs[P.fs] = t end
+    t:SetFont(H.FONT, size)
+    t:SetTextColor(color[1], color[2], color[3])
+    t:SetWidth(w or PW)
+    t:SetJustifyH("LEFT")
+    t:ClearAllPoints()
+    t:Show()
+    return t
+end
+
+local function Card()
+    P.cards = P.cards + 1
+    local c = ui.cards[P.cards]
+    if not c then
+        c = CreateFrame("Button", nil, ui.page.child)
+        c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        Boxed(c)
+        c.icon = c:CreateTexture(nil, "ARTWORK")
+        c.num = c:CreateFontString(nil, "OVERLAY")
+        c.num:SetFont(H.FONT, 11)
+        c.num:SetTextColor(1, 1, 1)
+        c.num:SetPoint("CENTER", c.icon, "CENTER", 0, 0)
+        c:SetScript("OnClick", function(self, button) if self.onClick then self.onClick(button) end end)
+        c:SetScript("OnEnter", function(self) if self.tip then Tip(self, self.tip) end end)
+        c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        ui.cards[P.cards] = c
+    end
+    c:SetFrameLevel(ui.page.child:GetFrameLevel() + 1)
+    c.onClick, c.tip = nil, nil
+    c.icon:Hide(); c.num:SetText("")
+    if c.segs then for _, sg in ipairs(c.segs) do sg:Hide() end end
+    if c.fs then for _, t in ipairs(c.fs) do t:Hide() end end
+    c.fsn = 0
+    if c.fill then c.fill:Hide() end
+    c:EnableMouse(false)
+    BoxColor(c, false)
+    c:ClearAllPoints()
+    c:Show()
+    return c
+end
+
+-- texto dentro de una tarjeta (cada tarjeta tiene los suyos, por encima de ella)
+local function CText(card, size, color, w, x, y)
+    card.fs = card.fs or {}
+    card.fsn = (card.fsn or 0) + 1
+    local t = card.fs[card.fsn]
+    if not t then t = Text(card, size, color, w); card.fs[card.fsn] = t end
+    t:SetFont(H.FONT, size)
+    t:SetTextColor(color[1], color[2], color[3])
+    t:SetWidth(w)
+    t:SetJustifyH("LEFT")
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", card, "TOPLEFT", x, -y)
+    t:Show()
+    return t
+end
+
+local function ItemButton()
+    P.items = P.items + 1
+    local b = ui.items[P.items]
     if not b then
         b = CreateFrame("Button", nil, ui.page.child)
-        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetWidth(14); b.icon:SetHeight(14)
-        b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -1)
-        b.text = b:CreateFontString(nil, "OVERLAY")
-        b.text:SetFontObject(FO("QuestFont"))
-        b.text:SetJustifyH("LEFT")
-        b.text:SetPoint("TOPLEFT", b, "TOPLEFT", 20, 0)
-        b.text:SetWidth(PAGE_W - 22)
-        b.hl = b:CreateTexture(nil, "BACKGROUND")
-        b.hl:SetTexture("Interface\\QuestFrame\\UI-QuestLogTitleHighlight")
-        b.hl:SetBlendMode("ADD")
-        b.hl:SetAllPoints(b)
-        b.hl:SetVertexColor(0.85, 0.65, 0.2)
-        b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-        pool.bt[used.bt] = b
+        b:SetWidth(36); b:SetHeight(36)
+        b.tex = b:CreateTexture(nil, "ARTWORK")
+        b.tex:SetAllPoints(b)
+        b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+        b.count:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+        b.border = b:CreateTexture(nil, "OVERLAY")
+        b.border:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+        b.border:SetBlendMode("ADD")
+        b.border:SetWidth(64); b.border:SetHeight(64)
+        b.border:SetPoint("CENTER", b, "CENTER", 0, 0)
+        b:SetScript("OnEnter", function(self) if self.tip then Tip(self, self.tip) end end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnClick", function(self)
+            if self.link and IsModifiedClick("CHATLINK") then ChatEdit_InsertLink(self.link) end
+        end)
+        ui.items[P.items] = b
     end
+    b:SetFrameLevel(ui.page.child:GetFrameLevel() + 3)
+    b.tip, b.link = nil, nil
+    b.count:SetText("")
+    b.border:Hide()
     b:ClearAllPoints()
     b:Show()
     return b
 end
 
-local function Tag(id)
-    local t = API().Tag(id, true) or ""
-    local inner = t:match("^ %((.*)%)$")
-    return inner and (" · " .. inner) or t
+local function PageBegin()
+    P.fs, P.cards, P.items = 0, 0, 0
+    ui.mapBtn:Hide(); ui.guideBtn:Hide(); ui.itemBtn:Hide()
+end
+local function PageEnd(height)
+    for i = P.fs + 1, #ui.fs do ui.fs[i]:Hide() end
+    for i = P.cards + 1, #ui.cards do ui.cards[i]:Hide() end
+    for i = P.items + 1, #ui.items do ui.items[i]:Hide() end
+    ui.page.child:SetHeight(max(10, height))
 end
 
-local STATUS_TEXT = { done = "Hecha", log = "En tu registro", turn = "Lista para entregar", avail = "Para tomar ahora" }
+-- tarjetas lado a lado del mismo alto: list = { {title, body}, ... }
+local function CardRow(y, list)
+    local n = #list
+    local gap = 10
+    local w = floor((PW - gap * (n - 1)) / n)
+    local hmax, made = 0, {}
+    for i, it in ipairs(list) do
+        local c = Card()
+        c:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", (i - 1) * (w + gap), -y)
+        c:SetWidth(w)
+        local t = CText(c, 12, RED, w - 20, 10, 8)
+        t:SetText(it[1])
+        local b = CText(c, 11, INK, w - 20, 10, 12 + t:GetHeight())
+        b:SetText(it[2])
+        local h = 20 + t:GetHeight() + b:GetHeight()
+        hmax = max(hmax, h)
+        made[i] = c
+    end
+    for _, c in ipairs(made) do c:SetHeight(hmax) end
+    return y + hmax + 12
+end
 
+---------------------------------------------------------------------------
+-- Datos de una misión de la base (para las dos pestañas)
+---------------------------------------------------------------------------
 local function ClassList(mask)
     if not mask or mask == 0 then return nil end
     local t = {}
@@ -837,265 +803,875 @@ local function ClassList(mask)
     return table.concat(t, ", ")
 end
 
-DrawPage = function()
-    local e = selected
-    if not e or not ui.page then return end
-    used.fs, used.bt = 0, 0
-    local c = ui.page.child
-    local y = -4
-    local function Put(obj, x, gap)
-        obj:SetPoint("TOPLEFT", c, "TOPLEFT", x or 0, y)
-        y = y - (obj:GetHeight() or 12) - (gap or 4)
-    end
-    local DARK = { 0.25, 0.15, 0.02 }
+-- " · Banda (25)" (el tipo, con el color del mapa)
+local function Tag(id)
+    local t = API().Tag(id, true) or ""
+    local inner = t:match("^ %((.*)%)$")
+    return inner and (" · " .. inner) or t
+end
 
-    local chain, other = Chain(e)
-    local first = chain[1] and Q[chain[1]]
-    local last = chain[#chain] and Q[chain[#chain]]
+local STATUS_TEXT = { done = "Hecha", log = "En tu registro", turn = "Lista para entregar", avail = "Para tomar ahora" }
+local STATUS_COLOR = { done = GREEN, avail = GOLD, log = GOLD, turn = GOLD }
 
-    -- Título (con el objeto, si tiene)
-    local title = e.name
-    local tr, tg, tb = 0, 0, 0
-    if e.item then
-        local name, _, quality = GetItemInfo(e.item)
-        if name then
-            title = name
-            local qc = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
-            if qc then tr, tg, tb = qc.r * 0.75, qc.g * 0.75, qc.b * 0.75 end
+-- ¿De qué entrada a mano es parte esta misión? (para "Es parte de")
+local handOf
+local function HandOf(qid)
+    if not handOf then
+        handOf = {}
+        for _, l in pairs(HAND) do
+            for _, e in ipairs(l) do
+                for _, id in ipairs(Chain(e)) do handOf[id] = handOf[id] or e end
+            end
         end
-        local ib = ui.itemButton
-        ib.item = e.item
-        ib.tex:SetTexture(GetItemIcon and GetItemIcon(e.item) or "Interface\\Icons\\INV_Misc_QuestionMark")
-        ib:ClearAllPoints()
-        ib:SetPoint("TOPLEFT", c, "TOPLEFT", 0, y)
-        ib:Show()
-        local t = FS(FO("QuestTitleFont"), tr, tg, tb, PAGE_W - 44)
-        t:SetText(title)
-        t:SetPoint("TOPLEFT", c, "TOPLEFT", 44, y - 2)
-        y = y - max(40, (t:GetHeight() or 20) + 6)
-    else
-        ui.itemButton:Hide()
-        local t = FS(FO("QuestTitleFont"), 0, 0, 0)
-        t:SetText(title)
-        Put(t, 0, 4)
     end
+    return handOf[qid]
+end
 
-    -- Qué es
-    local sub = e.sub
-    if not sub and first then
-        local lv = first[2] and first[2] > 0 and ("Nivel " .. first[2]) or nil
-        sub = (lv or "") .. Tag(chain[1])
-        if not lv then sub = sub:gsub("^ · ", "") end
-        local z = ZoneOf(first)
-        if z then sub = sub .. (sub ~= "" and " · " or "") .. z end
+---------------------------------------------------------------------------
+-- Pestaña "Mis misiones"
+---------------------------------------------------------------------------
+local function LogQid(i)
+    local link = GetQuestLink(i)
+    local id = link and tonumber(link:match("quest:(%d+)"))
+    return id
+end
+
+local function LogItems()
+    local out, n = {}, 0
+    local num = GetNumQuestLogEntries() or 0
+    for i = 1, num do
+        local title, level, tag, group, isHeader, collapsed, complete, daily = GetQuestLogTitle(i)
+        if title then
+            if isHeader then
+                out[#out + 1] = { kind = "head", index = i, title = title, collapsed = collapsed, count = 0 }
+            else
+                n = n + 1
+                local h = out[#out]
+                for k = #out, 1, -1 do if out[k].kind == "head" then out[k].count = out[k].count + 1; break end end
+                out[#out + 1] = { kind = "quest", index = i, title = title, level = level, tag = tag, group = group,
+                    complete = complete, daily = daily, qid = LogQid(i), n = n }
+            end
+        end
     end
-    if sub and sub ~= "" then local s = FS(FO("QuestFontNormalSmall"), DARK[1], DARK[2], DARK[3]); s:SetText(sub); Put(s, 0, 8) end
+    return out
+end
 
-    if e.off then local s = FS(FO("QuestFont"), 0.55, 0.08, 0.05); s:SetText(e.off); Put(s, 0, 8) end
+local function LogTitle(e)
+    local tag = e.tag
+    if e.daily then tag = tag and (tag .. ", " .. (DAILY or "Diaria")) or (DAILY or "Diaria") end
+    if e.group and e.group > 1 and tag then tag = tag .. " " .. e.group end
+    return format("[%d] %s%s", e.level or 0, e.title, tag and ("  |cff7a2a0a(" .. tag .. ")|r") or "")
+end
 
-    -- Quién la puede hacer
-    local mask = first and first[5]
-    local who = ClassList(mask)
-    local race = first and first[4]
-    local fac = race and race ~= 0 and (band(race, HORDE) == 0 and "Solo Alianza" or band(race, ALLIANCE) == 0 and "Solo Horda") or nil
-    if who or fac or other then
-        local h = FS(FO("QuestTitleFont"), 0, 0, 0); h:SetText("Quién la puede hacer"); Put(h, 0, 2)
-        local s = FS(FO("QuestFont"), 0, 0, 0)
-        local txt = (who or "Todas las clases") .. (fac and (" · " .. fac) or "")
-        if other then txt = txt .. "|n|cff8a1a10Tu clase no puede hacerla.|r" end
-        s:SetText(txt)
-        Put(s, 0, 8)
+local function LogLines(e)
+    local lines = {}
+    if e.complete and e.complete > 0 then
+        local q = Q and e.qid and Q[e.qid]
+        local en = q and Ender(q)
+        lines[1] = { en and ("Completa: volvé con " .. en) or "Completa: volvé a entregarla", GREEN }
+        return lines
+    elseif e.complete and e.complete < 0 then
+        lines[1] = { "Fracasada", RED }
+        return lines
     end
+    local nb = GetNumQuestLeaderBoards(e.index) or 0
+    for j = 1, min(nb, 2) do
+        local text, _, done = GetQuestLogLeaderBoard(j, e.index)
+        if text then lines[#lines + 1] = { text, done and GREEN or INK2 } end
+    end
+    if nb > 2 then lines[#lines + 1] = { format("y %d más", nb - 2), INK2 } end
+    return lines
+end
 
-    if e.note then local s = FS(FO("QuestFont"), 0, 0, 0); s:SetText(e.note); Put(s, 0, 8) end
+local function DrawLogList()
+    local items = LogItems()
+    local y, nr, ns = 4, 0, 0
+    -- la elegida: por id (el lugar cambia al plegar zonas o tomar misiones)
+    local found
+    for _, e in ipairs(items) do
+        if e.kind == "quest" and ((logQid and e.qid == logQid) or (not logQid and e.index == logIdx)) then found = e end
+    end
+    if not found then
+        for _, e in ipairs(items) do if e.kind == "quest" then found = e; break end end
+    end
+    logIdx = found and found.index or nil
+    logQid = found and found.qid or nil
+    for _, e in ipairs(items) do
+        if e.kind == "head" then
+            ns = ns + 1
+            local b = Sec(ns)
+            b:ClearAllPoints()
+            b:SetWidth(LIST_W)
+            b:SetPoint("TOPLEFT", ui.list.child, "TOPLEFT", 0, -(y + (ns > 1 and 4 or 0)))
+            b.text:SetFont(H.FONT, 12)
+            b.text:SetTextColor(RED[1], RED[2], RED[3])
+            b.text:SetText((e.collapsed and "+ " or "– ") .. e.title)
+            b.count:SetText(e.count > 0 and e.count or "")
+            b.onClick = function()
+                if e.collapsed then ExpandQuestHeader(e.index) else CollapseQuestHeader(e.index) end
+            end
+            b:Show()
+            y = y + 24 + (ns > 1 and 4 or 0)
+        else
+            nr = nr + 1
+            local r = Row(nr)
+            local icon
+            if e.complete and e.complete > 0 then
+                icon = { tex = "Interface\\GossipFrame\\ActiveQuestIcon", size = 22 }
+            else
+                icon = { tex = DOT, color = COLORS[(e.n - 1) % #COLORS + 1], num = e.n, size = 22 }
+            end
+            y = FillRow(r, y, e == found, icon, LogTitle(e), INK, LogLines(e))
+            r.onClick = function(button)
+                logQid, logIdx = e.qid, e.index
+                if button == "RightButton" and e.qid then API().Show(e.qid) end
+                Draw()
+            end
+            r.tip = function(tt)
+                tt:SetText(e.title, 1, 0.82, 0)
+                tt:AddLine("Clic: ver el detalle. Clic derecho: verla en el mapa.", 0.7, 0.7, 0.7, true)
+            end
+        end
+    end
+    if #items == 0 then
+        ns = ns + 1
+        local b = Sec(ns)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", ui.list.child, "TOPLEFT", 0, -y)
+        b.text:SetText("No tenés misiones. Mirá la Guía.")
+        b.count:SetText("")
+        b.onClick = function() tab = "guide"; Draw() end
+        b:Show()
+        y = y + 24
+    end
+    for i = nr + 1, #ui.rows do ui.rows[i]:Hide() end
+    for i = ns + 1, #ui.secs do ui.secs[i]:Hide() end
+    ui.list.child:SetHeight(y + 8)
+    local _, numQuests = GetNumQuestLogEntries()
+    ui.count:SetText(format("Misiones: %d/%d", numQuests or 0, MAX_QUESTLOG_QUESTS or 25))
+end
 
-    if #chain == 0 then
-        local s = FS(FO("QuestFont"), 0.3, 0.3, 0.3); s:SetText("No hay misiones de esto para tu personaje en la base.")
-        Put(s, 0, 8)
-        c:SetHeight(-y + 10)
+local function DrawLogButtons()
+    local i = logIdx
+    local ok = i and i > 0
+    ui.abandon:SetEnabledLook(ok)
+    ui.track:SetEnabledLook(ok)
+    ui.push:SetEnabledLook(ok and GetQuestLogPushable and (function() SelectQuestLogEntry(i); return GetQuestLogPushable() end)() and (GetNumPartyMembers() or 0) > 0)
+    ui.track.text:SetText(ok and IsQuestWatched(i) and "Dejar de seguir" or "Seguir")
+end
+
+-- "Es parte de": tarjeta con la cadena en segmentos y "Ver en la Guía"
+local function PartOf(y, qid)
+    if not (Q and qid and Q[qid]) then return y end
+    local hand = HandOf(qid)
+    local e = hand or { quest = qid, name = Q[qid][1] }
+    local chain = Chain(e)
+    if #chain < 2 then return y end
+    local pos = 0
+    for k, id in ipairs(chain) do if id == qid then pos = k end end
+    local c = Card()
+    BoxColor(c, true)
+    c:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 0, -y)
+    c:SetWidth(PW)
+    local name = hand and hand.name or "una cadena"
+    local t = CText(c, 12, INK, PW - 150, 12, 9)
+    t:SetText(format("Es parte de %s: paso %d de %d", hand and ("|cff9a4a00" .. name .. "|r") or name, pos, #chain))
+    -- un segmento por paso (hasta 20): hechos en verde, este en dorado
+    c.segs = c.segs or {}
+    local nseg = min(#chain, 20)
+    local sw = min(26, floor((PW - 170) / nseg) - 3)
+    for k = 1, nseg do
+        local sg = c.segs[k]
+        if not sg then sg = c:CreateTexture(nil, "ARTWORK"); c.segs[k] = sg end
+        local id = chain[k]
+        if id == qid then sg:SetTexture(0.88, 0.69, 0.13, 1)
+        elseif Done(id) then sg:SetTexture(0.25, 0.54, 0.16, 1)
+        else sg:SetTexture(0.72, 0.63, 0.44, 1) end
+        sg:SetWidth(sw); sg:SetHeight(6)
+        sg:ClearAllPoints()
+        sg:SetPoint("TOPLEFT", c, "TOPLEFT", 12 + (k - 1) * (sw + 3), -(16 + t:GetHeight()))
+        sg:Show()
+    end
+    c:SetHeight(max(48, 24 + t:GetHeight() + 14))
+    local gb = ui.guideBtn
+    gb:SetParent(c)
+    gb:ClearAllPoints()
+    gb:SetPoint("RIGHT", c, "RIGHT", -10, 0)
+    gb:SetFrameLevel(c:GetFrameLevel() + 2)
+    gb.entry = e
+    gb:Show()
+    return y + c:GetHeight() + 12
+end
+
+local function DrawLogPage()
+    PageBegin()
+    local i = logIdx
+    if not i then
+        local t = PText(13, INK2)
+        t:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 0, -4)
+        t:SetText("Elegí una misión de la lista.")
+        PageEnd(40)
         return
     end
-
-    -- Cómo empieza
-    local single = #chain == 1
-    local giver = first and Giver(first)
-    if not single and (giver or first[8]) then
-        local h = FS(FO("QuestTitleFont"), 0, 0, 0); h:SetText("Cómo empieza"); Put(h, 0, 2)
-        local s = FS(FO("QuestFont"), 0, 0, 0)
-        local z = ZoneOf(first)
-        if giver then
-            s:SetText(format("Primera misión: %s.|nLa da: %s%s.", first[1], giver, z and (", " .. z) or ""))
+    SelectQuestLogEntry(i)
+    local title, level, tag = GetQuestLogTitle(i)
+    local qid = logQid
+    local q = Q and qid and Q[qid]
+    local y = 0
+    local t = PText(18, RED)
+    t:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 0, -y)
+    t:SetText(title or "")
+    y = y + t:GetHeight() + 4
+    local parts = { "Nivel " .. (level or 0) }
+    if tag then parts[#parts + 1] = "|cff7a2a0a" .. tag .. "|r" end
+    local z = q and ZoneOf(q)
+    if z then parts[#parts + 1] = z end
+    if q then
+        local gv, en = Giver(q), Ender(q)
+        if gv and gv == en then parts[#parts + 1] = "la da y se entrega: " .. gv
         else
-            s:SetText(format("Primera misión: %s.|nEmpieza con un objeto que cae en el mundo.", first[1]))
+            if gv then parts[#parts + 1] = "la da: " .. gv end
+            if en then parts[#parts + 1] = "se entrega a: " .. en end
         end
-        Put(s, 0, 8)
     end
+    local sub = PText(11, INK2)
+    sub:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 0, -y)
+    sub:SetText(table.concat(parts, " · "))
+    y = y + sub:GetHeight() + 12
 
-    -- La cadena
-    local nDone, nextId = 0, nil
-    local codes = {}
+    y = PartOf(y, qid)
+
+    -- Objetivos y recompensa, lado a lado
+    local desc, objectives = GetQuestLogQuestText()
+    local half = floor((PW - 10) / 2)
+    local co = Card()
+    co:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 0, -y)
+    co:SetWidth(half)
+    local h1 = CText(co, 12.5, RED, half - 20, 10, 8); h1:SetText(QUEST_OBJECTIVES or "Objetivos")
+    local oy = 12 + h1:GetHeight()
+    local ot = CText(co, 11, INK, half - 20, 10, oy); ot:SetText(objectives or "")
+    oy = oy + ot:GetHeight() + 6
+    local nb = GetNumQuestLeaderBoards(i) or 0
+    for j = 1, nb do
+        local text, _, done = GetQuestLogLeaderBoard(j, i)
+        if text then
+            local l = CText(co, 11, done and GREEN or INK, half - 26, 14, oy)
+            l:SetText("• " .. text)
+            oy = oy + l:GetHeight() + 3
+        end
+    end
+    local cr = Card()
+    cr:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", half + 10, -y)
+    cr:SetWidth(half)
+    local h2 = CText(cr, 12.5, RED, half - 20, 10, 8); h2:SetText(REWARDS or "Recompensas")
+    local ry = 12 + h2:GetHeight()
+    local nChoice, nReward = GetNumQuestLogChoices() or 0, GetNumQuestLogRewards() or 0
+    local money = GetQuestLogRewardMoney() or 0
+    local function items(kind, n, label)
+        if n == 0 then return end
+        local l = CText(cr, 11, INK2, half - 20, 10, ry); l:SetText(label)
+        ry = ry + l:GetHeight() + 4
+        local x = 10
+        for k = 1, n do
+            local name, tex, count, quality
+            if kind == "choice" then name, tex, count, quality = GetQuestLogChoiceInfo(k) else name, tex, count, quality = GetQuestLogRewardInfo(k) end
+            if x + 36 > half - 6 then x = 10; ry = ry + 40 end
+            local b = ItemButton()
+            b:SetParent(cr)
+            b:SetFrameLevel(cr:GetFrameLevel() + 2)
+            b:SetPoint("TOPLEFT", cr, "TOPLEFT", x, -ry)
+            b.tex:SetTexture(tex)
+            if count and count > 1 then b.count:SetText(count) end
+            local qc = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+            if qc and quality > 1 then b.border:SetVertexColor(qc.r, qc.g, qc.b); b.border:Show() end
+            b.link = GetQuestLogItemLink and GetQuestLogItemLink(kind, k)
+            b.tip = function(tt) tt:SetQuestLogItem(kind, k) end
+            x = x + 40
+        end
+        ry = ry + 42
+    end
+    items("choice", nChoice, "Elegí una:")
+    items("reward", nReward, nChoice > 0 and "Y además:" or "Vas a recibir:")
+    if money > 0 then
+        local l = CText(cr, 11, INK, half - 20, 10, ry)
+        l:SetText(GetCoinTextureString and GetCoinTextureString(money) or (floor(money / 10000) .. " oro"))
+        ry = ry + l:GetHeight() + 4
+    end
+    if nChoice == 0 and nReward == 0 and money == 0 then
+        local l = CText(cr, 11, INK2, half - 20, 10, ry); l:SetText("Sin objetos ni oro.")
+        ry = ry + l:GetHeight() + 4
+    end
+    local hh = max(oy, ry) + 8
+    co:SetHeight(hh); cr:SetHeight(hh)
+    y = y + hh + 12
+
+    -- Descripción
+    if desc and desc ~= "" then
+        local cd = Card()
+        cd:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 0, -y)
+        cd:SetWidth(PW)
+        local h3 = CText(cd, 12.5, RED, PW - 20, 10, 8); h3:SetText(QUEST_DESCRIPTION or "Descripción")
+        local dt = CText(cd, 11.5, INK, PW - 24, 10, 12 + h3:GetHeight()); dt:SetText(desc)
+        cd:SetHeight(22 + h3:GetHeight() + dt:GetHeight())
+        y = y + cd:GetHeight() + 12
+    end
+    if qid then
+        local mb = ui.mapBtn
+        mb:SetParent(ui.page.child)
+        mb:ClearAllPoints()
+        mb:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 0, -y)
+        mb.qid = qid
+        mb:Show()
+        y = y + 34
+    end
+    PageEnd(y + 6)
+end
+
+---------------------------------------------------------------------------
+-- Pestaña "Guía"
+---------------------------------------------------------------------------
+local function EntryIcon(e)
+    if e.item and GetItemIcon then
+        local tex = GetItemIcon(e.item)
+        if tex then return { tex = tex, crop = true, size = 26, grey = e.off } end
+    end
+    if e.hand then return { tex = "Interface\\Icons\\INV_Misc_Book_09", crop = true, size = 26, grey = e.off } end
+    if e.quest and Done(e.quest) and not e.size then return { tex = READY, size = 20 } end
+    return { tex = QICON, size = 22 }
+end
+
+local function EntryLines(e)
+    local lines = {}
+    local q = e.quest and Q[e.quest]
+    if e.hand then
+        local chain = Chain(e)
+        local n = 0
+        for _, id in ipairs(chain) do if Done(id) then n = n + 1 end end
+        local first = chain[1] and Q[chain[1]]
+        local z = first and ZoneOf(first)
+        if e.off then lines[1] = { e.off, GREY }
+        else lines[1] = { (z and (z .. " · ") or "") .. format("%d de %d pasos", n, #chain), INK2 } end
+    else
+        local parts = {}
+        if e.level and e.level > 0 then parts[#parts + 1] = "Nivel " .. e.level end
+        local z = q and ZoneOf(q)
+        if z then parts[#parts + 1] = z end
+        if e.size then parts[#parts + 1] = e.size .. " pasos" end
+        if e.tag then parts[#parts + 1] = e.tag end
+        if q and Done(e.quest) and not e.size then parts[#parts + 1] = "hecha" end
+        lines[1] = { table.concat(parts, " · "), INK2 }
+    end
+    return lines
+end
+
+local function DrawGuideList()
+    BuildRows()
+    local y, nr, ns = 4, 0, 0
+    for _, r in ipairs(rows) do
+        if r.kind == "cat" or r.kind == "sub" or r.kind == "note" then
+            ns = ns + 1
+            local b = Sec(ns)
+            local ind = r.kind == "sub" and 12 or 0
+            local gap = (r.kind == "cat" and ns > 1) and 6 or 0
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", ui.list.child, "TOPLEFT", ind, -(y + gap))
+            b:SetWidth(LIST_W - ind)
+            local name, count = r.name, ""
+            if r.kind == "sub" then name, count = r.name:match("^(.*) %((%d+)%)$"); name = name or r.name; count = count or "" end
+            if r.kind == "cat" and r.key == "found" then name, count = "Resultados", r.name:match("(%d+)") or "" end
+            b.text:SetText(r.kind == "note" and r.name or ((r.fixed and "" or (r.open and "– " or "+ ")) .. name))
+            b.text:SetFont(H.FONT, r.kind == "cat" and 12.5 or 11.5)
+            if r.kind == "sub" then b.text:SetTextColor(INK2[1], INK2[2], INK2[3]) else b.text:SetTextColor(RED[1], RED[2], RED[3]) end
+            b.count:SetText(count)
+            b.onClick = (r.kind ~= "note" and not r.fixed) and function()
+                DB().open[r.key] = not r.open
+                DrawGuideList()
+            end or nil
+            b:Show()
+            y = y + 22 + gap
+        else
+            nr = nr + 1
+            local e = r.e
+            local row = Row(nr)
+            local tcolor = e.hand and (e.off and GREY or ORANGE) or INK
+            y = FillRow(row, y, selected == e, EntryIcon(e), e.name, tcolor, EntryLines(e))
+            row:ClearAllPoints()
+            local ind = r.depth == 2 and 12 or 0
+            row:SetPoint("TOPLEFT", ui.list.child, "TOPLEFT", ind, -(y - row:GetHeight() - 4))
+            row:SetWidth(LIST_W - ind)
+            row.onClick = function(button)
+                if button == "RightButton" and e.quest then API().Show(e.quest); return end
+                selected = e
+                e.step = nil
+                ui.page:SetVerticalScroll(0)
+                Draw()
+            end
+            row.tip = function(tt)
+                tt:SetText(e.name, 1, 0.82, 0)
+                if e.sub then tt:AddLine(e.sub, 1, 1, 1, true) end
+                if e.quest and Q[e.quest] and Q[e.quest][20] then tt:AddLine(Q[e.quest][20], 0.9, 0.9, 0.9, true) end
+                tt:AddLine("Clic: ver su página." .. (e.quest and " Clic derecho: verla en el mapa." or ""), 0.7, 0.7, 0.7, true)
+            end
+        end
+    end
+    for i = nr + 1, #ui.rows do ui.rows[i]:Hide() end
+    for i = ns + 1, #ui.secs do ui.secs[i]:Hide() end
+    ui.list.child:SetHeight(y + 8)
+end
+
+local function DrawGuidePage()
+    PageBegin()
+    local e = selected
+    if not e then
+        local t = PText(18, RED)
+        t:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 0, 0)
+        t:SetText("Guía de misiones")
+        local b = PText(12, INK)
+        b:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 0, -30)
+        b:SetText("Elegí una entrada de la izquierda: legendarios, misiones de clase, accesos a bandas, monturas, cadenas largas, reputaciones, eventos, diarias o profesiones.|n|nCada página muestra quién la puede hacer, cómo empieza y la cadena paso a paso: lo que ya hiciste, la que sigue y lo que falta, con la zona y el PNJ.|n|nArriba podés buscar cualquier misión por su nombre.")
+        PageEnd(200)
+        return
+    end
+    local chain, other = Chain(e)
+    local first = chain[1] and Q[chain[1]]
+    local single = #chain == 1
+    local y = 0
+
+    -- Encabezado: ícono, nombre, qué es, y el avance a la derecha
+    local codes, nDone, nextId = {}, 0, nil
     for _, id in ipairs(chain) do
         local code, why = API().Status(id)
         codes[id] = { code, why }
         if code == "done" then nDone = nDone + 1
         elseif not nextId and (code == "avail" or code == "log" or code == "turn") then nextId = id end
     end
+    local icon = EntryIcon(e)
+    local ib = ui.itemBtn
+    ib:SetParent(ui.page.child)
+    ib:ClearAllPoints()
+    ib:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 0, -y)
+    ib.tex:SetTexture(icon.tex)
+    ib.tex:SetTexCoord(icon.crop and 0.07 or 0, icon.crop and 0.93 or 1, icon.crop and 0.07 or 0, icon.crop and 0.93 or 1)
+    ib.tex:SetDesaturated(icon.grey and true or false)
+    ib.item = e.item
+    ib:Show()
+    local title, tc = e.name, e.hand and ORANGE or RED
+    if e.item then
+        local name, _, quality = GetItemInfo(e.item)
+        if name then
+            title = name
+            local qc = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
+            if qc then tc = { qc.r * 0.7, qc.g * 0.7, qc.b * 0.7 } end
+        end
+    end
+    local tw = single and PW - 56 or PW - 220
+    local t = PText(19, tc, tw)
+    t:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 52, -2)
+    t:SetText(title)
+    local sub = e.sub
+    if first then
+        local extra = {}
+        if not e.sub and first[2] and first[2] > 0 then extra[#extra + 1] = "Nivel " .. first[2] end
+        local tg = Tag(chain[1]):gsub("^ · ", "")
+        if tg ~= "" then extra[#extra + 1] = tg end
+        local zz = ZoneOf(first)
+        if zz then extra[#extra + 1] = zz end
+        sub = (sub and (sub .. " · ") or "") .. table.concat(extra, " · ")
+    end
+    local st = PText(11, INK2, tw)
+    st:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -3)
+    st:SetText(sub or "")
+    if not single and #chain > 0 then
+        local pt = PText(13, GREEN, 160)
+        pt:SetJustifyH("RIGHT")
+        pt:SetPoint("TOPRIGHT", ui.page.child, "TOPRIGHT", 0, -6)
+        pt:SetText(format("%d de %d pasos", nDone, #chain))
+        local bar = Card()
+        bar:SetPoint("TOPRIGHT", ui.page.child, "TOPRIGHT", 0, -26)
+        bar:SetWidth(160); bar:SetHeight(12)
+        bar:SetBackdropColor(0.78, 0.69, 0.48, 1)
+        bar:SetBackdropBorderColor(0.55, 0.42, 0.22, 1)
+        if not bar.fill then
+            bar.fill = bar:CreateTexture(nil, "ARTWORK")
+            bar.fill:SetTexture(H.BAR_TEX)
+            bar.fill:SetVertexColor(0.25, 0.62, 0.2)
+        end
+        local fill = bar.fill
+        fill:ClearAllPoints()
+        fill:SetPoint("LEFT", bar, "LEFT", 2, 0)
+        fill:SetHeight(8)
+        fill:SetWidth(max(1, 156 * nDone / #chain))
+        if nDone > 0 then fill:Show() else fill:Hide() end
+    end
+    y = y + max(48, 8 + t:GetHeight() + st:GetHeight()) + 12
+
+    -- Quién la puede hacer / Cómo empieza / Qué hace falta
+    local who = ClassList(first and first[5])
+    local race = first and first[4]
+    local fac = race and race ~= 0 and (band(race, HORDE) == 0 and "Solo Alianza" or band(race, ALLIANCE) == 0 and "Solo Horda") or nil
+    local whoText = (who or "Todas las clases") .. (fac and (". " .. fac) or "") ..
+        ((first and first[3] and first[3] > 1) and (". Desde nivel " .. first[3]) or "") .. "."
+    if other then whoText = whoText .. "|n|cff8a1a10Tu clase no puede hacerla.|r" end
+    local cards = { { "Quién la puede hacer", whoText } }
+    if first then
+        local gv = Giver(first)
+        local zz = ZoneOf(first)
+        local how
+        if single then
+            how = gv and ("La da: " .. gv .. (zz and (", " .. zz) or "") .. ".") or (first[8] and "Empieza con un objeto que cae en el mundo." or "")
+            local en = Ender(first)
+            if en then how = how .. "|nSe entrega a: " .. en .. "." end
+        elseif gv then
+            how = format("%s.|nLa da: %s%s.", first[1], gv, zz and (", " .. zz) or "")
+        else
+            how = first[1] .. ".|nEmpieza con un objeto que cae en el mundo."
+        end
+        cards[#cards + 1] = { single and "Dónde" or "Cómo empieza", how }
+    end
+    local need = e.off or e.note
+    if not need and first then
+        local tg = Tag(chain[1]):gsub("^ · ", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        if tg ~= "" then need = "Es de tipo " .. tg .. "." end
+    end
+    if need then cards[#cards + 1] = { e.off and "No se puede hacer" or "Qué hace falta", need } end
+    y = CardRow(y, cards)
+
+    if #chain == 0 then
+        local nt = PText(12, GREY)
+        nt:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 0, -y)
+        nt:SetText("No hay misiones de esto para tu personaje en la base.")
+        PageEnd(y + 30)
+        return
+    end
+
     if not e.step or not codes[e.step] then
         e.step = nextId
         if not e.step then for _, id in ipairs(chain) do if codes[id][1] ~= "done" then e.step = id; break end end end
         e.step = e.step or chain[1]
     end
-    local lastZone
+
+    -- La cadena, en dos columnas (de arriba abajo: 1 a la mitad, después el resto)
     if not single then
-        local h = FS(FO("QuestTitleFont"), 0, 0, 0)
-        h:SetText(format("La cadena: %d de %d", nDone, #chain))
-        Put(h, 0, 4)
-    end
-    for i, id in ipairs(single and {} or chain) do
-        local q = Q[id]
-        local z = ZoneOf(q) or "Otras"
-        if #chain > 1 and z ~= lastZone then
-            lastZone = z
-            local zs = FS(FO("QuestFontNormalSmall"), 0.45, 0.12, 0.04)
-            zs:SetText(z)
-            Put(zs, 4, 2)
+        local h = PText(14, RED)
+        h:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 0, -y)
+        h:SetText("La cadena")
+        y = y + h:GetHeight() + 8
+        local colW = floor((PW - 12) / 2)
+        local half = math.ceil(#chain / 2)
+        local colY = { y, y }
+        for k, id in ipairs(chain) do
+            local col = k <= half and 1 or 2
+            local q = Q[id]
+            local code = codes[id][1]
+            local c = Card()
+            c:EnableMouse(true)
+            c:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", (col - 1) * (colW + 12), -colY[col])
+            c:SetWidth(colW)
+            BoxColor(c, id == e.step)
+            c.icon:ClearAllPoints()
+            c.icon:SetPoint("TOPLEFT", c, "TOPLEFT", 8, -8)
+            c.icon:SetWidth(20); c.icon:SetHeight(20)
+            c.icon:SetTexture(ICON[code] or LOCK)
+            c.icon:SetVertexColor(1, 1, 1)
+            c.icon:SetDesaturated(code == "lock")
+            c.icon:Show()
+            local tcol = code == "done" and GREEN or (code == "lock" or code == "no") and GREY or INK
+            local tt = CText(c, 11.5, tcol, colW - 42, 34, 7)
+            tt:SetText(k .. ". " .. q[1])
+            local line
+            if id == nextId then line = "|cff8a5a00La que sigue · " .. (STATUS_TEXT[code] or "") .. "|r"
+            elseif code == "done" then line = "Hecha"
+            else
+                local z = ZoneOf(q)
+                line = (z or "") .. Tag(id)
+                line = line:gsub("^ · ", "")
+                if line == "" then line = STATUS_TEXT[code] or codes[id][2] or "" end
+            end
+            local lt = CText(c, 10, INK2, colW - 42, 34, 9 + tt:GetHeight())
+            lt:SetText(line)
+            local ch = max(36, 16 + tt:GetHeight() + lt:GetHeight())
+            c:SetHeight(ch)
+            colY[col] = colY[col] + ch + 6
+            c.onClick = function(button)
+                if button == "RightButton" then API().Show(id); return end
+                e.step = id
+                DrawPage()
+            end
+            c.tip = function(t2)
+                t2:SetText(q[1], 1, 0.82, 0)
+                local cd = codes[id]
+                t2:AddLine(STATUS_TEXT[cd[1]] or cd[2] or "", 1, 1, 1, true)
+                t2:AddLine("Clic: ver el paso abajo. Clic derecho: verlo en el mapa.", 0.7, 0.7, 0.7, true)
+            end
         end
-        local code = codes[id][1]
-        local b = StepButton()
-        b.icon:SetTexture(ICON[code] or LOCK)
-        b.icon:SetDesaturated(code == "lock")
-        local tr2, tg2, tb2 = 0, 0, 0
-        if code == "done" then tr2, tg2, tb2 = 0.1, 0.4, 0.1
-        elseif code == "lock" or code == "no" then tr2, tg2, tb2 = 0.35, 0.32, 0.28 end
-        b.text:SetTextColor(tr2, tg2, tb2)
-        local txt = (#chain > 1 and (i .. ". ") or "") .. q[1] .. (Tag(id) or "")
-        if id == nextId then txt = txt .. " |cff8a5a00· la que sigue|r" end
-        b.text:SetText(txt)
-        b:SetWidth(PAGE_W)
-        b:SetHeight((b.text:GetHeight() or 14) + 3)
-        if id == e.step then b.hl:Show() else b.hl:Hide() end
-        b.id = id
-        b:SetScript("OnClick", function(self, button)
-            if button == "RightButton" then API().Show(self.id); return end
-            e.step = self.id
-            DrawPage()
-        end)
-        b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(Q[self.id][1], 1, 0.82, 0)
-            local cd = codes[self.id]
-            GameTooltip:AddLine(STATUS_TEXT[cd[1]] or cd[2] or "", 1, 1, 1, true)
-            GameTooltip:AddLine("Clic: ver el paso. Clic derecho: verlo en el mapa.", 0.6, 0.6, 0.6, true)
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        Put(b, 0, 1)
+        y = max(colY[1], colY[2]) + 8
     end
 
     -- El paso elegido
     local sid = e.step
     local q = sid and Q[sid]
     if q then
+        local c = Card()
+        c:SetPoint("TOPLEFT", ui.page.child, "TOPLEFT", 0, -y)
+        c:SetWidth(PW)
+        local w = PW - 170
+        local cy = 10
         if not single then
-            y = y - 8
-            local hh = FS(FO("QuestTitleFont"), 0, 0, 0)
-            hh:SetText(q[1])
-            Put(hh, 0, 2)
+            local k = 0
+            for n, id in ipairs(chain) do if id == sid then k = n end end
+            local tt = CText(c, 14, RED, w, 12, cy)
+            tt:SetText(k .. ". " .. q[1])
+            cy = cy + tt:GetHeight() + 3
         end
         local parts = {}
         if q[2] and q[2] > 0 then parts[#parts + 1] = "Nivel " .. q[2] end
-        local z = ZoneOf(q)
-        if z then parts[#parts + 1] = z end
-        if not single then
-            local s = FS(FO("QuestFontNormalSmall"), DARK[1], DARK[2], DARK[3])
-            s:SetText(table.concat(parts, " · ") .. Tag(sid))
-            Put(s, 0, 4)
-        end
+        local tg = Tag(sid):gsub("^ · ", "")
+        if tg ~= "" then parts[#parts + 1] = tg end
+        local zz = ZoneOf(q)
+        if zz then parts[#parts + 1] = zz end
+        local s1 = CText(c, 10.5, INK2, w, 12, cy)
+        s1:SetText(table.concat(parts, " · "))
+        cy = cy + s1:GetHeight() + 6
         local lines = {}
         local gv, en = Giver(q), Ender(q)
-        if gv then lines[#lines + 1] = "La da: " .. gv end
-        if q[8] and not gv then lines[#lines + 1] = "Empieza con un objeto." end
-        if en then lines[#lines + 1] = "Se entrega a: " .. en end
+        if single then
+            -- quién la da ya está en la tarjeta "Dónde"
+            local tt = CText(c, 14, RED, w, 12, 10)
+            tt:SetText("Qué hay que hacer")
+            cy = 10 + tt:GetHeight() + 6
+            s1:Hide()
+        elseif gv and gv == en then lines[#lines + 1] = "La da y se entrega a: " .. gv .. "."
+        else
+            if gv then lines[#lines + 1] = "La da: " .. gv .. "." end
+            if en then lines[#lines + 1] = "Se entrega a: " .. en .. "." end
+        end
+        if q[8] and not gv and not single then lines[#lines + 1] = "Empieza con un objeto." end
         if q[20] then lines[#lines + 1] = q[20] end
         local cd = codes[sid]
-        local st = STATUS_TEXT[cd[1]] or cd[2]
-        if st then lines[#lines + 1] = (cd[1] == "done" and "|cff1a661a" or cd[1] == "avail" and "|cff8a5a00" or "|cff8a1a10") .. st .. "|r" end
-        local body = FS(FO("QuestFont"), 0, 0, 0)
+        local stt = STATUS_TEXT[cd[1]] or cd[2]
+        if stt then
+            local col = STATUS_COLOR[cd[1]]
+            local hex = col and format("|cff%02x%02x%02x", col[1] * 255, col[2] * 255, col[3] * 255) or "|cff8a1a10"
+            lines[#lines + 1] = hex .. stt .. "|r"
+        end
+        local body = CText(c, 11.5, INK, w, 12, cy)
         body:SetText(table.concat(lines, "|n"))
-        Put(body, 0, 8)
-        local mb = ui.mapButton
-        mb.id = sid
+        cy = cy + body:GetHeight() + 10
+        c:SetHeight(max(60, cy))
+        local mb = ui.mapBtn
+        mb:SetParent(c)
         mb:ClearAllPoints()
-        mb:SetPoint("TOPLEFT", c, "TOPLEFT", 0, y)
+        mb:SetPoint("TOPRIGHT", c, "TOPRIGHT", -12, -12)
+        mb:SetFrameLevel(c:GetFrameLevel() + 2)
+        mb.qid = sid
         mb:Show()
-        y = y - 30
-    else
-        ui.mapButton:Hide()
+        y = y + c:GetHeight() + 10
     end
-
-    for i = used.fs + 1, #pool.fs do pool.fs[i]:Hide() end
-    for i = used.bt + 1, #pool.bt do pool.bt[i]:Hide() end
-    c:SetHeight(-y + 10)
+    PageEnd(y + 6)
 end
 
-local function BuildPage()
-    local p = CreateFrame("ScrollFrame", "ForeverHUDGuidePage", QuestLogFrame, "UIPanelScrollFrameTemplate")
-    p:SetWidth(298); p:SetHeight(333)
-    p:SetPoint("TOPRIGHT", QuestLogFrame, "TOPRIGHT", -32, -77)
-    local c = CreateFrame("Frame", nil, p)
-    c:SetWidth(298); c:SetHeight(333)
-    p:SetScrollChild(c)
-    p.child = c
-    p:Hide()
-    ui.page = p
+DrawPage = function()
+    if not win then return end
+    local ok, err = pcall(tab == "log" and DrawLogPage or DrawGuidePage)
+    if not ok then H:Print("|cffff4040error en el registro (página):|r " .. tostring(err)) end
+end
 
-    local ib = CreateFrame("Button", nil, c)
-    ib:SetWidth(38); ib:SetHeight(38)
+Draw = function()
+    if not win or not win:IsShown() then return end
+    ui.tabLog:SetOn(tab == "log")
+    ui.tabGuide:SetOn(tab == "guide")
+    local guide = tab == "guide"
+    if guide then ui.find:Show(); ui.count:Hide() else ui.find:Hide(); ui.find:ClearFocus(); ui.count:Show() end
+    for _, b in ipairs({ ui.abandon, ui.push, ui.track }) do if guide then b:Hide() else b:Show() end end
+    ui.listPanel:SetHeight(guide and 562 or 528)
+    ui.list:SetHeight(guide and 548 or 514)
+    if not Data() then
+        H:Print("falta la base de misiones (ForeverHUD_Quests).")
+    end
+    Bits()
+    local ok, err = pcall(guide and DrawGuideList or DrawLogList)
+    if not ok then H:Print("|cffff4040error en el registro (lista):|r " .. tostring(err)) end
+    if not guide then pcall(DrawLogButtons) end
+    DrawPage()
+end
+
+---------------------------------------------------------------------------
+-- Armado de la ventana
+---------------------------------------------------------------------------
+local function SavePos()
+    local p, _, rp, x, y = win:GetPoint(1)
+    if p then DB().pos = { p, rp, x, y } end
+end
+
+local function Build()
+    if win then return end
+    win = CreateFrame("Frame", "ForeverHUDQuestLog", UIParent)
+    win:SetWidth(WIN_W); win:SetHeight(WIN_H)
+    win:SetScale((H.db.worldmap and H.db.worldmap.mapScale) or 0.95)
+    local p = DB().pos
+    if p then win:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else win:SetPoint("CENTER", UIParent, "CENTER", 0, 20) end
+    win:SetFrameStrata("HIGH")
+    win:SetToplevel(true)
+    win:SetMovable(true)
+    win:SetClampedToScreen(true)
+    win:EnableMouse(true)
+    win:SetBackdrop({
+        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true, tileSize = 32, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 },
+    })
+    local bg = win:CreateTexture(nil, "BORDER")
+    bg:SetTexture(0.12, 0.10, 0.08, 0.85)
+    bg:SetPoint("TOPLEFT", win, "TOPLEFT", 7, -7)
+    bg:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -7, 7)
+    local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOP", win, "TOP", 0, -12)
+    title:SetText(QUEST_LOG or "Registro de misiones")
+    local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -3, -3)
+    local drag = CreateFrame("Frame", nil, win)
+    drag:SetPoint("TOPLEFT", win, "TOPLEFT", 8, -6)
+    drag:SetPoint("TOPRIGHT", win, "TOPRIGHT", -34, -6)
+    drag:SetHeight(24)
+    drag:EnableMouse(true)
+    drag:RegisterForDrag("LeftButton")
+    drag:SetScript("OnDragStart", function() win:StartMoving() end)
+    drag:SetScript("OnDragStop", function() win:StopMovingOrSizing(); SavePos() end)
+    tinsert(UISpecialFrames, "ForeverHUDQuestLog")
+    win:Hide()
+
+    ui.tabLog = Btn(win, "Mis misiones", 110, function() tab = "log"; Draw() end)
+    ui.tabLog:SetHeight(26)
+    ui.tabLog:SetPoint("TOPLEFT", win, "TOPLEFT", 14, -34)
+    ui.tabGuide = Btn(win, "Guía", 80, function() tab = "guide"; Draw() end)
+    ui.tabGuide:SetHeight(26)
+    ui.tabGuide:SetPoint("LEFT", ui.tabLog, "RIGHT", 4, 0)
+
+    local find = CreateFrame("EditBox", "ForeverHUDQuestLogFind", win, "InputBoxTemplate")
+    find:SetAutoFocus(false)
+    find:SetWidth(240); find:SetHeight(20)
+    find:SetPoint("LEFT", ui.tabGuide, "RIGHT", 18, 0)
+    find:SetMaxLetters(40)
+    local hint = find:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("LEFT", find, "LEFT", 2, 0)
+    hint:SetText("Buscar misión por su nombre")
+    local turn = 0
+    find:SetScript("OnTextChanged", function(self)
+        local txt = self:GetText() or ""
+        if txt == "" then hint:Show() else hint:Hide() end
+        turn = turn + 1
+        local my = turn
+        H:After(0.3, function()
+            if my ~= turn then return end
+            local pl = Plain((txt:gsub("^%s+", ""):gsub("%s+$", "")))
+            query = #pl >= 3 and pl or nil
+            ui.list:SetVerticalScroll(0)
+            if tab == "guide" then pcall(DrawGuideList) end
+        end)
+    end)
+    find:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    find:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    ui.find = find
+
+    ui.count = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    ui.count:SetPoint("TOPRIGHT", win, "TOPRIGHT", -18, -42)
+
+    ui.listPanel = Parchment(win, 11, 66, 292, 528)
+    ui.list = Scroll("ForeverHUDQuestLogList", ui.listPanel, 8, 7, LIST_W + 2, 514)
+    ui.pagePanel = Parchment(win, 308, 66, 583, 562)
+    ui.page = Scroll("ForeverHUDQuestLogPage", ui.pagePanel, 12, 10, PW + 2, 542)
+    for _, s in ipairs({ ui.list, ui.page }) do
+        local bar = _G[s:GetName() .. "ScrollBar"]
+        if bar then bar:ClearAllPoints(); bar:SetPoint("TOPLEFT", s, "TOPRIGHT", 2, -16); bar:SetPoint("BOTTOMLEFT", s, "BOTTOMRIGHT", 2, 16) end
+    end
+
+    ui.abandon = Btn(win, "Abandonar", 92, function()
+        if not logIdx then return end
+        SelectQuestLogEntry(logIdx)
+        SetAbandonQuest()
+        local name = GetAbandonQuestName and GetAbandonQuestName() or ""
+        StaticPopup_Show("ABANDON_QUEST", name)
+    end)
+    ui.abandon:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -600)
+    ui.push = Btn(win, "Compartir", 92, function()
+        if not logIdx then return end
+        SelectQuestLogEntry(logIdx)
+        QuestLogPushQuest()
+    end)
+    ui.push:SetPoint("LEFT", ui.abandon, "RIGHT", 4, 0)
+    ui.track = Btn(win, "Seguir", 98, function()
+        local i = logIdx
+        if not i then return end
+        if IsQuestWatched(i) then
+            RemoveQuestWatch(i)
+        elseif (GetNumQuestWatches() or 0) >= (MAX_WATCHABLE_QUESTS or 5) then
+            UIErrorsFrame:AddMessage(format(QUEST_WATCH_TOO_MANY or "Solo se pueden seguir %d misiones.", MAX_WATCHABLE_QUESTS or 5), 1, 0.1, 0.1, 1)
+        else
+            AddQuestWatch(i)
+        end
+        if WatchFrame_Update then WatchFrame_Update() elseif QuestWatch_Update then QuestWatch_Update() end
+        Draw()
+    end)
+    ui.track:SetPoint("LEFT", ui.push, "RIGHT", 4, 0)
+
+    ui.mapBtn = Btn(ui.page.child, "Ver en el mapa", 140, function(self) if self.qid then API().Show(self.qid) end end)
+    ui.guideBtn = Btn(ui.page.child, "Ver en la Guía", 120, function(self)
+        if not self.entry then return end
+        selected = self.entry
+        selected.step = logQid
+        for _, cat in ipairs(CATS) do
+            if cat.hand then
+                for _, e in ipairs(HAND[cat.hand]) do if e == selected then DB().open[cat.key] = true end end
+            end
+        end
+        tab = "guide"
+        ui.page:SetVerticalScroll(0)
+        Draw()
+    end)
+
+    local ib = CreateFrame("Button", nil, ui.page.child)
+    ib:SetWidth(44); ib:SetHeight(44)
     ib.tex = ib:CreateTexture(nil, "ARTWORK")
-    ib.tex:SetAllPoints(ib)
+    ib.tex:SetPoint("TOPLEFT", ib, "TOPLEFT", 3, -3)
+    ib.tex:SetPoint("BOTTOMRIGHT", ib, "BOTTOMRIGHT", -3, 3)
+    ib:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    ib:SetBackdropColor(0.12, 0.09, 0.06, 1)
+    ib:SetBackdropBorderColor(1, 0.5, 0, 1)
     ib:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetHyperlink("item:" .. self.item)
-        GameTooltip:Show()
+        if not self.item then return end
+        Tip(self, function(tt) tt:SetHyperlink("item:" .. self.item) end)
     end)
     ib:SetScript("OnLeave", function() GameTooltip:Hide() end)
     ib:SetScript("OnClick", function(self)
-        if IsModifiedClick("CHATLINK") then
+        if self.item and IsModifiedClick("CHATLINK") then
             local _, link = GetItemInfo(self.item)
             if link then ChatEdit_InsertLink(link) end
         end
     end)
-    ui.itemButton = ib
+    ui.itemBtn = ib
 
-    local mb = CreateFrame("Button", "ForeverHUDGuideMapButton", c, "UIPanelButtonTemplate")
-    mb:SetWidth(140); mb:SetHeight(22)
-    mb:SetText("Ver en el mapa")
-    mb:SetScript("OnClick", function(self) if self.id then API().Show(self.id) end end)
-    ui.mapButton = mb
+    -- (los sonidos de abrir y cerrar ya los pone el registro de Blizzard)
+    win:SetScript("OnShow", function() Draw() end)
+    win:SetScript("OnHide", function() ui.find:ClearFocus() end)
 end
 
-ShowPage = function()
-    if not ui.page then return end
-    pageOn = true
-    QuestLogDetailScrollFrame:Hide()
-    QuestLogHighlightFrame:Hide()
-    ui.page:Show()
-    ui.page:SetVerticalScroll(0)
-    local ok, err = pcall(DrawPage)
-    if not ok then H:Print("|cffff4040error en la guía (página):|r " .. tostring(err)) end
-    if QuestLogControlPanel_UpdateState then QuestLogControlPanel_UpdateState() end
+local function Open(t, index)
+    Build()
+    if t then tab = t end
+    if index and index > 0 then
+        local _, _, _, _, isHeader = GetQuestLogTitle(index)
+        if not isHeader then logIdx, logQid = index, LogQid(index) end
+    end
+    if win:IsShown() then Draw() else win:Show() end
 end
 
-HidePage = function()
-    if not pageOn then return end
-    pageOn = false
-    selected = nil
-    if ui.page then ui.page:Hide() end
-    if ui.list and ui.list:IsShown() then DrawList() end
+local function Toggle()
+    Build()
+    if win:IsShown() then win:Hide() else Open() end
 end
 
 ---------------------------------------------------------------------------
--- Enganche con el registro de Blizzard
+-- Enganche: la tecla L (y todo lo que abre el registro de Blizzard) abre esta
 ---------------------------------------------------------------------------
 local function Safe(name, fn)
     local told
@@ -1103,89 +1679,69 @@ local function Safe(name, fn)
         local ok, err = pcall(fn, ...)
         if not ok and not told then
             told = true
-            H:Print("|cffff4040error en la guía (" .. name .. "):|r " .. tostring(err))
+            H:Print("|cffff4040error en el registro (" .. name .. "):|r " .. tostring(err))
         end
     end
 end
 
 local hooked = false
 local function Hook()
-    if hooked or not QuestLogFrame or not QuestLogScrollFrame then return end
+    if hooked or not QuestLogFrame then return end
     hooked = true
-    BuildList()
-    BuildPage()
-
-    hooksecurefunc("QuestLog_Update", Safe("lista", function()
-        if not QuestLogFrame:IsShown() then return end
-        ClipBlizzard()
+    QuestLogFrame:HookScript("OnShow", Safe("abrir", function()
+        if not DB().enabled then return end
+        local sel = GetQuestLogSelection and GetQuestLogSelection() or 0
+        HideUIPanel(QuestLogFrame)
+        Build()
+        -- abierta y con la misma misión: la tecla L la cierra; si viene de otra
+        -- misión (clic en el seguimiento), muestra esa
+        if win:IsShown() and (sel == 0 or sel == logIdx) then
+            win:Hide()
+        else
+            Open("log", sel)
+        end
     end))
-    -- al moverse la lista de Blizzard se llama a su update guardado: que pase por el enganche
-    QuestLogScrollFrame.update = QuestLog_Update
-
-    hooksecurefunc("QuestLog_SetSelection", Safe("selección", function(i)
-        if not pageOn or not i or i == 0 then return end
-        local _, _, _, _, isHeader = GetQuestLogTitle(i)
-        if isHeader then return end
-        HidePage()
-        QuestLogDetailScrollFrame:Show()
-    end))
-    hooksecurefunc("QuestLog_UpdateQuestDetails", Safe("detalle", function()
-        if pageOn and QuestLogFrame:IsShown() then QuestLogDetailScrollFrame:Hide() end
-    end))
-    if QuestLogControlPanel_UpdateState then
-        hooksecurefunc("QuestLogControlPanel_UpdateState", Safe("botones", function()
-            if pageOn and QuestLogFrame:IsShown() then
-                QuestLogFrameAbandonButton:Disable()
-                QuestLogFrameTrackButton:Disable()
-                QuestLogFramePushQuestButton:Disable()
-            end
+    -- el detalle suelto de Blizzard (clic en el seguimiento con el registro cerrado)
+    if QuestLogDetailFrame then
+        QuestLogDetailFrame:HookScript("OnShow", Safe("detalle", function()
+            if not DB().enabled then return end
+            local sel = GetQuestLogSelection and GetQuestLogSelection() or 0
+            HideUIPanel(QuestLogDetailFrame)
+            Open("log", sel)
         end))
     end
-    QuestLogFrame:HookScript("OnShow", Safe("abrir", function()
-        if DB().shown then BuildRows() end
-        Layout()
-        QuestLog_Update()
-    end))
-    QuestLogFrame:HookScript("OnHide", Safe("cerrar", function()
-        if ui.find then ui.find:ClearFocus() end
-        HidePage()
-    end))
     local ev = CreateFrame("Frame")
-    ev:RegisterEvent("QUEST_LOG_UPDATE")
-    ev:RegisterEvent("QUEST_QUERY_COMPLETE")
+    for _, e in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_UPDATE", "PARTY_MEMBERS_CHANGED", "QUEST_QUERY_COMPLETE" }) do ev:RegisterEvent(e) end
     local pending
     ev:SetScript("OnEvent", function()
-        if pending or not QuestLogFrame:IsShown() then return end
+        if pending or not win or not win:IsShown() then return end
         pending = true
-        H:After(0.5, Safe("actualizar", function()
+        H:After(0.25, Safe("actualizar", function()
             pending = false
-            if not QuestLogFrame:IsShown() then return end
-            local before = QuestLogScrollFrame:GetHeight()
-            Layout()
-            if math.abs(QuestLogScrollFrame:GetHeight() - before) > 0.5 then QuestLog_Update() end
-            if pageOn then DrawPage() end
+            if tab == "log" then Draw() elseif selected then DrawPage() end
         end))
     end)
 end
 
 function F:Create()
     Hook()
+    H.commands["registro"] = function() Toggle() end
+    H.commands["guia"] = function() Open("guide") end
 end
 
-function F:Refresh()
-    if not hooked then return end
-    if QuestLogFrame:IsShown() then Refresh() else Layout() end
-end
+function F:Refresh() end
+
+F.Open, F.Toggle = Open, Toggle
 
 function F:ConfigPages()
-    return { { key = "questguide", title = "Guía de misiones", section = "ui", short = "Guía de misiones", build = function(C, p)
+    return { { key = "questguide", title = "Registro de misiones", section = "ui", short = "Registro de misiones", build = function(C, p)
         local y = 0
         C:Header(p, 0, y, "Registro de misiones (L)")
         y = y - 24
-        C:Check(p, 0, y, "Guía debajo de tus misiones",
-            function() return DB().enabled end, function(v) DB().enabled = v; F:Refresh() end,
-            "Legendarios, misiones de clase, accesos, monturas, cadenas largas, reputaciones, eventos, diarias y profesiones, con la cadena paso a paso. Usa la base de ForeverHUD_Quests.")
+        C:Check(p, 0, y, "La tecla L abre el registro con el estilo del mapa",
+            function() return DB().enabled end, function(v) DB().enabled = v end,
+            "Mis misiones (con objetivos, recompensa y de qué cadena es parte cada una) y la Guía: legendarios, misiones de clase, accesos, monturas, cadenas largas, reputaciones, eventos, diarias y profesiones. Apagado, la L abre el registro de Blizzard y este se abre con /fhud registro.")
         y = y - 34
-        C:Text(p, 0, y, "|cff999999Clic en \"Guía\" (abajo de la lista) la abre o la cierra. En una entrada: clic = su página; clic derecho = verla en el mapa del addon.|r")
+        C:Text(p, 0, y, "|cff999999/fhud registro abre o cierra la ventana; /fhud guia la abre en la Guía. En una entrada o un paso: clic derecho = verlo en el mapa del addon.|r")
     end } }
 end
