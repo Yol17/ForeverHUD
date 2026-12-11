@@ -751,7 +751,7 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
   - El oro se separa según la ventana abierta: vendedor (ventas y reparaciones), subasta, correo, comercio, banco de la hermandad, vuelos y entrenador; lo demás es botín y misiones.
   - Tooltip con ese detalle, lo más valioso que looteaste y el oro de todos tus personajes del reino con el total.
   - La sesión sigue si volvés antes de 15 minutos (configurable). Clic derecho o `/fhud oro reset`: sesión nueva. Se guarda por personaje (`ForeverHUDGoldDB`).
-- **Bolsas unificadas:** quedan para la etapa 10 (una sola ventana con búsqueda y orden por tipo).
+- **Bolsas unificadas:** hechas en la etapa 14 (v1.44.0), ver "Etapa 14".
 
 ## 7. Ajustes al HUD actual (de la captura en el juego)
 
@@ -761,6 +761,26 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 - Brillo del HUD al llegar a 5 combos (**hecho, v1.3.0**).
 
 ---
+
+## Etapa 14: bolsas y banco unificados (v1.44.0, 11/12/2026)
+
+**Qué pidió el usuario:** de 3 maquetas eligió la **B** (una sola ventana; al hablar con el banquero se agranda con el banco a la izquierda y las bolsas a la derecha, un solo buscador, pestañas de filtro abajo como las del panel de personaje) y que la **C** (por secciones) sea una opción para elegir entre las dos.
+
+**Cómo quedó (`UI\Bags.lua`, archivo nuevo en el `.toc`):**
+- Se reemplazan `ToggleBackpack`, `ToggleBag`, `OpenBag`, `OpenBackpack`, `CloseBackpack`, `OpenAllBags` y `CloseAllBags`; el llavero sigue siendo el de Blizzard (botón en el pie). `BankFrame` deja de escuchar `BANKFRAME_OPENED/CLOSED` y el banco lo maneja la ventana; al cerrarla con el banco abierto se llama `CloseBankFrame()`. `OpenBackpack` devuelve si ya estaba abierta (lo usa el vendedor para saber si cerrarla).
+- Botones de los objetos: `ContainerFrameItemButtonTemplate` (uno por bolsa y casilla, padre con `SetID(bolsa)`), así usar, arrastrar, Shift+clic y dividir pilas son de Blizzard. En el banco (-1) el `OnEnter` usa `SetInventoryItem(BankButtonIDToInvSlotID)`. Fondo de casilla vacía `Interface\PaperDoll\UI-Backpack-EmptySlot`.
+- Marcas (en un marco hijo, arriba del cooldown): borde `UI-ActionButton-Border` con el color de la calidad (verde o más), nivel de objeto o GearScore (`H.Gear.ItemScore`) arriba a la izquierda en el equipo, estrella (`UI-RaidTargetingIcon_1`) si es BiS de tu spec (`ForeverHUD_BiS`, `B:Tag`), brillo animado en lo nuevo (lo que aumentó desde que cerraste la ventana; se apaga al pasar el mouse), moneda y atenuado en los grises (respeta las excepciones del Vendedor), rojo en lo que no podés usar (nivel, tipo de armadura o arma por clase, escudo, y líneas rojas del tooltip; tablas adaptadas de DragonUI, MIT, ver `LICENSE-DragonUI.txt`). Marcas de misión de Blizzard (`GetContainerItemQuestInfo`).
+- Categorías por `GetAuctionItemClasses()` (sin depender del idioma): Equipo (armas y armaduras), Consumibles (consumibles, glifos, proyectiles), Materiales (comerciables y gemas), Misión, Otros, Basura (grises).
+- Vista "casillas" (por defecto): cada objeto en su lugar real, bolsas seguidas; columnas configurables (12 bolsas, 14 banco) y se suman solas si pasa de 14 filas. Vista "secciones": un título por categoría (clic para plegar), lo nuevo primero y después calidad, nivel y nombre; la basura dice por cuánto se vende; las casillas libres plegadas muestran una sola casilla con el total (para soltar objetos). Botón "Ver por secciones / Ver casillas" arriba a la derecha y en las opciones.
+- Buscador (nombre, tipo y subtipo, sin tildes, desde 2 letras) y pestañas: lo que no coincide se apaga (en secciones, la pestaña muestra solo esa sección). Al pasar el mouse por una bolsa de la barra se iluminan sus casillas.
+- **Ordenar** (sin `SortBags`): cola de trabajos de a un movimiento cada 0,06 s, esperando que no haya objetos bloqueados ni nada en el cursor; 1) lo que entra en una bolsa especial (hierbas, minerales, etc., por `GetItemFamily`) se manda ahí, 2) se juntan las pilas incompletas, 3) las bolsas comunes se ordenan por tipo, calidad, nivel, nombre (se compara por ID de objeto, así nunca se mezclan pilas al cambiar de lugar). Con el banco abierto ordena primero el banco. Se corta en combate, al cerrar el banco o si un objeto queda trabado.
+- **Guardar materiales en el banco:** con el banquero, `UseContainerItem` de a uno sobre los comerciables y gemas de las bolsas (no los de misión) mientras haya lugar.
+- **Otros personajes:** copia en `ForeverHUDGlobal.inv[personaje]` (bolsas al entrar, al cambiar y al salir; banco al abrirlo y mientras está abierto; oro). Desplegable arriba con los personajes del reino; "Ver banco" muestra la copia del banco lejos del banquero (con la fecha). Los objetos de otro personaje son botones de solo lectura (tooltip y Shift+clic).
+- **Tooltip:** cuántos tenés en bolsas y banco de cada personaje y el total (`GetItemCount` para el actual).
+- Barra de bolsas: arrastrar una bolsa para sacarla, soltar una para ponerla; en el banco, clic en una casilla roja abre la compra (`CONFIRM_BUY_BANK_SLOT`) y el pie dice cuánto cuesta.
+- Pie: casillas libres de las bolsas comunes y de cada bolsa especial, oro y llavero.
+- Opciones (Interfaz > Bolsas y banco): usar la ventana (con /reload), vista, columnas, tamaño, borde, número sobre el equipo (nivel, GearScore o nada), BiS, nuevos, basura, no usables y tooltip. `/fhud bolsas`.
+- Errores al chat con `pcall` (cada mensaje una sola vez). Simulador: `herramientas/simulador/bolsas.py` (prueba dibujar, ordenar, guardar materiales, otro personaje y dibuja PNG).
 
 ## Hoja de ruta (un chat por etapa)
 
@@ -779,10 +799,11 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 | 8b | HUD de banda: marcos, cooldowns de banda, chequeo de buffs (**hecho, v1.20.0 a v1.23.0**: 8b.1 marcos, 8b.2 clic para curar y curaciones, 8b.3 cooldowns, 8b.4 chequeo y pelea; ver 5b) | Grande | Usa los marcos y el rastreador de auras |
 | 8c | Panel de grupo y banda: marcas, chequeo de roles, convertir a banda, pull timer (**hecho, v1.25.0**; sin ready check, ver 5c) | Chico | Herramientas de líder para bandas |
 | 9 | Nameplates, skin de barras, minimapa, chat, ventanas de Blizzard y mapa del mundo (pasos 9.1 a 9.6, ver 5d; **hecho, v1.26.0 y v1.27.0**, falta probar) | Grande | Mucho trabajo visual |
-| 10 | Bolsas unificadas | Grande | Reemplaza una parte importante de la UI |
+| 10 | Mapa del mundo con misiones estilo Questie y registro de misiones (**hecho, v1.36.0 a v1.43.3**; el número 10 era de bolsas unificadas, que pasó a la 14) | Grande | Pedido del usuario |
 | 11 | Rastreador de auras y HUD de las demás clases | Medio por clase | El motor primero; después cada clase con su lista |
 | 12 | Pulido, perfiles y correcciones de marcas de mapas | Continuo | — |
 | 13 | Boss mod propio para WotLK (reemplaza a DBM) | Grande | Cuando haya tiempo; mientras tanto, DBM por separado |
+| 14 | Bolsas y banco unificados (**hecho, v1.44.0**, falta probar; ver "Etapa 14") | Grande | Reemplaza una parte importante de la UI |
 
 ## Decisiones (03/12/2026)
 

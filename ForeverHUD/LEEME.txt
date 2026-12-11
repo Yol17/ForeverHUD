@@ -1,4 +1,4 @@
-ForeverHUD v1.43.3 - WotLK 3.3.5a
+ForeverHUD v1.44.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -102,6 +102,18 @@ INTERFAZ
 - Minimapa: cuadrado, borde dorado, zona, reloj, coordenadas, rueda.
 - Chat: borde dorado, canales cortos ([2], [H], [G]), colores de clase,
   links web para copiar y copiar el chat (/fhud copiar).
+- Bolsas y banco (nuevo en 1.44): una sola ventana para la mochila y las
+  4 bolsas (tecla B o /fhud bolsas). Al hablar con el banquero se agranda
+  con el banco a la izquierda. Buscador (nombre o tipo), pestañas abajo
+  (Todo, Equipo, Consumibles, Materiales, Mision, Otros, Basura), boton
+  Ordenar (no en combate), Guardar materiales en el banco, borde por
+  calidad, nivel de objeto o GearScore, estrella en tu BiS, brillo en lo
+  nuevo, moneda en la basura y rojo en lo que no podes usar. Arriba se
+  elige el personaje: bolsas y banco de tus otros personajes (cada banco
+  se guarda al abrirlo una vez). "Ver por secciones" agrupa los objetos.
+  En el tooltip: cuantos tenes de cada objeto y en que personaje.
+  Opciones: columnas, tamaño y que marcas mostrar; para volver a las
+  bolsas de Blizzard, apagarla y escribir /reload.
 BANDA
 - Marcos de banda: prender, tamaños, orden y barra de recurso.
 - Estilo: textos (alineacion, tamaño de letra), colores e iconos.

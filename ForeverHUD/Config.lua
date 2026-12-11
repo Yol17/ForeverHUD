@@ -434,7 +434,7 @@ local PAGE_MAP = {
     skins = { "ui", "Ventanas", 5 },               worldmap = { "ui", "Mapa del mundo", 6 },
     buttons = { "ui", "Botones de acción", 7 },    minimapskin = { "ui", "Minimapa", 8 },
     chat = { "ui", "Chat", 9 },                    talents = { "ui", "Talentos", 10 },
-    charpanel = { "ui", "Panel de personaje", 11 },
+    charpanel = { "ui", "Panel de personaje", 11 }, bags = { "ui", "Bolsas y banco", 12 },
     raidframes = { "raid", "Marcos de banda", 1 }, raidstyle = { "raid", "Estilo", 2 },
     clicks = { "raid", "Clics y alcance", 3 },     raidcds = { "raid", "Cooldowns de banda", 4 },
     raidfight = { "raid", "Pelea", 5 },            raidleader = { "raid", "Panel de líder", 6 },
