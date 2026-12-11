@@ -177,7 +177,7 @@ end
 local G
 local function Graph()
     if G then return G end
-    G = { fwd = {}, pre = {} }
+    G = { fwd = {}, pre = {}, prevn = {} }
     local function link(a, b)
         if a == b or not Q[a] or not Q[b] then return end
         local f = G.fwd[a]
@@ -190,7 +190,11 @@ local function Graph()
     for id, q in pairs(Q) do
         if q[14] then for _, p in ipairs(q[14]) do link(p, id) end end
         if q[15] then for _, p in ipairs(q[15]) do link(p, id) end end
-        if q[21] and q[21].next then link(id, q[21].next) end
+        if q[21] and q[21].next and Q[q[21].next] then
+            link(id, q[21].next)
+            G.prevn[q[21].next] = G.prevn[q[21].next] or {}
+            tinsert(G.prevn[q[21].next], id)
+        end
     end
     return G
 end
@@ -208,6 +212,39 @@ local function Walk(from, dir, ok, out)
                 queue[#queue + 1] = nx
             end
         end
+    end
+    return out
+end
+
+-- (v1.43.2) Las previas de verdad: todas las del campo 14 ("pide todas"), una sola
+-- del campo 15 ("pide una de estas": la que hiciste, o la primera que es para
+-- vos) y la anterior por "siguiente". Antes se tomaban todas las del 15 y se
+-- metían ramas que no hacían falta.
+local function Ancestors(from, ok, out)
+    local queue, i, n = { from }, 1, 0
+    local function add(p)
+        if p and not out[p] and Q[p] and ok(p) then
+            out[p] = true
+            n = n + 1
+            queue[#queue + 1] = p
+        end
+    end
+    while queue[i] and n < LIMIT do
+        local q = Q[queue[i]]
+        local id = queue[i]
+        i = i + 1
+        for _, p in ipairs(q[14] or {}) do add(p) end
+        if q[15] then
+            local pick
+            for _, p in ipairs(q[15]) do
+                if Q[p] and ok(p) then
+                    if Done(p) then pick = p; break end
+                    pick = pick or p
+                end
+            end
+            add(pick)
+        end
+        for _, p in ipairs(G.prevn[id] or {}) do add(p) end
     end
     return out
 end
@@ -251,7 +288,7 @@ local function Chain(e)
             -- y se avisa ("Después se abren ...").
             if Q[e.quest] then
                 set[e.quest] = true
-                Walk(e.quest, "pre", ok, set)
+                Ancestors(e.quest, ok, set)
                 local cur = e.quest
                 for _ = 1, LIMIT do
                     local kids, seen = {}, {}
@@ -270,7 +307,7 @@ local function Chain(e)
         else
             local up = {}
             for _, id in ipairs(e.ends or {}) do
-                if Q[id] and Fits(Q[id], cls) then up[id] = true; Walk(id, "pre", ok, up) end
+                if Q[id] and Fits(Q[id], cls) then up[id] = true; Ancestors(id, ok, up) end
             end
             if e.start then
                 -- tiene que estar la primera (si no, la cadena no es para este personaje)
@@ -1041,15 +1078,18 @@ local function PartOf(y, qid)
     c:SetWidth(PW)
     local name = hand and hand.name or "una cadena"
     local t = CText(c, 12, INK, PW - 150, 12, 9)
-    t:SetText(format("Es parte de %s: paso %d de %d", hand and ("|cff9a4a00" .. name .. "|r") or name, pos, #chain))
+    t:SetText(format("Es parte de %s: paso %d de %d%s", hand and ("|cff9a4a00" .. name .. "|r") or name, pos, #chain,
+        pos == #chain and " (la última)" or ""))
     -- un segmento por paso (hasta 20): hechos en verde, este en dorado
     c.segs = c.segs or {}
+    -- (v1.43.2) si hay más de 20, se ven los 20 alrededor de tu paso
     local nseg = min(#chain, 20)
+    local from = max(1, min(pos - 10, #chain - nseg + 1))
     local sw = min(26, floor((PW - 170) / nseg) - 3)
     for k = 1, nseg do
         local sg = c.segs[k]
         if not sg then sg = c:CreateTexture(nil, "ARTWORK"); c.segs[k] = sg end
-        local id = chain[k]
+        local id = chain[from + k - 1]
         if id == qid then sg:SetTexture(0.88, 0.69, 0.13, 1)
         elseif Done(id) then sg:SetTexture(0.25, 0.54, 0.16, 1)
         else sg:SetTexture(0.72, 0.63, 0.44, 1) end
@@ -1310,13 +1350,17 @@ local function DrawGuidePage()
     local y = 0
 
     -- Encabezado: ícono, nombre, qué es, y el avance a la derecha
-    local codes, nDone, nextId = {}, 0, nil
+    -- "la que sigue": la que estás haciendo (en tu registro o lista para
+    -- entregar); si no tenés ninguna, la primera que podés tomar
+    local codes, nDone, nextId, availId = {}, 0, nil, nil
     for _, id in ipairs(chain) do
         local code, why = API().Status(id)
         codes[id] = { code, why }
         if code == "done" then nDone = nDone + 1
-        elseif not nextId and (code == "avail" or code == "log" or code == "turn") then nextId = id end
+        elseif not nextId and (code == "log" or code == "turn") then nextId = id
+        elseif not availId and code == "avail" then availId = id end
     end
+    nextId = nextId or availId
     local icon = EntryIcon(e)
     local ib = ui.itemBtn
     ib:SetParent(ui.page.child)
