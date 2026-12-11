@@ -1,0 +1,216 @@
+# Simulador del rastreador de auras (HUD\Auras.lua + HUD\Clases.lua) y del HUD.
+# Corre los archivos reales con un WoW de mentira, prueba las tres ramas del
+# chaman y el picaro, las paginas de opciones, y dibuja PNG.
+#   python3 auras.py [carpeta_salida]
+import lupa.lua51 as l, re, sys, os, hashlib
+from PIL import Image, ImageDraw, ImageFont
+R = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')) + '/'
+OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/auras'
+os.makedirs(OUT, exist_ok=True)
+FONTS = ['/root/.fonts/marcellus-latin-400-normal.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf']
+FONT = next(f for f in FONTS if os.path.exists(f))
+_f = {}
+def font(s):
+    s = max(6, round(s))
+    if s not in _f: _f[s] = ImageFont.truetype(FONT, s)
+    return _f[s]
+def clean(t): return re.sub(r'\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t', '', str(t)).replace('|n', '\n')
+src = lambda p: open(p, encoding='utf-8').read()
+
+def new_world(cls):
+    L = l.LuaRuntime(unpack_returned_tuples=True)
+    g = L.globals()
+    g.MEASURE = lambda t, s, w, sp: (float(font(s * 4).getlength(clean(t)) / 4 * 1.04), float(s * 1.1))
+    L.execute('local m=MEASURE; MEASURE=function(...) local a,b=m(...); if type(a)=="userdata" then return a[0],a[1] end return a,b end')
+    L.execute(src('stub.lua')); L.execute(src('world.lua'))
+    L.execute(src('auras_stub.lua'))
+    L.execute('CLASS = "%s"' % cls)
+    L.execute('GL={} NG={} setmetatable(_G,{__index=function(_,k) GL[k]=true end,__newindex=function(t,k,v) NG[k]=true rawset(t,k,v) end})')
+    for f in ['Core.lua', 'Config.lua', 'HUD/Rogue.lua', 'HUD/Clases.lua', 'HUD/Auras.lua', 'Combat/Alerts.lua']:
+        L.execute(src(R + 'ForeverHUD/' + f))
+    L.execute('Event("ADDON_LOADED", "ForeverHUD"); Event("PLAYER_LOGIN"); Event("PLAYER_ENTERING_WORLD"); for i=1,5 do Tick(0.1) end')
+    return L, g
+
+
+def draw(L, g, path, box=(330, 300, 1040, 760), S=1.6):
+    L.execute('''VIS={} ; for _,f in ipairs(ALL) do if f:IsVisible() and f~=UIParent then local a,b,c,d=f:Rect(); if a then
+       local al,p=1,f; while p do al=al*(p.alpha or 1); p=p.parent end
+       VIS[#VIS+1]={f=f,a=a,b=b,c=c,d=d,al=al,es=f:GetEffectiveScale()} end end end''')
+    it = list(g.VIS.values())
+    order = {'BACKGROUND': 0, 'BORDER': 1, 'ARTWORK': 2, 'OVERLAY': 3, 'HIGHLIGHT': 9}
+    it.sort(key=lambda v: (v.f.level, -1 if v.f.kind not in ('Texture', 'FontString') else order.get(v.f.layer, 2), v.f.seq))
+    W_, H_ = int(1365 * S), int(768 * S)
+    img = Image.new('RGB', (W_, H_), (64, 74, 60))
+    d = ImageDraw.Draw(img, 'RGBA')
+    for v in it:
+        f = v.f; x0, y0, x1, y1 = [q * S for q in (v.a, v.b, v.c, v.d)]
+        if x1 < x0 or y1 < y0: continue
+        a = int(255 * max(0, min(1, v.al)))
+        if f.kind == 'Frame' and f.bd:
+            bc = f.bdc and [f.bdc[i] for i in (1, 2, 3, 4)] or [.04, .04, .06, .8]
+            bb = f.bbc and [f.bbc[i] for i in (1, 2, 3, 4)] or [.95, .78, .3, 1]
+            d.rectangle([x0, y0, x1, y1], fill=tuple(int(255 * q) for q in bc[:3]) + (int(a * bc[3]),),
+                        outline=tuple(int(255 * q) for q in bb[:3]) + (int(a * bb[3]),), width=2)
+        if f.kind == 'StatusBar' and f.mx:
+            frac = 0 if not f.val else max(0, min(1, (f.val - (f.mn or 0)) / ((f.mx - (f.mn or 0)) or 1)))
+            c = f.sbc and [f.sbc[i] for i in (1, 2, 3)] or [1, 1, 1]
+            d.rectangle([x0, y0, x1, y1], fill=tuple(int(255 * q * .25) for q in c) + (a,))
+            d.rectangle([x0, y0, x0 + (x1 - x0) * frac, y1], fill=tuple(int(255 * q) for q in c) + (a,))
+        if f.isBtn: d.rounded_rectangle([x0, y0, x1, y1], 3, fill=(120, 20, 14, 255 if not f.disabled else 110), outline=(200, 160, 80))
+        if f.isEdit: d.rounded_rectangle([x0, y0, x1, y1], 6, fill=(8, 8, 6, 255), outline=(110, 95, 70))
+        if f.isDD: d.rectangle([x0 + 16, y0 + 4, x1 - 16, y1 - 6], fill=(10, 9, 7, 255), outline=(110, 95, 70))
+        if f.kind == 'CheckButton':
+            d.rectangle([x0 + 4, y0 + 4, x1 - 4, y1 - 4], fill=(10, 10, 10, a), outline=(200, 170, 90, a))
+            if f.checked: d.line([x0 + 7, (y0 + y1) / 2, (x0 + x1) / 2, y1 - 7, x1 - 6, y0 + 6], fill=(240, 200, 40, a), width=3)
+        if f.kind == 'Texture' and f.layer != 'HIGHLIGHT':
+            t = f.tex or ''
+            vc = f.vc and [f.vc[i] for i in (1, 2, 3, 4)] or [1, 1, 1, 1]
+            if f.rgb: d.rectangle([x0, y0, x1, y1], fill=tuple(int(255 * f.rgb[i]) for i in (1, 2, 3)) + (int(a * f.rgb[4]),))
+            elif 'Icons' in t:
+                h = hashlib.md5(t.encode()).digest(); c = [60 + h[0] % 170, 60 + h[1] % 170, 60 + h[2] % 170]
+                if f.desat: m = sum(c) // 3; c = [m, m, m]
+                c = tuple(int(c[i] * vc[i]) for i in range(3))
+                d.rectangle([x0, y0, x1, y1], fill=c + (a,))
+            elif 'ActionButton-Border' in t:
+                cx, cy = (x0 + x1) / 2, (y0 + y1) / 2; r = (x1 - x0) * 0.30
+                d.rectangle([cx - r, cy - r, cx + r, cy + r], outline=tuple(int(255 * q) for q in vc[:3]) + (int(a * vc[3]),), width=3)
+            elif 'UI-StatusBar' in t and f.parent and f.parent.kind != 'StatusBar':
+                d.rectangle([x0, y0, x1, y1], fill=tuple(int(255 * q) for q in vc[:3]) + (a,))
+            elif 'WHITE8' in t and f.vc: d.rectangle([x0, y0, x1, y1], fill=tuple(int(255 * q) for q in vc[:3]) + (int(a * vc[3]),))
+        elif f.kind == 'FontString' and f.text not in (None, ''):
+            col = tuple(int(255 * f.col[i]) for i in (1, 2, 3)) + (a,)
+            sz = (f.size or 12) * v.es * S
+            txt = clean(f.text)
+            if f.w and f.w > 0:
+                words, lines, cur = txt.split(' '), [], ''
+                for w_ in words:
+                    n = (cur + ' ' + w_) if cur else w_
+                    if font(sz).getlength(n) > f.w * S * v.es and cur: lines.append(cur); cur = w_
+                    else: cur = n
+                lines.append(cur); txt = '\n'.join(lines)
+            d.multiline_text((x0, y0 - sz * 0.1), txt, font=font(sz), fill=col, stroke_width=1 if f.outline else 0, stroke_fill=(0, 0, 0))
+    img.crop([int(q * S) for q in box]).save(path)
+    return path
+
+def ev(L, *a): L.execute('Event(%s)' % ','.join(repr(x) if isinstance(x, str) else str(x) for x in a))
+def tick(L, n=3): L.execute('for i=1,%d do Tick(0.11) end' % n)
+def report(L, g, name):
+    gl = sorted(k for k in L.eval('GL').keys())
+    ng = sorted(k for k in L.eval('NG').keys() if not str(k).startswith('ForeverHUDCfgW'))
+    miss = sorted(L.eval('MISSING or {}').keys()) if L.eval('MISSING') else []
+    errs = [p for p in L.eval('PRINTS').values() if 'ERROR' in str(p)]
+    print(f'[{name}] globales leídos que no existen:', gl)
+    print(f'[{name}] globales nuevos:', ng)
+    print(f'[{name}] métodos que faltan en el simulador:', miss)
+    print(f'[{name}] errores en el chat:', errs)
+    return errs
+
+KNOWN_SHAMAN = ['Choque de llamas', 'Escudo de relámpagos', 'Arma vorágine', 'Golpe de tormenta', 'Ira chamanística', 'Escudo de tierra',
+    'Mareas vivas', 'Escudo de agua', 'Corte de viento', 'Ráfaga de lava', 'Cadena de relámpagos', 'Tormenta de truenos', 'Latigazo de lava',
+    'Choque de tierra', 'Espíritu feral', 'Presteza de la naturaleza', 'Tótem Marea de maná', 'Heroísmo', 'Reencarnación',
+    'Arma Lengua de Fuego', 'Arma Viento Furioso', 'Arma Vida terrestre', 'Maestría elemental', 'Tótem elemental de fuego']
+
+SETUP = {
+ 1: '''local now = GetTime()
+    table.insert(AURAS.player, { name = "Escudo de relámpagos", count = 3, dur = 600, exp = now + 500, caster = "player" })
+    table.insert(AURAS.player, { name = "Concentración elemental", count = 2, dur = 15, exp = now + 12, caster = "player" })
+    table.insert(AURAS.target, { name = "Choque de llamas", harm = true, dur = 18, exp = now + 2.4, caster = "player" })
+    CDS["Cadena de relámpagos"] = { now - 3, 6 }; CDS["Maestría elemental"] = { now - 80, 180 }
+    WEAPON = { true, 1500000, 0, nil, 0, 0 }''',
+ 2: '''local now = GetTime()
+    table.insert(AURAS.player, { name = "Arma vorágine", count = 5, dur = 30, exp = now + 20, caster = "player" })
+    table.insert(AURAS.player, { name = "Escudo de relámpagos", count = 6, dur = 600, exp = now + 500, caster = "player" })
+    table.insert(AURAS.player, { name = "Ira chamanística", dur = 15, exp = now + 7, caster = "player" })
+    table.insert(AURAS.target, { name = "Choque de llamas", harm = true, dur = 18, exp = now + 8, caster = "player" })
+    table.insert(AURAS.target, { name = "Golpe de tormenta", harm = true, count = 2, dur = 12, exp = now + 10, caster = "player" })
+    CDS["Golpe de tormenta"] = { now - 4, 8 }; CDS["Espíritu feral"] = { now - 50, 180 }
+    WEAPON = { true, 1500000, 0, nil, 0, 0 }''',
+ 3: '''local now = GetTime()
+    PARTY = 1; UNITS.party1 = true; NAMES = { party1 = "Thorgar" }
+    AURAS.party1 = { { name = "Escudo de tierra", count = 6, dur = 600, exp = now + 492, caster = "player" } }
+    HOSTILE.target = nil
+    AURAS.target = { { name = "Mareas vivas", dur = 15, exp = now + 9, caster = "player" } }
+    table.insert(AURAS.player, { name = "Ondas de marea", count = 2, dur = 15, exp = now + 11, caster = "player" })
+    CDS["Mareas vivas"] = { now - 3, 6 }; CDS["Tótem Marea de maná"] = { now - 60, 300 }
+    WEAPON = { true, 1500000, 0, nil, 0, 0 }''',
+}
+
+def shaman(spec):
+    L, g = new_world('SHAMAN')
+    L.execute('SPEC=%d; OH=%s' % (spec, 'true' if spec == 2 else 'nil'))
+    L.execute('for _, n in ipairs({%s}) do KNOWN[n] = true end' % ','.join('"%s"' % k for k in KNOWN_SHAMAN))
+    L.execute('''
+      local now = GetTime()
+      COMBAT = true; UNITS.target = true; HOSTILE.target = true
+      TOTEMS = { { "Tótem Fuerza de la Tierra", now - 20, 300 }, { "Tótem abrasador", now - 50, 60 }, { "Tótem Manantial de maná", now - 5, 300 }, { "Tótem Viento Furioso", now - 10, 300 } }
+      AURAS.player = {
+        { name = "Fuerza de la Tierra", dur = 0 }, { name = "Manantial de maná", dur = 0 }, { name = "Tótem Viento Furioso", dur = 0 },
+        { name = "Saciado", harm = true, dur = 600, exp = now + 460 },
+      }
+      AURAS.target = { { name = "Escudo de hielo", dtype = "Magic", dur = 60, exp = now + 40 } }
+    ''')
+    L.execute(SETUP[spec])
+    ev(L, 'SPELLS_CHANGED'); ev(L, 'PLAYER_TALENT_UPDATE'); ev(L, 'PLAYER_TARGET_CHANGED'); ev(L, 'PLAYER_TOTEM_UPDATE'); ev(L, 'UNIT_AURA', 'player'); tick(L, 6)
+    # se aleja del Manantial de maná: el totem tiene que decir "lejos"
+    L.execute('for i = #AURAS.player, 1, -1 do if AURAS.player[i].name == "Manantial de maná" then table.remove(AURAS.player, i) end end')
+    ev(L, 'UNIT_AURA', 'player'); tick(L, 6)
+    return L, g
+
+names = {1: 'elemental', 2: 'mejora', 3: 'restauracion'}
+allerr = []
+for sp in (1, 2, 3):
+    L, g = shaman(sp)
+    A = 'ForeverHUD.Auras'
+    print('-----', names[sp], '| rama detectada:', L.eval(A + '.specName'), '| aviso:', clean(L.eval(A + '.warnText') or ''))
+    print('   grupos:', {k: L.eval('#%s.groups["%s"].items' % (A, k)) for k in ['counter', 'procs', 'under', 'totems', 'buffs', 'purge']})
+    print('   cooldowns:', [L.eval('%s.activeCDs[%d].spell' % (A, i + 1)) for i in range(L.eval('#%s.activeCDs' % A))])
+    print('   brillo Ráfaga de lava:', L.eval('(function() for _,b in ipairs(%s.activeCDs) do if b.spell=="Ráfaga de lava" then return b.glow:IsShown() end end end)()' % A))
+    print('   ankh:', L.eval('(function() for _,b in ipairs(%s.activeCDs) do if b.spell=="Reencarnación" then return b.count.text end end end)()' % A))
+    print('   totems:', L.eval('(function() local t={} for _,it in ipairs(%s.groups.totems.items) do t[#t+1]=it.name..(it.warn and "(LEJOS)" or "") end return table.concat(t,", ") end)()' % A))
+    print('   dibujo:', draw(L, g, f'{OUT}/chaman_{names[sp]}.png', box=(250, 0, 1100, 760)))
+    allerr += report(L, g, names[sp])
+
+# ----- Picaro: tiene que verse como antes (barras debajo del HUD, cooldowns, combos y venenos) -----
+L, g = new_world('ROGUE')
+L.execute('''local now = GetTime()
+  for _, n in ipairs({ "Patada", "Golpe en los riñones", "Gubia", "Ceguera", "Evasión", "Esfumarse", "Sprint", "Capa de las Sombras" }) do KNOWN[n] = true end
+  COMBAT = true; UNITS.target = true; HOSTILE.target = true; CP = 3
+  AURAS.player = { { name = "Hacer picadillo", dur = 21, exp = now + 2.7, caster = "player" } }
+  AURAS.target = { { name = "Ruptura", harm = true, dur = 16, exp = now + 9, caster = "player" }, { name = "Veneno mortal", harm = true, count = 5, dur = 12, exp = now + 10, caster = "player" } }
+  CDS["Evasión"] = { now - 10, 180 }; WEAPON = { nil, 0, 0, nil, 0, 0 }
+  ForeverHUD.db.rogue.auraColor[1943] = { 0.2, 0.2, 1 }  -- color viejo del Picaro
+''')
+# simula una base vieja: lo migra (el color tiene que pasar a la lista nueva)
+L.execute('ForeverHUD.db.aura.rogueMigrated = nil; ForeverHUD.Auras:MigrateRogue(); ForeverHUD.Auras:Refresh()')
+ev(L, 'SPELLS_CHANGED'); ev(L, 'PLAYER_TARGET_CHANGED'); ev(L, 'UNIT_AURA', 'player'); ev(L, 'UNIT_COMBO_POINTS', 'player'); tick(L, 12)
+print('----- picaro | barras:', L.eval('#ForeverHUD.Auras.groups.under.items'), '| color Ruptura migrado:', L.eval('ForeverHUD.db.aura.over["1943"] and ForeverHUD.db.aura.over["1943"].color[3]'),
+      '| cooldowns:', L.eval('#ForeverHUD.Auras.activeCDs'), '| venenos:', clean(L.eval('ForeverHUD.module.warn.text') or ''))
+draw(L, g, f'{OUT}/picaro.png', box=(250, 0, 1100, 760))
+allerr += report(L, g, 'picaro')
+
+# ----- Configuracion: paginas y cambios -----
+L, g = shaman(2)
+L.execute('ForeverHUD.Config:Build(); ForeverHUD.Config:Open("auras"); for i=1,3 do Tick(0.1) end')
+draw(L, g, f'{OUT}/config_auras.png', box=(330, 30, 1040, 720))
+# agregar por ID y por nombre
+L.execute('ForeverHUDAuraAdd:SetText("2825"); ForeverHUDAuraAdd.scripts.OnEnterPressed(ForeverHUDAuraAdd)')
+L.execute('ForeverHUDAuraAdd:SetText("Furia del Nexo"); ForeverHUDAuraAdd.scripts.OnEnterPressed(ForeverHUDAuraAdd)')
+print('propias:', L.eval('#ForeverHUD.db.aura.custom'), '| última:', L.eval('ForeverHUD.db.aura.custom[2].name'))
+# quitar una de la clase y cambiarla de grupo
+L.execute('local A = ForeverHUD.Auras; for _, e in ipairs(A.all) do if e.name == "Golpe de tormenta" then A:Remove(e) end; if e.name == "Choque de llamas" then A:SetField(e, "group", "procs") end end; for i=1,3 do Tick(0.1) end')
+print('Golpe de tormenta quitado:', L.eval('ForeverHUD.db.aura.over["17364"].off'), '| procs ahora:', L.eval('#ForeverHUD.Auras.groups.procs.items'))
+# grupo nuevo suelto, en modo mover
+L.execute('local k = ForeverHUD.Auras:NewGroup(); NEWG = k; local A = ForeverHUD.Auras; for _, e in ipairs(A.all) do if e.name == "Ira chamanística" then A:SetField(e, "group", k) end end; for i=1,3 do Tick(0.1) end')
+print('grupo nuevo:', L.eval('NEWG'), '| items:', L.eval('#ForeverHUD.Auras.groups[NEWG].items'), '| mover:', L.eval('ForeverHUD.movers["aura_"..NEWG] ~= nil'))
+# cambiar forma de "Debajo del HUD" a iconos que crecen a la derecha
+L.execute('local s = ForeverHUD.db.aura.groups.under; s.form = "icons"; s.grow = "center"; s.icon = 30; ForeverHUD.Auras:Refresh(); for i=1,3 do Tick(0.1) end')
+L.execute('ForeverHUD.Config:Open("auragroups"); for i=1,3 do Tick(0.1) end')
+draw(L, g, f'{OUT}/config_grupos.png', box=(330, 30, 1040, 720))
+L.execute('ForeverHUD.Config:Open("cooldowns"); for i=1,3 do Tick(0.1) end')
+draw(L, g, f'{OUT}/config_cooldowns.png', box=(330, 30, 1040, 720))
+L.execute('ForeverHUDConfig:Hide(); ForeverHUD:SetMoveMode(true); for i=1,3 do Tick(0.1) end')
+draw(L, g, f'{OUT}/mejora_personalizado_mover.png', box=(250, 0, 1100, 760))
+L.execute('ForeverHUD:SetMoveMode(false); ForeverHUD.Auras:RestoreClass(); ForeverHUD.Auras:ResetGroup("under"); for i=1,3 do Tick(0.1) end')
+print('restaurar:', L.eval('#ForeverHUD.db.aura.custom'), L.eval('next(ForeverHUD.db.aura.over) == nil'))
+allerr += report(L, g, 'config')
+print('TOTAL errores:', len(allerr))

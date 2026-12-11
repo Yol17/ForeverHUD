@@ -1,0 +1,129 @@
+-- WoW de mentira para el rastreador de auras y el HUD (lo usa auras.py)
+local mt = getmetatable(UIParent)
+local function M(n, f) rawset(mt, n, f) end
+M("SetMinMaxValues", function(s, a, b) s.mn, s.mx = a, b end)
+M("SetValue", function(s, v) s.val = v end)
+M("SetStatusBarColor", function(s, r, g, b) s.sbc = { r, g, b } end)
+M("SetTexCoord", function() end); M("SetBlendMode", function(s, m) s.blend = m end)
+M("SetDesaturated", function(s, d) s.desat = d end)
+M("Enable", function(s) s.disabled = nil end); M("Disable", function(s) s.disabled = true end)
+M("SetNormalTexture", function() end); M("SetHighlightTexture", function() end); M("SetPushedTexture", function() end)
+M("SetFontObject", function() end)
+M("GetText", function(s) return s.text end)
+M("SetGradientAlpha", function() end)
+local mk = Make
+Make = function(kind, name, parent, tpl)
+  local f = mk(kind, name, parent, tpl)
+  if tpl == "UIPanelButtonTemplate" then
+    f.h = 22; local t = f:CreateFontString(nil, "OVERLAY"); t:SetPoint("CENTER", f, "CENTER", 0, 0); f.label = t; t.col = {1,.82,0,1}
+    f.SetText = function(s, x) s.label:SetText(x) end; f.isBtn = true
+  elseif tpl == "InputBoxTemplate" then f.isEdit = true
+    f.SetText = function(s, x) s.text = x end; f.GetText = function(s) return s.text or "" end
+  elseif tpl == "UIDropDownMenuTemplate" then f.w = 190; f.h = 32; local t = f:CreateFontString(name .. "Text"); t:SetPoint("LEFT", f, "LEFT", 24, 2); f.isDD = true
+  elseif tpl == "UIPanelCloseButton" then f.w, f.h = 32, 32; f.isClose = true end
+  return f
+end
+CreateFrame = function(k, n, p, t) return Make(k, n, p, t) end
+UIDropDownMenu_SetWidth = function(f, w) f.w = w + 40 end
+UIDropDownMenu_Initialize = function(f, fn) f.init = fn end
+UIDropDownMenu_SetText = function(f, t) _G[f:GetName() .. "Text"]:SetText(t) end
+UIDropDownMenu_CreateInfo = function() return {} end
+DDITEMS = {}
+UIDropDownMenu_AddButton = function(i) DDITEMS[#DDITEMS + 1] = i end
+CooldownFrame_SetTimer = function(cd, s, d) cd.shown = true; cd.cdS, cd.cdD = s, d end
+PRINTS = {}
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) PRINTS[#PRINTS + 1] = m; print("CHAT: " .. m) end }
+RAID_CLASS_COLORS = { ROGUE = { r = 1, g = .96, b = .41 }, SHAMAN = { r = 0, g = .44, b = .87 } }
+UISpecialFrames, StaticPopupDialogs, SlashCmdList = {}, {}, {}
+StaticPopup_Show = function(_, _, _, fn) if fn then CONFIRM = fn end end
+PlaySound = function() SOUNDS = (SOUNDS or 0) + 1 end; PlaySoundFile = PlaySound
+InCombatLockdown = function() return COMBAT end
+UnitClass = function() return "Clase", CLASS end
+UnitName = function(u) return NAMES and NAMES[u] or "Yoel" end
+UnitLevel = function() return 80 end
+UnitHealth = function() return 17600 end; UnitHealthMax = function() return 21400 end
+UnitPower = function() return CLASS == "ROGUE" and 120 or 15000 end
+UnitPowerMax = function() return CLASS == "ROGUE" and 120 or 24000 end
+UnitPowerType = function() return CLASS == "ROGUE" and 3 or 0 end
+UnitMana, UnitManaMax = UnitPower, UnitPowerMax
+UnitAffectingCombat = function() return COMBAT end
+UNITS = { player = true }
+HOSTILE = {}
+UnitExists = function(u) return UNITS[u] end
+UnitCanAttack = function(_, u) return HOSTILE[u] end
+UnitIsDead = function() return nil end
+UnitIsDeadOrGhost = function() return nil end
+UnitHasVehicleUI = function() return nil end
+UnitGUID = function() return "0x1" end
+UnitAttackSpeed = function() return 2.6, (CLASS ~= "SHAMAN" or SPEC == 2) and 2.6 or nil end
+UnitIsUnit = function(a, b) return a == b end
+GetComboPoints = function() return CP or 0 end
+GetNumRaidMembers = function() return 0 end
+GetNumPartyMembers = function() return PARTY or 0 end
+GetActiveTalentGroup = function() return 1 end
+SPEC = 1
+TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" } }
+GetTalentTabInfo = function(i) return TREES[CLASS][i], "x", (i == SPEC) and 51 or 10 end
+SPELLS = {
+  [8050] = "Choque de llamas", [57724] = "Saciado", [57723] = "Agotamiento", [32182] = "Heroísmo", [2825] = "Ansia de sangre",
+  [324] = "Escudo de relámpagos", [16246] = "Concentración elemental", [16166] = "Maestría elemental",
+  [53817] = "Arma vorágine", [17364] = "Golpe de tormenta", [30823] = "Ira chamanística", [974] = "Escudo de tierra",
+  [61295] = "Mareas vivas", [52127] = "Escudo de agua", [53390] = "Ondas de marea", [57994] = "Corte de viento",
+  [51505] = "Ráfaga de lava", [421] = "Cadena de relámpagos", [51490] = "Tormenta de truenos", [60103] = "Latigazo de lava",
+  [8042] = "Choque de tierra", [51533] = "Espíritu feral", [1535] = "Nova de fuego", [16188] = "Presteza de la naturaleza",
+  [16190] = "Tótem Marea de maná", [55198] = "Fuerza de las mareas", [8177] = "Tótem derribador", [2894] = "Tótem elemental de fuego",
+  [20608] = "Reencarnación", [8024] = "Arma Lengua de Fuego", [8232] = "Arma Viento Furioso", [51730] = "Arma Vida terrestre",
+  [5171] = "Hacer picadillo", [1943] = "Ruptura", [703] = "Garrote", [32645] = "Envenenar", [51662] = "Ansia de sangre", [8647] = "Exponer armadura",
+  [2818] = "Veneno mortal", [1766] = "Patada", [408] = "Golpe en los riñones", [1776] = "Gubia", [2094] = "Ceguera", [51722] = "Desarmar",
+  [5277] = "Evasión", [31224] = "Capa de las Sombras", [1856] = "Esfumarse", [2983] = "Sprint", [57934] = "Secretos del oficio",
+  [36554] = "Paso de las Sombras", [51713] = "Danza de las Sombras", [13750] = "Subidón de adrenalina", [51690] = "Aluvión letal",
+  [14177] = "Sangre fría", [14185] = "Preparación",
+}
+KNOWN = {}
+GetSpellInfo = function(x)
+  if type(x) == "number" then local n = SPELLS[x]; if n then return n, "", "Interface\\Icons\\spell" .. x end return end
+  for id, n in pairs(SPELLS) do if n == x and KNOWN[n] then return n, "", "Interface\\Icons\\spell" .. id end end
+end
+CDS = {}
+GetSpellCooldown = function(n) local c = CDS[n]; if c then return c[1], c[2], 1 end return 0, 0, 1 end
+IsUsableSpell = function() return 1, nil end
+AURAS = { player = {}, target = {}, focus = {}, party1 = {} }
+local function find(unit, name, filter)
+  local harm = filter and filter:find("HARMFUL"); local mine = filter and filter:find("PLAYER")
+  for _, a in ipairs(AURAS[unit] or {}) do
+    if a.name == name and ((a.harm and true or false) == (harm and true or false)) and (not mine or a.caster == "player") then return a end
+  end
+end
+UnitAura = function(unit, name, rank, filter)
+  local a = find(unit, name, filter)
+  if a then return a.name, "", a.icon or ("Interface\\Icons\\" .. a.name), a.count or 0, a.dtype, a.dur or 0, a.exp or 0, a.caster end
+end
+local function nth(unit, i, harm)
+  local k = 0
+  for _, a in ipairs(AURAS[unit] or {}) do if (a.harm and true or false) == harm then k = k + 1; if k == i then
+    return a.name, "", a.icon or ("Interface\\Icons\\" .. a.name), a.count or 0, a.dtype, a.dur or 0, a.exp or 0, a.caster end end end
+end
+UnitBuff = function(u, i) return nth(u, i, false) end
+UnitDebuff = function(u, i) return nth(u, i, true) end
+TOTEMS = {}
+GetTotemInfo = function(s) local t = TOTEMS[s]; if t then return true, t[1], t[2], t[3], "Interface\\Icons\\totem" .. s end return false, "", 0, 0, "" end
+WEAPON = { true, 1800000, 0, true, 1800000, 0 }
+GetWeaponEnchantInfo = function() return unpack(WEAPON) end
+GetInventoryItemLink = function(_, s) return "|Hitem:1|h[x]|h" end
+OffhandHasWeapon = function() return OH end
+GetItemCount = function() return ANKH or 3 end
+GetCVar = function() return "0" end; GetCVarBool = function() return nil end
+GetScreenWidth = function() return 1365 end; GetScreenHeight = function() return 768 end
+TargetFrame = Make("Frame", "TargetFrame", UIParent); TargetFrame.w, TargetFrame.h = 232, 100; TargetFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 250, -4)
+GetRealmName = function() return "X" end
+GetTime = GetTime
+GetItemSpell = function() return nil end
+GetInventoryItemID = function() return nil end
+GetInventoryItemCooldown = function() return 0, 0, 0 end
+UnitThreatSituation = function() return nil end
+UnitDetailedThreatSituation = function() return nil end
+GetNumShapeshiftForms = function() return 0 end
+GetShapeshiftForm = function() return 0 end
+IsInInstance = function() return nil, "none" end
+GetZoneText = function() return "" end
+UnitInRaid = function() return nil end; UnitInParty = function() return nil end

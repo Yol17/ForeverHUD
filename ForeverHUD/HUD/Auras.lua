@@ -1,0 +1,1623 @@
+-- ForeverHUD - HUD\Auras.lua
+-- Rastreador de auras para todas las clases (estilo WeakAuras liviano).
+-- Cada aura va en un grupo y cada grupo se arma como quiera el usuario:
+-- forma (barras, iconos, texto o contador), lugar (pegado al HUD, al costado,
+-- al lado del marco del objetivo o suelto), hacia donde crece, tamaños, textos,
+-- orden, cuando se ve, brillo y aviso de vencimiento. Tambien la fila de
+-- cooldowns, los totems del chaman y los buffs que se pueden purgar.
+-- Lo que vigila cada clase por defecto esta en HUD\Clases.lua.
+
+local H = ForeverHUD
+local A = {}
+H:RegisterFeature("auras", A)
+H.Auras = A
+
+local floor, ceil, max, min, format, GetTime = math.floor, math.ceil, math.max, math.min, string.format, GetTime
+local W = H.WIDTH
+
+H.defaults.aura = {
+    over = {},          -- cambios a las auras de la clase: [clave] = { off, group, unit, mine, harm, color, warn... }
+    custom = {},        -- auras agregadas por el usuario
+    groups = {},        -- ajustes de cada grupo
+    order = {},         -- orden de los grupos
+    nextId = 1,
+    weaponWarn = true,  -- chaman: aviso de encantamiento de arma
+    weaponMin = 3,      -- minutos
+}
+
+---------------------------------------------------------------------------
+-- Grupos que trae el addon (cada uno se puede cambiar entero)
+---------------------------------------------------------------------------
+local PRESETS = {
+    counter = { label = "Contador (como los combos)", form = "pips", anchor = "above", grow = "down",
+        barW = W + 6, barH = 12, icon = 14, gap = 3, font = 10, name = false, time = false, stacks = true,
+        iconShow = false, sort = "list", show = "always", glow = true, flash = false, warnSec = 0 },
+    procs = { label = "Procs", form = "icons", anchor = "above", grow = "center",
+        barW = 160, barH = 14, icon = 34, gap = 6, font = 14, name = false, time = true, stacks = true,
+        iconShow = true, sort = "list", show = "always", glow = true, flash = false, warnSec = 0 },
+    under = { label = "Debajo del HUD", form = "bars", anchor = "below", grow = "down",
+        barW = W - 16, barH = 8, icon = 14, gap = 0, font = 9, name = true, time = true, stacks = true,
+        iconShow = true, sort = "list", show = "always", glow = false, flash = true, warnSec = 3 },
+    totems = { label = "Tótems", kind = "totems", form = "icons", anchor = "below", grow = "center",
+        barW = 160, barH = 10, icon = 26, gap = 4, font = 10, name = false, time = true, stacks = false,
+        iconShow = true, sort = "list", show = "always", glow = false, flash = false, warnSec = 0 },
+    buffs = { label = "Tus buffs", form = "icons", anchor = "left", grow = "down",
+        barW = 140, barH = 12, icon = 26, gap = 3, font = 11, name = false, time = true, stacks = true,
+        iconShow = true, sort = "list", show = "always", glow = false, flash = true, warnSec = 3 },
+    purge = { label = "Purgar (buffs de magia del objetivo)", kind = "purge", form = "icons", anchor = "target", grow = "right",
+        barW = 140, barH = 12, icon = 24, gap = 3, font = 10, name = false, time = true, stacks = true,
+        iconShow = true, sort = "list", show = "always", glow = true, flash = false, warnSec = 0 },
+}
+local PRESET_ORDER = { "counter", "procs", "under", "totems", "buffs", "purge" }
+A.PRESETS = PRESETS
+
+local OPT = {
+    form = {
+        { value = "bars", text = "Barras con tiempo" }, { value = "icons", text = "Íconos con contador" },
+        { value = "text", text = "Solo texto grande" }, { value = "pips", text = "Contador (como combos)" },
+    },
+    anchor = {
+        { value = "below", text = "Debajo del HUD" }, { value = "above", text = "Arriba del HUD" },
+        { value = "left", text = "A la izquierda del HUD" }, { value = "right", text = "A la derecha del HUD" },
+        { value = "target", text = "Al lado del marco del objetivo" }, { value = "free", text = "Suelto (modo mover)" },
+    },
+    grow = {
+        { value = "down", text = "Hacia abajo" }, { value = "up", text = "Hacia arriba" },
+        { value = "right", text = "Hacia la derecha" }, { value = "left", text = "Hacia la izquierda" },
+        { value = "center", text = "En fila, desde el centro" },
+    },
+    sort = { { value = "list", text = "Como en la lista" }, { value = "time", text = "La que vence primero" } },
+    show = {
+        { value = "always", text = "Siempre" }, { value = "combat", text = "Solo en combate" },
+        { value = "target", text = "En combate o con enemigo" },
+    },
+    unit = {
+        { value = "player", text = "En vos" }, { value = "target", text = "En el objetivo" },
+        { value = "focus", text = "En el foco" }, { value = "group", text = "En el grupo" },
+    },
+}
+A.OPT = OPT
+local UNIT_SHORT = { player = "Vos", target = "Objetivo", focus = "Foco", group = "Grupo" }
+
+local function DB() return H.db.aura end
+
+---------------------------------------------------------------------------
+-- Errores al chat (el mismo mensaje como mucho cada 30 s)
+---------------------------------------------------------------------------
+local lastErr = {}
+local function Report(where, err)
+    local k = where .. tostring(err)
+    local now = GetTime()
+    if lastErr[k] and now - lastErr[k] < 30 then return end
+    lastErr[k] = now
+    H:Print("|cffff4040ERROR en auras (" .. where .. "):|r " .. tostring(err))
+end
+local function Safe(where, fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then Report(where, err) end
+end
+A.Safe = Safe
+
+local function Fire(key, text, sub)
+    local F = H.features.alerts
+    if F and F.Fire then Safe("alerta", F.Fire, F, key, text, sub) end
+end
+
+local function SpecOK(spec, cur)
+    if not spec then return true end
+    if type(spec) == "number" then return spec == cur end
+    for _, s in ipairs(spec) do if s == cur then return true end end
+    return false
+end
+A.SpecOK = SpecOK
+
+local function Known(name)
+    -- GetSpellInfo(nombre) solo devuelve algo si el hechizo esta en tu libro
+    return name and GetSpellInfo(name) ~= nil
+end
+
+---------------------------------------------------------------------------
+-- Lista de auras: las de la clase (con los cambios del usuario) y las propias
+---------------------------------------------------------------------------
+local FIELDS = { "unit", "harm", "mine", "group", "color", "max", "warnMissing", "warnProc", "warnExpire", "warnFull", "off", "spec" }
+
+local function Flatten(d)
+    local e = {}
+    for k, v in pairs(d) do e[k] = v end
+    if d.warn then
+        e.warnMissing = d.warn.missing or nil
+        e.warnProc = d.warn.proc or nil
+        e.warnExpire = d.warn.expire or nil
+        e.warnFull = d.warn.full or nil
+        e.warn = nil
+    end
+    return e
+end
+
+function A:BuildEntries()
+    local db = DB()
+    local all, act = {}, {}
+    local cls = H.AuraClasses and H.AuraClasses[self.class]
+    if cls and cls.auras then
+        for _, d in ipairs(cls.auras) do
+            local e = Flatten(d)
+            e.key = d.key or tostring(d.id)
+            local o = db.over[e.key]
+            if o then for _, f in ipairs(FIELDS) do if o[f] ~= nil then e[f] = o[f] end end end
+            all[#all + 1] = e
+        end
+    end
+    for _, c in ipairs(db.custom) do
+        local e = {}
+        for k, v in pairs(c) do e[k] = v end
+        e.custom = true
+        all[#all + 1] = e
+    end
+    for i, e in ipairs(all) do
+        e.index = i
+        if e.id then
+            local n, _, ic = GetSpellInfo(e.id)
+            e.name = n or e.name
+            e.icon = ic or e.icon
+        end
+        if e.off == false then e.off = nil end
+        if not e.off and e.name and SpecOK(e.spec, self.spec) then act[#act + 1] = e end
+    end
+    self.all, self.entries = all, act
+end
+
+-- Cambia un campo de un aura (en las de la clase se guarda como cambio aparte)
+function A:SetField(e, field, value)
+    local db = DB()
+    if e.custom then
+        for _, c in ipairs(db.custom) do
+            if c.key == e.key then c[field] = value end
+        end
+    else
+        db.over[e.key] = db.over[e.key] or {}
+        db.over[e.key][field] = value
+    end
+    e[field] = value
+    self:Refresh()
+end
+
+function A:AddCustom(text, unit)
+    local db = DB()
+    text = (text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if text == "" then return end
+    local id, name = tonumber(text), nil
+    if id then
+        name = GetSpellInfo(id)
+        if not name then H:Print("no encontré el hechizo con ID " .. id .. ".") return end
+    else
+        name = text
+    end
+    unit = unit or "player"
+    local c = { key = "c" .. db.nextId, id = id, name = (not id) and name or nil, unit = unit,
+        harm = (unit == "target" or unit == "focus") or nil, mine = (unit ~= "player") or nil,
+        group = (unit == "player") and "buffs" or "under" }
+    db.nextId = db.nextId + 1
+    db.custom[#db.custom + 1] = c
+    self:Refresh()
+    H:Print("agregada a la lista: " .. name .. ".")
+    return c.key
+end
+
+function A:Remove(e)
+    local db = DB()
+    if e.custom then
+        for i = #db.custom, 1, -1 do if db.custom[i].key == e.key then tremove(db.custom, i) end end
+        self:Refresh()
+    else
+        self:SetField(e, "off", not e.off or nil)
+    end
+end
+
+function A:RestoreClass()
+    local db = DB()
+    wipe(db.over)
+    wipe(db.custom)
+    self:Refresh()
+end
+
+---------------------------------------------------------------------------
+-- Grupos
+---------------------------------------------------------------------------
+function A:EnsureGroups()
+    local db = DB()
+    for _, key in ipairs(PRESET_ORDER) do
+        if type(db.groups[key]) ~= "table" then db.groups[key] = H.DeepCopy(PRESETS[key]) end
+        local s = db.groups[key]
+        for k, v in pairs(PRESETS[key]) do if s[k] == nil then s[k] = H.DeepCopy(v) end end
+    end
+    -- orden: los guardados primero, despues los que falten
+    local seen, order = {}, {}
+    for _, key in ipairs(db.order) do
+        if db.groups[key] and not seen[key] then order[#order + 1] = key; seen[key] = true end
+    end
+    for _, key in ipairs(PRESET_ORDER) do
+        if not seen[key] then order[#order + 1] = key; seen[key] = true end
+    end
+    for key in pairs(db.groups) do
+        if not seen[key] then order[#order + 1] = key; seen[key] = true end
+    end
+    db.order = order
+    for _, key in ipairs(order) do self:GroupFrame(key) end
+end
+
+function A:GroupFrame(key)
+    self.groups = self.groups or {}
+    local g = self.groups[key]
+    if g then return g end
+    g = { key = key, pool = {}, items = {} }
+    local f = CreateFrame("Frame", nil, H.frame)
+    f:SetWidth(1)
+    f:SetHeight(1)
+    f:EnableMouse(false)
+    f:Hide()
+    g.frame = f
+    local mk = "aura_" .. key
+    self.nGroups = (self.nGroups or 0) + 1
+    H.defaults.pos[mk] = H.defaults.pos[mk] or { "CENTER", "CENTER", 220, 140 - self.nGroups * 30 }
+    H:RegisterMover(mk, "Auras: " .. ((DB().groups[key] or {}).label or key), f,
+        function() local s = DB().groups[key]; return s and s.anchor == "free" end, { scaled = true })
+    self.groups[key] = g
+    return g
+end
+
+function A:NewGroup()
+    local db = DB()
+    local n = 1
+    while db.groups["g" .. n] do n = n + 1 end
+    local key = "g" .. n
+    local s = H.DeepCopy(PRESETS.buffs)
+    s.label = "Grupo " .. n
+    s.anchor = "free"
+    s.grow = "right"
+    db.groups[key] = s
+    db.order[#db.order + 1] = key
+    self:GroupFrame(key)
+    self:Refresh()
+    if H.moveMode then H:SetMoveMode(true) end
+    return key
+end
+
+function A:DeleteGroup(key)
+    local db = DB()
+    if PRESETS[key] or not db.groups[key] then return end
+    db.groups[key] = nil
+    for i = #db.order, 1, -1 do if db.order[i] == key then tremove(db.order, i) end end
+    -- las auras de ese grupo vuelven a "Debajo del HUD"
+    for _, o in pairs(db.over) do if o.group == key then o.group = nil end end
+    for _, c in ipairs(db.custom) do if c.group == key then c.group = "under" end end
+    local g = self.groups[key]
+    if g then g.frame:Hide() end
+    self:Refresh()
+end
+
+function A:ResetGroup(key)
+    local db = DB()
+    if PRESETS[key] then
+        db.groups[key] = H.DeepCopy(PRESETS[key])
+    elseif db.groups[key] then
+        local label = db.groups[key].label
+        db.groups[key] = H.DeepCopy(PRESETS.buffs)
+        db.groups[key].label, db.groups[key].anchor = label, "free"
+    end
+    self:Refresh()
+end
+
+-- Grupos para elegir en la configuracion (los especiales de clase solo si corresponden)
+function A:GroupOptions(includeSpecial)
+    local db, cls = DB(), H.AuraClasses and H.AuraClasses[self.class] or {}
+    local out = {}
+    for _, key in ipairs(db.order) do
+        local s = db.groups[key]
+        local special = s and s.kind
+        local ok = s and (not special or (includeSpecial and ((special == "totems" and cls.totems) or (special == "purge" and cls.purge))))
+        if ok then out[#out + 1] = { value = key, text = s.label or key } end
+    end
+    return out
+end
+
+---------------------------------------------------------------------------
+-- Elementos: barra, icono, texto y contador
+---------------------------------------------------------------------------
+local GLOW_TEX = "Interface\\Buttons\\UI-ActionButton-Border"
+local QMARK = "Interface\\Icons\\INV_Misc_QuestionMark"
+
+local function NewBar(parent)
+    local b = H:Bar(parent, 100, 8, 1, 1, 1, 8)
+    local ic = b:CreateTexture(nil, "ARTWORK")
+    ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.icon = ic
+    b.text:ClearAllPoints()
+    b.text:SetPoint("LEFT", b.bar, "LEFT", 3, 0)
+    b.text:SetJustifyH("LEFT")
+    b.form = "bars"
+    return b
+end
+
+local function NewIcon(parent)
+    local f = H:Panel(parent, 26, 26, 8)
+    local ic = f:CreateTexture(nil, "ARTWORK")
+    ic:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -2)
+    ic:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+    ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    f.icon = ic
+    local cd = CreateFrame("Cooldown", nil, f)
+    cd:SetAllPoints(ic)
+    cd:SetReverse(true)
+    f.cd = cd
+    local tf = CreateFrame("Frame", nil, f)
+    tf:SetAllPoints(f)
+    tf:SetFrameLevel(cd:GetFrameLevel() + 2)
+    f.time = tf:CreateFontString(nil, "OVERLAY")
+    f.time:SetPoint("CENTER", f, "CENTER", 0, 0)
+    f.count = tf:CreateFontString(nil, "OVERLAY")
+    f.count:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 2)
+    f.label = tf:CreateFontString(nil, "OVERLAY")
+    f.label:SetPoint("TOP", f, "BOTTOM", 0, -1)
+    local gl = tf:CreateTexture(nil, "OVERLAY")
+    gl:SetTexture(GLOW_TEX)
+    gl:SetBlendMode("ADD")
+    gl:SetPoint("CENTER", f, "CENTER", 0, 0)
+    gl:Hide()
+    f.glow = gl
+    f.form = "icons"
+    return f
+end
+
+local function NewText(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetWidth(60)
+    f:SetHeight(30)
+    f:EnableMouse(false)
+    f.time = f:CreateFontString(nil, "OVERLAY")
+    f.time:SetPoint("TOP", f, "TOP", 0, 0)
+    f.label = f:CreateFontString(nil, "OVERLAY")
+    f.label:SetPoint("TOP", f.time, "BOTTOM", 0, -1)
+    f.form = "text"
+    return f
+end
+
+local function NewPips(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetWidth(100)
+    f:SetHeight(12)
+    f:EnableMouse(false)
+    f.pips = {}
+    f.form = "pips"
+    return f
+end
+
+local NEW = { bars = NewBar, icons = NewIcon, text = NewText, pips = NewPips }
+
+-- Tamaños del elemento segun los ajustes del grupo; devuelve ancho, alto y corrimiento x
+local function Style(el, s)
+    if el.form == "bars" then
+        el:SetWidth(s.barW + 6)
+        el.width = s.barW
+        el:SetBarHeight(s.barH, s.font)
+        el.icon:ClearAllPoints()
+        el.icon:SetWidth(s.icon)
+        el.icon:SetHeight(s.icon)
+        el.icon:SetPoint("RIGHT", el, "LEFT", -1, 0)
+        if s.iconShow then el.icon:Show() else el.icon:Hide() end
+        local ix = s.iconShow and (s.icon + 1) or 0
+        return s.barW + 6 + ix, max(s.barH + 6, s.iconShow and s.icon or 0), ix
+    elseif el.form == "icons" then
+        el:SetWidth(s.icon)
+        el:SetHeight(s.icon)
+        el.time:SetFont(H.FONT, s.font, "OUTLINE")
+        el.count:SetFont(H.FONT, max(8, floor(s.font * 0.85)), "OUTLINE")
+        el.label:SetFont(H.FONT, max(7, floor(s.font * 0.75)), "OUTLINE")
+        el.glow:SetWidth(s.icon * 1.85)
+        el.glow:SetHeight(s.icon * 1.85)
+        local lh = (s.name or s.kind == "totems") and (max(7, floor(s.font * 0.75)) + 3) or 0
+        return s.icon, s.icon + lh, 0
+    elseif el.form == "text" then
+        local big = max(10, s.font * 2)
+        el.time:SetFont(H.FONT, big, "THICKOUTLINE")
+        el.label:SetFont(H.FONT, max(8, s.font), "OUTLINE")
+        local w = max(60, s.barW * 0.6)
+        el:SetWidth(w)
+        el:SetHeight(big + (s.name and (s.font + 2) or 0))
+        return w, big + (s.name and (s.font + 2) or 0), 0
+    else -- pips
+        el:SetWidth(s.barW)
+        el:SetHeight(s.barH)
+        return s.barW, s.barH, 0
+    end
+end
+
+local function SetPips(el, n, mx, color, s)
+    local gap = 3
+    local pw = (s.barW - gap * (mx - 1)) / mx
+    for i = 1, max(mx, #el.pips) do
+        local p = el.pips[i]
+        if i <= mx then
+            if not p then
+                p = H:Panel(el, pw, s.barH, 8)
+                local fill = p:CreateTexture(nil, "ARTWORK")
+                fill:SetPoint("TOPLEFT", p, "TOPLEFT", 2, -2)
+                fill:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -2, 2)
+                fill:SetTexture(H.BAR_TEX)
+                p.fill = fill
+                el.pips[i] = p
+            end
+            p:SetWidth(pw)
+            p:SetHeight(s.barH)
+            p:ClearAllPoints()
+            p:SetPoint("LEFT", el, "LEFT", (i - 1) * (pw + gap), 0)
+            p.fill:SetVertexColor(color[1], color[2], color[3])
+            if i <= n then p.fill:Show() else p.fill:Hide() end
+            local g = H.GOLD
+            if n >= mx and s.glow then
+                p:SetBackdropBorderColor(min(1, color[1] + 0.3), min(1, color[2] + 0.3), min(1, color[3] + 0.3), 1)
+            else
+                p:SetBackdropBorderColor(g[1], g[2], g[3], i <= n and 0.95 or 0.5)
+            end
+            p:Show()
+        elseif p then
+            p:Hide()
+        end
+    end
+end
+
+local function FmtTime(rem, decimals)
+    if not rem or rem <= 0 then return "" end
+    if rem >= 3600 then return ceil(rem / 3600) .. "h" end
+    if rem >= 60 then return ceil(rem / 60) .. "m" end
+    if rem < decimals then return format("%.1f", rem) end
+    return tostring(floor(rem + 0.5))
+end
+
+---------------------------------------------------------------------------
+-- Lectura de auras
+---------------------------------------------------------------------------
+local unitsBuf = {}
+local function GroupUnits()
+    wipe(unitsBuf)
+    local n = GetNumRaidMembers and GetNumRaidMembers() or 0
+    if n > 0 then
+        for i = 1, n do unitsBuf[i] = "raid" .. i end
+    else
+        unitsBuf[1] = "player"
+        local p = GetNumPartyMembers and GetNumPartyMembers() or 0
+        for i = 1, p do unitsBuf[i + 1] = "party" .. i end
+    end
+    return unitsBuf
+end
+local function InGroup()
+    return (GetNumRaidMembers and GetNumRaidMembers() or 0) > 0 or (GetNumPartyMembers and GetNumPartyMembers() or 0) > 0
+end
+
+local function Look(unit, e)
+    local filter = (e.harm and "HARMFUL" or "HELPFUL") .. (e.mine and "|PLAYER" or "")
+    local name, _, icon, count, _, duration, expires = UnitAura(unit, e.name, nil, filter)
+    if name then return true, icon, count, duration, expires end
+end
+
+function A:Scan()
+    local quiet = not self.ready
+    local inCombat = UnitAffectingCombat("player")
+    for _, e in ipairs(self.entries) do
+        local on, icon, count, dur, exp, who
+        local u = e.unit or "player"
+        if u == "group" then
+            for _, gu in ipairs(GroupUnits()) do
+                if UnitExists(gu) then
+                    on, icon, count, dur, exp = Look(gu, e)
+                    if on then who = UnitName(gu); break end
+                end
+            end
+        elseif u == "player" or UnitExists(u) then
+            on, icon, count, dur, exp = Look(u, e)
+        end
+        e.active = on or nil
+        if on then
+            e.aicon, e.count, e.dur, e.exp, e.who = icon, count or 0, dur or 0, exp or 0, who
+            if e.exp ~= e.lastExp then e.expFired = nil; e.lastExp = e.exp end
+            if not e.wasActive and e.warnProc and not quiet then Fire("aproc", "¡" .. e.name .. "!", e.key) end
+            if e.max and e.count >= e.max then
+                if not e.fullFired and e.warnFull and not quiet then Fire("aproc", "¡" .. e.name .. " x" .. e.count .. "!", e.key) end
+                e.fullFired = true
+            else
+                e.fullFired = nil
+            end
+        else
+            e.fullFired = nil
+            -- se cayo en combate: aviso (si la tenias que tener)
+            if e.wasActive and e.warnMissing and inCombat and not quiet and self:MissingApplies(e) then
+                Fire("amissing", "¡Sin " .. e.name .. "!", e.key)
+            end
+        end
+        e.wasActive = e.active
+    end
+    self.ready = true
+end
+
+function A:MissingApplies(e)
+    if not e.warnMissing or not Known(e.name) then return false end
+    if UnitIsDeadOrGhost("player") then return false end
+    if e.unit == "group" then return InGroup() end
+    if e.unit == "target" then return UnitExists("target") and UnitCanAttack("player", "target") end
+    if e.unit == "focus" then return UnitExists("focus") end
+    return true
+end
+
+---------------------------------------------------------------------------
+-- Que se muestra en cada grupo
+---------------------------------------------------------------------------
+local function ShowOK(s)
+    if H.moveMode then return true end
+    if s.show == "combat" then return UnitAffectingCombat("player") end
+    if s.show == "target" then
+        return UnitAffectingCombat("player") or (UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target"))
+    end
+    return true
+end
+
+local totemBuffs = {}   -- [nombre del totem] = nombre del buff que da (lo aprende al verlo)
+local function PlayerBuffNames()
+    local t = {}
+    for i = 1, 40 do
+        local name, _, _, _, _, dur = UnitBuff("player", i)
+        if not name then break end
+        if not dur or dur == 0 then t[#t + 1] = name end
+    end
+    return t
+end
+
+function A:TotemItems(list)
+    local names
+    for slot = 1, 4 do
+        local have, name, start, dur, icon = GetTotemInfo(slot)
+        if have and name and name ~= "" and dur and dur > 0 then
+            names = names or PlayerBuffNames()
+            local ln, inRange = name:lower(), nil
+            local learned = totemBuffs[name]
+            for _, bn in ipairs(names) do
+                local lb = bn:lower()
+                if ln:find(lb, 1, true) or lb:find(ln, 1, true) then inRange = true; totemBuffs[name] = bn; break end
+            end
+            local far = learned and not inRange
+            list[#list + 1] = { name = name, icon = icon, count = 0, dur = dur, exp = start + dur,
+                warn = far, label = far and "|cffff5040lejos|r" or nil, short = true }
+        end
+    end
+end
+
+function A:PurgeItems(list)
+    if not (UnitExists("target") and UnitCanAttack("player", "target")) then return end
+    for i = 1, 40 do
+        local name, _, icon, count, dtype, dur, exp = UnitBuff("target", i)
+        if not name then break end
+        if dtype == "Magic" then
+            list[#list + 1] = { name = name, icon = icon, count = count or 0, dur = dur or 0, exp = exp or 0,
+                glowColor = { 0.55, 0.80, 1.00 } }
+        end
+    end
+end
+
+local function ByTime(a, b)
+    local ea = (a.exp and a.exp > 0) and a.exp or 1e12
+    local eb = (b.exp and b.exp > 0) and b.exp or 1e12
+    if ea == eb then return (a.order or 0) < (b.order or 0) end
+    return ea < eb
+end
+
+function A:CollectAll()
+    local db = DB()
+    local cls = H.AuraClasses and H.AuraClasses[self.class] or {}
+    for _, key in ipairs(db.order) do
+        local g = self.groups[key]
+        if g then wipe(g.items) end
+    end
+    if not H.db.auras then return end
+    for _, e in ipairs(self.entries) do
+        if e.active then
+            local key = (e.group and db.groups[e.group] and not db.groups[e.group].kind) and e.group or "under"
+            local g = self.groups[key]
+            if g then
+                g.items[#g.items + 1] = { name = e.name, icon = e.aicon or e.icon, count = e.count, dur = e.dur,
+                    exp = e.exp, color = e.color, who = e.who, max = e.max, entry = e, order = e.index }
+            end
+        end
+    end
+    for _, key in ipairs(db.order) do
+        local s, g = db.groups[key], self.groups[key]
+        if s and g then
+            if s.kind == "totems" and cls.totems then self:TotemItems(g.items)
+            elseif s.kind == "purge" and cls.purge then self:PurgeItems(g.items) end
+            if s.sort == "time" then table.sort(g.items, ByTime) end
+            if not ShowOK(s) then wipe(g.items) end
+        end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Dibujo
+---------------------------------------------------------------------------
+function A:RenderGroup(key)
+    local s, g = DB().groups[key], self.groups[key]
+    if not s or not g then return end
+    local form = s.form
+    if s.kind then form = "icons" end
+    if form == "pips" then
+        -- el contador muestra el primero que tenga maximo (o lo trata como 5)
+        local list = {}
+        for _, it in ipairs(g.items) do list[#list + 1] = it; break end
+        g.shown = list
+    else
+        g.shown = g.items
+    end
+    local pool = g.pool[form]
+    if not pool then pool = {}; g.pool[form] = pool end
+    for f, p in pairs(g.pool) do
+        if f ~= form then for _, el in ipairs(p) do el:Hide() end end
+    end
+    local n = #g.shown
+    local ew, eh, ix = 0, 0, 0
+    for i = 1, max(n, #pool) do
+        local el = pool[i]
+        if i <= n then
+            if not el then el = NEW[form](g.frame); pool[i] = el end
+            ew, eh, ix = Style(el, s)
+            self:Fill(el, g.shown[i], s)
+            el:Show()
+        elseif el then
+            el:Hide()
+        end
+    end
+    if n == 0 then
+        if H.moveMode and s.anchor == "free" then
+            g.frame:SetWidth(90); g.frame:SetHeight(24); g.frame:Show()
+        else
+            g.frame:SetWidth(1); g.frame:SetHeight(1); g.frame:Hide()
+        end
+        g.visible = false
+        return
+    end
+    -- posiciones
+    local gap = s.gap
+    local horiz = (s.grow == "right" or s.grow == "left" or s.grow == "center")
+    local tw = horiz and (n * ew + (n - 1) * gap) or ew
+    local th = horiz and eh or (n * eh + (n - 1) * gap)
+    for i = 1, n do
+        local el = pool[i]
+        local x, y
+        if s.grow == "down" then x, y = 0, (i - 1) * (eh + gap)
+        elseif s.grow == "up" then x, y = 0, (n - i) * (eh + gap)
+        elseif s.grow == "left" then x, y = (n - i) * (ew + gap), 0
+        else x, y = (i - 1) * (ew + gap), 0 end
+        el:ClearAllPoints()
+        if form == "bars" then
+            local bh = s.barH + 6
+            el:SetPoint("TOPLEFT", g.frame, "TOPLEFT", x + ix, -y - floor((eh - bh) / 2))
+        else
+            el:SetPoint("TOPLEFT", g.frame, "TOPLEFT", x, -y)
+        end
+    end
+    g.frame:SetWidth(max(1, tw))
+    g.frame:SetHeight(max(1, th))
+    g.frame:Show()
+    g.visible = true
+end
+
+function A:Fill(el, it, s)
+    el.item = it
+    local c = it.color or (it.entry and it.entry.color) or { 0.85, 0.70, 0.25 }
+    if el.form == "bars" then
+        el.icon:SetTexture(it.icon or QMARK)
+        el:SetColor(c[1], c[2], c[3])
+        local txt = s.name and it.name or ""
+        if s.stacks and it.count and it.count > 1 then txt = txt .. " x" .. it.count end
+        if it.who and it.who ~= UnitName("player") then txt = txt .. " · " .. it.who end
+        el.text:SetText(txt)
+        if it.dur and it.dur > 0 then el.bar:SetMinMaxValues(0, it.dur) else el.bar:SetMinMaxValues(0, 1); el.bar:SetValue(1) end
+    elseif el.form == "icons" then
+        el.icon:SetTexture(it.icon or QMARK)
+        el.count:SetText((s.stacks and it.count and it.count > 1) and it.count or "")
+        local lbl = it.label or (s.name and it.name) or ""
+        el.label:SetText(lbl)
+        if it.label then el.label:Show() elseif s.name then el.label:Show() else el.label:Hide() end
+        if it.dur and it.dur > 0 and it.exp and it.exp > 0 then
+            CooldownFrame_SetTimer(el.cd, it.exp - it.dur, it.dur, 1)
+        else
+            el.cd:Hide()
+        end
+        local gc = it.glowColor or { 1, 0.85, 0.2 }
+        el.glow:SetVertexColor(gc[1], gc[2], gc[3])
+        if s.glow or it.glowColor then el.glow:Show() else el.glow:Hide() end
+        if it.warn then el:SetBackdropBorderColor(1, 0.2, 0.15, 1) else el:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.95) end
+        if not s.time then el.time:SetText("") end
+    elseif el.form == "text" then
+        el.label:SetText(s.name and it.name or "")
+        el.time:SetTextColor(c[1], c[2], c[3])
+    else
+        local mx = it.max or 5
+        SetPips(el, min(mx, it.count or 0), mx, c[1] and c or { 0.48, 0.69, 1 }, s)
+    end
+end
+
+-- Cada 0,1 s: tiempos, barras y vencimientos
+function A:UpdateTimers()
+    local now = GetTime()
+    local db = DB()
+    local pulse = 0.55 + 0.45 * math.sin(now * 8)
+    for _, key in ipairs(db.order) do
+        local s, g = db.groups[key], self.groups[key]
+        if s and g and g.visible then
+            local form = s.kind and "icons" or s.form
+            for i, it in ipairs(g.shown) do
+                local el = g.pool[form] and g.pool[form][i]
+                if el and el:IsShown() then
+                    local rem = (it.exp and it.exp > 0) and (it.exp - now) or nil
+                    local ws = (it.entry and it.entry.warnExpire) or s.warnSec or 0
+                    local low = rem and ws > 0 and rem <= ws
+                    if low and it.entry and it.entry.warnExpire and not it.entry.expFired then
+                        it.entry.expFired = true
+                        Fire("aexpire", "¡" .. it.name .. " por vencer!", it.entry.key)
+                    end
+                    if el.form == "bars" then
+                        if rem and it.dur > 0 then
+                            el.bar:SetValue(max(0, rem))
+                            el.rtext:SetText(s.time and FmtTime(rem, 10) or "")
+                        else
+                            el.rtext:SetText("")
+                        end
+                        if low then
+                            el:SetBackdropBorderColor(1, 0.2, 0.15, s.flash and pulse or 1)
+                            el.rtext:SetTextColor(1, 0.4, 0.35)
+                        else
+                            el:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.95)
+                            el.rtext:SetTextColor(1, 1, 1)
+                        end
+                    elseif el.form == "icons" then
+                        if s.time then el.time:SetText(rem and FmtTime(rem, 3) or "") end
+                        if low then
+                            el.time:SetTextColor(1, 0.35, 0.3)
+                            el:SetBackdropBorderColor(1, 0.2, 0.15, s.flash and pulse or 1)
+                        elseif not it.warn then
+                            el.time:SetTextColor(1, 1, 1)
+                            el:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.95)
+                        end
+                        if el.glow:IsShown() then el.glow:SetAlpha(pulse) end
+                    elseif el.form == "text" then
+                        el.time:SetText(rem and FmtTime(rem, 10) or (it.count and it.count > 1 and it.count or "•"))
+                        el:SetAlpha((low and s.flash) and pulse or 1)
+                    end
+                end
+            end
+        end
+    end
+    self:UpdateCDTimers(now, pulse)
+end
+
+---------------------------------------------------------------------------
+-- Ubicacion de los grupos
+---------------------------------------------------------------------------
+function A:Anchor()
+    local db = DB()
+    local prev = H.swingBox or H.frame
+    local mod = H.module
+    for _, key in ipairs(db.order) do
+        local s, g = db.groups[key], self.groups[key]
+        if s and g and g.visible and s.anchor == "below" then
+            g.frame:ClearAllPoints()
+            g.frame:SetPoint("TOP", prev, "BOTTOM", 0, -2)
+            prev = g.frame
+        end
+    end
+    if self.cdRow then
+        self.cdRow:ClearAllPoints()
+        if H.db.cdDetached then
+            H:ApplyMoverPosition("cd")
+        else
+            self.cdRow:SetPoint("TOP", prev, "BOTTOM", 0, -4)
+        end
+    end
+    local top = H.topSlot or H.frame
+    if mod and mod.comboRow and mod.comboRow:IsShown() then top = mod.comboRow end
+    for _, key in ipairs(db.order) do
+        local s, g = db.groups[key], self.groups[key]
+        if s and g and g.visible and s.anchor == "above" then
+            g.frame:ClearAllPoints()
+            g.frame:SetPoint("BOTTOM", top, "TOP", 0, 3)
+            top = g.frame
+        end
+    end
+    if mod and mod.warn then
+        mod.warn:ClearAllPoints()
+        mod.warn:SetPoint("BOTTOM", top, "TOP", 0, 4)
+        top = mod.warn
+    end
+    self.warn:ClearAllPoints()
+    self.warn:SetPoint("BOTTOM", top, "TOP", 0, 4)
+    local left, right = H.frame, H.frame
+    for _, key in ipairs(db.order) do
+        local s, g = db.groups[key], self.groups[key]
+        if s and g and g.frame:IsShown() then
+            if s.anchor == "left" then
+                g.frame:ClearAllPoints()
+                g.frame:SetPoint("RIGHT", left, "LEFT", left == H.frame and -8 or -4, 0)
+                left = g.frame
+            elseif s.anchor == "right" then
+                g.frame:ClearAllPoints()
+                g.frame:SetPoint("LEFT", right, "RIGHT", right == H.frame and 8 or 4, 0)
+                right = g.frame
+            elseif s.anchor == "target" then
+                g.frame:ClearAllPoints()
+                if TargetFrame then
+                    g.frame:SetPoint("TOPLEFT", TargetFrame, "TOPRIGHT", -2, -12)
+                else
+                    g.frame:SetPoint("CENTER", UIParent, "CENTER", 200, 200)
+                end
+            elseif s.anchor == "free" then
+                H:ApplyMoverPosition("aura_" .. key)
+            end
+        end
+    end
+end
+
+function A:Render()
+    if not self.built then return end
+    self:CollectAll()
+    for _, key in ipairs(DB().order) do self:RenderGroup(key) end
+    self:Anchor()
+    self:UpdateTimers()
+    self:UpdateCooldowns()
+end
+
+---------------------------------------------------------------------------
+-- Avisos de texto (arriba del HUD): lo que falta y el arma del chaman
+---------------------------------------------------------------------------
+function A:UpdateWarn()
+    local parts = {}
+    local inCombat = UnitAffectingCombat("player")
+    if H.db.auras then
+        for _, e in ipairs(self.entries) do
+            if not e.active and e.warnMissing and inCombat and self:MissingApplies(e) then
+                parts[#parts + 1] = "|cffff4030¡Sin " .. e.name .. "!|r"
+            end
+        end
+    end
+    local cls = H.AuraClasses and H.AuraClasses[self.class]
+    local db = DB()
+    if cls and cls.weapons and db.weaponWarn and not UnitIsDeadOrGhost("player") then
+        local want = cls.weapons[self.spec]
+        if want then
+            local hasMH, mhExp, _, hasOH, ohExp = GetWeaponEnchantInfo()
+            local limit = (db.weaponMin or 3) * 60000
+            local function check(slot, id, has, exp, label)
+                if not id then return end
+                local name = GetSpellInfo(id)
+                if not Known(name) or not GetInventoryItemLink("player", slot) then return end
+                if slot == 17 and OffhandHasWeapon and not OffhandHasWeapon() then return end
+                if not has then
+                    parts[#parts + 1] = "|cffff4040" .. label .. ": SIN " .. name:upper() .. "|r"
+                elseif exp and exp < limit then
+                    local sec = floor(exp / 1000)
+                    parts[#parts + 1] = format("|cffffd040%s: %d:%02d|r", label, floor(sec / 60), sec % 60)
+                end
+            end
+            check(16, want.mh, hasMH, mhExp, "Principal")
+            check(17, want.oh, hasOH, ohExp, "Secundaria")
+        end
+    end
+    local txt = table.concat(parts, "    ")
+    if txt ~= self.warnText then
+        self.warnText = txt
+        self.warn:SetText(txt)
+    end
+end
+
+function A:WantVisible()
+    return (self.warnText or "") ~= ""
+end
+
+---------------------------------------------------------------------------
+-- Fila de cooldowns (la misma de antes, ahora para todas las clases)
+---------------------------------------------------------------------------
+local CD_GAP, CD_MIN = 3, 14
+
+local function NewCDButton(parent)
+    local b = H:Panel(parent, 22, 22, 8)
+    local ic = b:CreateTexture(nil, "ARTWORK")
+    ic:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+    ic:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.icon = ic
+    local cd = CreateFrame("Cooldown", nil, b)
+    cd:SetAllPoints(ic)
+    b.cd = cd
+    local tf = CreateFrame("Frame", nil, b)
+    tf:SetAllPoints(b)
+    tf:SetFrameLevel(cd:GetFrameLevel() + 2)
+    local t = tf:CreateFontString(nil, "OVERLAY")
+    t:SetFont(H.FONT, 10, "OUTLINE")
+    t:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.time = t
+    local c = tf:CreateFontString(nil, "OVERLAY")
+    c:SetFont(H.FONT, 9, "OUTLINE")
+    c:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 2)
+    b.count = c
+    local gl = tf:CreateTexture(nil, "OVERLAY")
+    gl:SetTexture(GLOW_TEX)
+    gl:SetBlendMode("ADD")
+    gl:SetPoint("CENTER", b, "CENTER", 0, 0)
+    gl:SetVertexColor(1, 0.85, 0.2)
+    gl:Hide()
+    b.glow = gl
+    return b
+end
+
+-- Lista de cooldowns de la clase (todas las ramas), normalizada
+function A:CooldownList()
+    local cls = H.AuraClasses and H.AuraClasses[self.class]
+    local out = {}
+    if cls and cls.cooldowns then
+        for _, c in ipairs(cls.cooldowns) do
+            if type(c) == "number" then out[#out + 1] = { id = c } else out[#out + 1] = c end
+        end
+    end
+    return out
+end
+
+function A:BuildCooldowns()
+    if not self.cdRow then return end
+    for _, b in ipairs(self.cdButtons) do b:Hide() end
+    wipe(self.activeCDs)
+    local hidden = H.db.cdHidden
+    local n = 0
+    for _, c in ipairs(self:CooldownList()) do
+        local name = GetSpellInfo(c.id)
+        local known, tex
+        if name and not hidden[c.id] and SpecOK(c.spec, self.spec) then
+            local _
+            known, _, tex = GetSpellInfo(name)
+        end
+        if known then
+            n = n + 1
+            local b = self.cdButtons[n]
+            if not b then
+                b = NewCDButton(self.cdRow)
+                self.cdButtons[n] = b
+            end
+            b.spell, b.def = name, c
+            b.glowName = c.glow and GetSpellInfo(c.glow.id) or nil
+            b.icon:SetTexture(tex)
+            b.cdStart = nil
+            b.cd:Hide()
+            b.count:SetText("")
+            self.activeCDs[n] = b
+        end
+    end
+    self:LayoutCooldowns()
+end
+
+-- Una sola fila: si no entran al tamaño elegido, se achican (hasta 14 px);
+-- si ni asi entran, pasan a dos filas.
+function A:LayoutCooldowns()
+    local db = H.db
+    local n = #self.activeCDs
+    local size = db.cdSize
+    local avail = W + 6
+    local perRow
+    if n == 0 or not db.cds then
+        self.cdRow:SetHeight(1)
+        self.cdRow:Hide()
+        return
+    end
+    self.cdRow:Show()
+    if db.cdOneRow then
+        if db.cdDetached then
+            perRow = n
+        else
+            local fit = floor((avail - (n - 1) * CD_GAP) / n)
+            if fit >= CD_MIN then
+                perRow = n
+                size = min(size, fit)
+            else
+                size = CD_MIN
+                perRow = floor((avail + CD_GAP) / (CD_MIN + CD_GAP))
+            end
+        end
+    else
+        perRow = max(1, floor((avail + CD_GAP) / (size + CD_GAP)))
+    end
+    local rows = ceil(n / perRow)
+    local fontSize = max(8, floor(size * 0.45))
+    for i = 1, n do
+        local b = self.activeCDs[i]
+        b:SetWidth(size)
+        b:SetHeight(size)
+        b.time:SetFont(H.FONT, fontSize, "OUTLINE")
+        b.count:SetFont(H.FONT, max(7, floor(size * 0.38)), "OUTLINE")
+        b.glow:SetWidth(size * 1.85)
+        b.glow:SetHeight(size * 1.85)
+        local r = floor((i - 1) / perRow)
+        local inRow = (r < rows - 1) and perRow or (n - r * perRow)
+        local col = (i - 1) % perRow
+        local total = inRow * size + (inRow - 1) * CD_GAP
+        local x = -total / 2 + size / 2 + col * (size + CD_GAP)
+        b:ClearAllPoints()
+        b:SetPoint("TOP", self.cdRow, "TOP", x, -r * (size + CD_GAP))
+        b:Show()
+    end
+    local cols = min(n, perRow)
+    local rowW = cols * size + (cols - 1) * CD_GAP
+    self.cdRow:SetWidth(db.cdDetached and rowW or avail)
+    self.cdRow:SetHeight(rows * (size + CD_GAP) - CD_GAP)
+end
+
+function A:UpdateCooldowns()
+    if not self.cdRow then return end
+    for _, b in ipairs(self.activeCDs) do
+        local start, dur, enabled = GetSpellCooldown(b.spell)
+        local ready = true
+        if start and dur and dur > 1.5 and enabled == 1 then
+            ready = false
+            if b.cdStart ~= start then
+                CooldownFrame_SetTimer(b.cd, start, dur, 1)
+                b.cdStart = start
+            end
+            b.icon:SetDesaturated(true)
+            b.icon:SetVertexColor(0.7, 0.7, 0.7)
+            b.readyAt = start + dur
+        else
+            if b.cdStart then
+                b.cd:Hide()
+                b.cdStart = nil
+            end
+            b.icon:SetDesaturated(false)
+            b.readyAt = nil
+            b.time:SetText("")
+            local usable, noPower = IsUsableSpell(b.spell)
+            if noPower then
+                b.icon:SetVertexColor(0.45, 0.45, 1)
+            elseif not usable then
+                b.icon:SetVertexColor(0.5, 0.5, 0.5)
+            else
+                b.icon:SetVertexColor(1, 1, 1)
+            end
+        end
+        -- brillo: listo y con el aura pedida (por ejemplo, Ráfaga de lava con tu Choque de llamas)
+        local gdef = b.def and b.def.glow
+        local glow = false
+        if ready and gdef and b.glowName and UnitExists(gdef.unit or "target") then
+            glow = Look(gdef.unit or "target", { name = b.glowName, harm = gdef.harm, mine = gdef.mine }) and true or false
+        end
+        if glow then b.glow:Show() else b.glow:Hide() end
+        if b.def and b.def.item then
+            local cnt = GetItemCount(b.def.item) or 0
+            b.count:SetText(cnt)
+            if cnt == 0 then b.count:SetTextColor(1, 0.3, 0.3) else b.count:SetTextColor(1, 1, 1) end
+        end
+    end
+end
+
+function A:UpdateCDTimers(now, pulse)
+    for _, b in ipairs(self.activeCDs or {}) do
+        if b.readyAt then
+            local rem = b.readyAt - now
+            if rem <= 0 then
+                b.time:SetText("")
+            elseif rem >= 60 then
+                b.time:SetText(ceil(rem / 60) .. "m")
+            else
+                b.time:SetText(ceil(rem))
+            end
+        end
+        if b.glow:IsShown() then b.glow:SetAlpha(pulse) end
+    end
+end
+
+-- Al separar los cooldowns del HUD, quedan donde estaban (no saltan)
+function A:SetDetached(v)
+    if v and not H.db.cdDetached and self.cdRow then
+        local cx, cy = self.cdRow:GetCenter()
+        if cx and cy then H.db.pos.cd = { "CENTER", "BOTTOMLEFT", cx, cy } end
+    end
+    H.db.cdDetached = v
+    H:ApplyAll()
+end
+
+---------------------------------------------------------------------------
+-- Talentos: que rama tenes (la de mas puntos)
+---------------------------------------------------------------------------
+function A:DetectSpec()
+    local best, pts = 1, -1
+    local grp = GetActiveTalentGroup and GetActiveTalentGroup() or 1
+    for i = 1, 3 do
+        local _, _, p = GetTalentTabInfo(i, false, false, grp)
+        p = tonumber(p) or 0
+        if p > pts then best, pts = i, p end
+    end
+    self.spec = best
+    self.specName = GetTalentTabInfo(best, false, false, grp) or ("Rama " .. best)
+end
+
+---------------------------------------------------------------------------
+-- Construccion, eventos y configuracion general
+---------------------------------------------------------------------------
+-- Pasa lo que el Picaro tenia ocultado o recoloreado en sus barras (hasta la v1.44)
+function A:MigrateRogue()
+    local db = DB()
+    if db.rogueMigrated then return end
+    db.rogueMigrated = true
+    local r = H.db.rogue
+    if not r then return end
+    for id, off in pairs(r.auraOff or {}) do
+        if off then
+            local k = tostring(id)
+            db.over[k] = db.over[k] or {}
+            db.over[k].off = true
+        end
+    end
+    for id, c in pairs(r.auraColor or {}) do
+        local k = tostring(id)
+        db.over[k] = db.over[k] or {}
+        db.over[k].color = c
+    end
+end
+
+function A:Create()
+    local _, class = UnitClass("player")
+    self.class = class
+    self.cdButtons, self.activeCDs = {}, {}
+    self:DetectSpec()
+    self:MigrateRogue()
+
+    local warn = H.frame:CreateFontString(nil, "OVERLAY")
+    warn:SetFont(H.FONT, 12, "OUTLINE")
+    warn:SetPoint("BOTTOM", H.topSlot or H.frame, "TOP", 0, 20)
+    self.warn = warn
+
+    local cdRow = CreateFrame("Frame", nil, H.frame)
+    cdRow:SetWidth(W + 6)
+    cdRow:SetHeight(H.db.cdSize)
+    cdRow:EnableMouse(false)
+    self.cdRow = cdRow
+    H:RegisterMover("cd", "Cooldowns", cdRow, function() return H.db.cds and H.db.cdDetached end, { scaled = true })
+
+    self:EnsureGroups()
+    self:BuildEntries()
+    self.built = true
+
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({
+        "UNIT_AURA", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_TOTEM_UPDATE",
+        "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE",
+        "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "SPELLS_CHANGED", "PLAYER_LEVEL_UP",
+        "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED",
+        "UNIT_INVENTORY_CHANGED", "BAG_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_UNGHOST",
+    }) do
+        ev:RegisterEvent(e)
+    end
+    ev:SetScript("OnEvent", function(_, event, unit) Safe(event, A.OnEvent, A, event, unit) end)
+    local acc, accW = 0, 0
+    ev:SetScript("OnUpdate", function(_, elapsed)
+        acc = acc + elapsed
+        accW = accW + elapsed
+        if A.dirty then
+            A.dirty = false
+            Safe("scan", A.Scan, A)
+            Safe("dibujo", A.Render, A)
+        end
+        if acc >= 0.1 then
+            acc = 0
+            Safe("tiempos", A.UpdateTimers, A)
+        end
+        if accW >= 0.5 then
+            accW = 0
+            Safe("avisos", A.UpdateWarn, A)
+            if A.dirtyGroup then A.dirtyGroup = false; A.dirty = true end
+        end
+    end)
+    self.dirty = true
+end
+
+function A:OnEvent(event, unit)
+    if event == "UNIT_AURA" then
+        if unit == "player" or unit == "target" or unit == "focus" then
+            self.dirty = true
+        elseif unit and (unit:find("^party") or unit:find("^raid")) then
+            self.dirtyGroup = true   -- el grupo se revisa como mucho cada 0,5 s
+        end
+    elseif event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_USABLE" or event == "BAG_UPDATE" then
+        self:UpdateCooldowns()
+    elseif event == "SPELLS_CHANGED" or event == "PLAYER_LEVEL_UP" then
+        self:BuildEntries()
+        self:BuildCooldowns()
+        self.dirty = true
+    elseif event == "PLAYER_TALENT_UPDATE" or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "CHARACTER_POINTS_CHANGED" then
+        local old = self.spec
+        self:DetectSpec()
+        if old ~= self.spec then self:Refresh() end
+    elseif event == "UNIT_INVENTORY_CHANGED" then
+        if unit == "player" then self:UpdateWarn() end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        self.dirty = true
+        self:Scan()
+        for _, e in ipairs(self.entries) do
+            if not e.active and self:MissingApplies(e) then Fire("amissing", "¡Sin " .. e.name .. "!", e.key) end
+        end
+        self:UpdateWarn()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        self:DetectSpec()
+        self:Refresh()
+    else
+        self.dirty = true
+        if event == "PLAYER_REGEN_ENABLED" then self:UpdateWarn() end
+    end
+end
+
+-- Al cambiar algo de la configuracion
+function A:Refresh()
+    if not self.built then return end
+    self:EnsureGroups()
+    self:BuildEntries()
+    self:BuildCooldowns()
+    for key, g in pairs(self.groups) do
+        local s = DB().groups[key]
+        if s then
+            -- vuelve a aplicar los tamaños a todo lo ya creado
+            for _, p in pairs(g.pool) do for _, el in ipairs(p) do Style(el, s) end end
+        else
+            g.frame:Hide()
+        end
+    end
+    self:Scan()
+    self:Render()
+    self:UpdateWarn()
+end
+
+function A:OnMoveMode()
+    if self.built then self:Render() end
+end
+
+---------------------------------------------------------------------------
+-- Paginas de configuracion
+---------------------------------------------------------------------------
+local ROWS = 8
+local PW = 500
+
+local function Refresh(p)
+    for _, w in ipairs(p.widgets) do if w.Refresh then w:Refresh() end end
+end
+
+local function TreeName(i)
+    local grp = GetActiveTalentGroup and GetActiveTalentGroup() or 1
+    return GetTalentTabInfo(i, false, false, grp) or ("rama " .. i)
+end
+local function SpecText(spec)
+    if not spec then return nil end
+    if type(spec) == "number" then return TreeName(spec) end
+    local t = {}
+    for _, i in ipairs(spec) do t[#t + 1] = TreeName(i) end
+    return table.concat(t, " y ")
+end
+
+function A:BuildListPage(C, p)
+    local selKey, pageN = nil, 1
+    local function Sel()
+        for _, e in ipairs(A.all or {}) do if e.key == selKey then return e end end
+    end
+    local y = 0
+    C:Header(p, 0, y, "Rastreador de auras")
+    y = y - 24
+    C:Check(p, 0, y, "Usar el rastreador de auras",
+        function() return H.db.auras end, function(v) H.db.auras = v; A:Refresh() end,
+        "Barras, íconos y avisos de las auras de tu lista. La fila de cooldowns tiene su propia página.")
+    local specFS = C:Text(p, 260, y - 5, "", 240)
+    y = y - 30
+    C:Button(p, 0, y, 190, "Restaurar la lista de la clase", function()
+        C:Confirm("¿Volver a la lista que trae tu clase? Se pierden las auras agregadas y los cambios.", function()
+            A:RestoreClass()
+            selKey = nil
+            Refresh(p)
+        end)
+    end, "Vuelve a la lista por defecto de tu clase (la de cada rama de talentos).")
+    C:Button(p, 196, y, 120, "Grupos de auras...", function() C:Select("auragroups") end,
+        "Forma, lugar, tamaños y textos de cada grupo.")
+    local cls = H.AuraClasses and H.AuraClasses[A.class]
+    if cls and cls.weapons then
+        C:Check(p, 326, y + 2, "Aviso de arma",
+            function() return DB().weaponWarn end, function(v) DB().weaponWarn = v; A:UpdateWarn() end,
+            "Avisa arriba del HUD si te falta el encantamiento de arma de tu rama o está por vencer.")
+    end
+    y = y - 34
+
+    -- Agregar
+    C:Text(p, 0, y - 4, "Agregar (ID o nombre):", 140)
+    local eb = CreateFrame("EditBox", "ForeverHUDAuraAdd", p, "InputBoxTemplate")
+    eb:SetAutoFocus(false)
+    eb:SetWidth(120)
+    eb:SetHeight(20)
+    eb:SetPoint("TOPLEFT", p, "TOPLEFT", 148, y)
+    local addUnit = "player"
+    C:Dropdown(p, 280, y + 12, "", 100, OPT.unit, function() return addUnit end, function(v) addUnit = v end)
+    local function DoAdd()
+        local key = A:AddCustom(eb:GetText(), addUnit)
+        if key then
+            eb:SetText("")
+            eb:ClearFocus()
+            selKey = key
+            local n = 0
+            for _, e in ipairs(A.all or {}) do if not e.off and SpecOK(e.spec, A.spec) then n = n + 1 end end
+            pageN = max(1, ceil(n / ROWS))
+            Refresh(p)
+        end
+    end
+    eb:SetScript("OnEnterPressed", DoAdd)
+    eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    C:Button(p, 420, y, 70, "Agregar", DoAdd, "El ID sale con /fhud buffs o en Wowhead. Por nombre sirve para auras que no están en tu libro de hechizos.")
+    y = y - 30
+
+    C:Header(p, 0, y, "Tu lista (clic en una para editarla)")
+    y = y - 20
+    local rows = {}
+    for i = 1, ROWS do
+        local r = CreateFrame("Button", nil, p)
+        r:SetWidth(PW)
+        r:SetHeight(22)
+        r:SetPoint("TOPLEFT", p, "TOPLEFT", 0, y - (i - 1) * 23)
+        local bg = r:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(r)
+        bg:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.18)
+        bg:Hide()
+        r.bg = bg
+        local hl = r:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(r)
+        hl:SetTexture(1, 1, 1, 0.06)
+        local ic = r:CreateTexture(nil, "ARTWORK")
+        ic:SetWidth(18)
+        ic:SetHeight(18)
+        ic:SetPoint("LEFT", r, "LEFT", 2, 0)
+        ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        r.icon = ic
+        local nm = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        nm:SetPoint("LEFT", ic, "RIGHT", 6, 0)
+        nm:SetWidth(190)
+        nm:SetJustifyH("LEFT")
+        r.name = nm
+        local info = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        info:SetPoint("LEFT", r, "LEFT", 220, 0)
+        info:SetWidth(240)
+        info:SetJustifyH("LEFT")
+        r.info = info
+        local del = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+        del:SetWidth(26)
+        del:SetHeight(20)
+        del:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+        r.del = del
+        r:SetScript("OnClick", function(self)
+            if self.e then selKey = self.e.key; Refresh(p) end
+        end)
+        del:SetScript("OnClick", function()
+            if r.e then A:Remove(r.e); Refresh(p) end
+        end)
+        rows[i] = r
+    end
+    y = y - ROWS * 23 - 2
+    local prevB = C:Button(p, 0, y, 30, "<", function() pageN = max(1, pageN - 1); Refresh(p) end)
+    local pageFS = C:Text(p, 40, y - 5, "", 140)
+    local nextB = C:Button(p, 180, y, 30, ">", function() pageN = pageN + 1; Refresh(p) end)
+    y = y - 30
+
+    local edTitle = C:Header(p, 0, y, "Elegí un aura de la lista")
+    y = y - 22
+    local function set(field) return function(v) local e = Sel(); if e then A:SetField(e, field, v); Refresh(p) end end end
+    local function get(field, def) return function() local e = Sel(); if e and e[field] ~= nil then return e[field] end return def end end
+    C:Dropdown(p, 0, y, "Grupo", 130, function() return A:GroupOptions(false) end, get("group", "under"), set("group"))
+    C:Dropdown(p, 175, y, "Dónde", 110, OPT.unit, get("unit", "player"), set("unit"))
+    C:Color(p, 350, y - 12, "Color", function() local e = Sel(); return (e and e.color) or { 0.85, 0.70, 0.25 } end, set("color"))
+    y = y - 44
+    C:Check(p, 0, y, "Solo las mías", get("mine", false), function(v) set("mine")(v or nil) end,
+        "Solo la que lanzaste vos (por ejemplo, tu Choque de llamas y no el de otro chamán).")
+    C:Check(p, 140, y, "Es un debuff", get("harm", false), function(v) set("harm")(v or nil) end,
+        "Tildado: busca entre los perjuiciales. Destildado: entre los beneficiosos.")
+    C:Check(p, 280, y, "Avisar al entrar (proc)", get("warnProc", false), function(v) set("warnProc")(v or nil) end,
+        "Alerta en pantalla cuando aparece (sonido y color en HUD > Alertas).")
+    y = y - 26
+    C:Check(p, 0, y, "Avisar si falta en combate", get("warnMissing", false), function(v) set("warnMissing")(v or nil) end,
+        "Texto rojo arriba del HUD y alerta al entrar en combate o si se cae.")
+    C:Slider(p, 250, y + 6, "Avisar al vencer (s, 0 = no)", 0, 10, 1, get("warnExpire", 0),
+        function(v) set("warnExpire")(v > 0 and v or nil) end, nil, 200,
+        "Alerta en pantalla cuando le quedan menos segundos que esto.")
+
+    p.onShow = function()
+        A:BuildEntries()
+        -- primero las de tu rama, despues las quitadas y las de otras ramas
+        local all = {}
+        for _, e in ipairs(A.all or {}) do if not e.off and SpecOK(e.spec, A.spec) then all[#all + 1] = e end end
+        for _, e in ipairs(A.all or {}) do if e.off or not SpecOK(e.spec, A.spec) then all[#all + 1] = e end end
+        local pages = max(1, ceil(#all / ROWS))
+        if pageN > pages then pageN = pages end
+        specFS:SetText("|cffaaaaaaLista para:|r " .. (A.specName or "?"))
+        for i, r in ipairs(rows) do
+            local e = all[(pageN - 1) * ROWS + i]
+            r.e = e
+            if e then
+                r.icon:SetTexture(e.aicon or e.icon or QMARK)
+                local other = not SpecOK(e.spec, A.spec)
+                local col = (e.off or other) and "|cff808080" or ""
+                r.name:SetText(col .. (e.name or "?") .. ((e.off or other) and "|r" or ""))
+                local gs = DB().groups[e.group or "under"]
+                local info = (UNIT_SHORT[e.unit or "player"] or "") .. " · " .. ((gs and gs.label) or "Debajo del HUD")
+                if e.off then info = "|cff808080quitada|r"
+                elseif other then info = "|cff808080solo " .. SpecText(e.spec) .. "|r" end
+                if e.custom then info = info .. " |cff60c0ff(tuya)|r" end
+                r.info:SetText(info)
+                r.icon:SetDesaturated((e.off or other) and true or false)
+                r.del:SetText(e.off and "+" or "X")
+                if e.key == selKey then r.bg:Show() else r.bg:Hide() end
+                r:Show()
+            else
+                r:Hide()
+            end
+        end
+        pageFS:SetText("Página " .. pageN .. " de " .. pages)
+        if pageN > 1 then prevB:Enable() else prevB:Disable() end
+        if pageN < pages then nextB:Enable() else nextB:Disable() end
+        local e = Sel()
+        edTitle:SetText(e and ("Editando: |cffffffff" .. (e.name or "?") .. "|r") or "Elegí un aura de la lista para editarla")
+    end
+end
+
+function A:BuildGroupsPage(C, p)
+    local gsel = "under"
+    local function S() return DB().groups[gsel] end
+    local function get(field, def) return function() local s = S(); if s and s[field] ~= nil then return s[field] end return def end end
+    local function set(field)
+        return function(v)
+            local s = S()
+            if not s then return end
+            s[field] = v
+            A:Refresh()
+            if field == "anchor" and H.moveMode then H:SetMoveMode(true) end
+        end
+    end
+    local y = 0
+    C:Header(p, 0, y, "Grupos de auras")
+    y = y - 20
+    C:Text(p, 0, y, "Cada aura va en un grupo. Cada grupo se arma como quieras; los «Suelto» se acomodan con el Modo mover.")
+    y = y - 36
+    C:Dropdown(p, 0, y, "Grupo", 170, function() return A:GroupOptions(true) end,
+        function() return gsel end, function(v) gsel = v; Refresh(p) end)
+    C:Button(p, 225, y - 12, 100, "Nuevo grupo", function() gsel = A:NewGroup(); Refresh(p) end,
+        "Crea un grupo suelto. Después elegí ese grupo en las auras que quieras poner ahí.")
+    local delB = C:Button(p, 330, y - 12, 70, "Borrar", function()
+        if PRESETS[gsel] then return end
+        C:Confirm("¿Borrar el grupo? Sus auras vuelven a «Debajo del HUD».", function()
+            A:DeleteGroup(gsel); gsel = "under"; Refresh(p)
+        end)
+    end, "Solo los grupos que creaste vos.")
+    C:Button(p, 405, y - 12, 90, "Por defecto", function() A:ResetGroup(gsel); Refresh(p) end,
+        "Vuelve este grupo a como venía.")
+    y = y - 44
+    C:Text(p, 0, y - 4, "Nombre:", 60)
+    local nb = CreateFrame("EditBox", "ForeverHUDAuraGroupName", p, "InputBoxTemplate")
+    nb:SetAutoFocus(false)
+    nb:SetWidth(170)
+    nb:SetHeight(20)
+    nb:SetPoint("TOPLEFT", p, "TOPLEFT", 64, y)
+    nb:SetScript("OnEnterPressed", function(self)
+        local s = S()
+        local t = self:GetText()
+        if s and t ~= "" then s.label = t end
+        self:ClearFocus()
+        Refresh(p)
+    end)
+    nb:SetScript("OnEscapePressed", function(self) self:ClearFocus(); Refresh(p) end)
+    y = y - 28
+    C:Dropdown(p, 0, y, "Forma", 150, OPT.form, get("form", "bars"), set("form"))
+    C:Dropdown(p, 250, y, "Dónde va", 170, OPT.anchor, get("anchor", "below"), set("anchor"))
+    y = y - 44
+    C:Dropdown(p, 0, y, "Crece", 150, OPT.grow, get("grow", "down"), set("grow"))
+    C:Dropdown(p, 250, y, "Orden", 170, OPT.sort, get("sort", "list"), set("sort"))
+    y = y - 44
+    C:Dropdown(p, 0, y, "Cuándo se ve", 150, OPT.show, get("show", "always"), set("show"))
+    y = y - 46
+    C:Slider(p, 0, y, "Ancho de barra", 40, 400, 2, get("barW", 160), set("barW"), nil, 200)
+    C:Slider(p, 250, y, "Alto de barra", 4, 30, 1, get("barH", 10), set("barH"), nil, 200)
+    y = y - 48
+    C:Slider(p, 0, y, "Tamaño de ícono", 10, 64, 1, get("icon", 26), set("icon"), nil, 200)
+    C:Slider(p, 250, y, "Separación", 0, 20, 1, get("gap", 3), set("gap"), nil, 200)
+    y = y - 48
+    C:Slider(p, 0, y, "Letra", 6, 24, 1, get("font", 10), set("font"), nil, 200)
+    C:Slider(p, 250, y, "Por vencer: menos de (s)", 0, 10, 1, get("warnSec", 0), set("warnSec"), nil, 200,
+        "Borde rojo (y parpadeo si está tildado) cuando quedan menos segundos que esto. 0 = nunca.")
+    y = y - 50
+    C:Check(p, 0, y, "Nombre", get("name", true), set("name"))
+    C:Check(p, 125, y, "Tiempo", get("time", true), set("time"))
+    C:Check(p, 250, y, "Stacks o cargas", get("stacks", true), set("stacks"))
+    C:Check(p, 375, y, "Ícono en barras", get("iconShow", true), set("iconShow"))
+    y = y - 26
+    C:Check(p, 0, y, "Brillo", get("glow", false), set("glow"), "Brillo dorado de Blizzard alrededor del ícono (y del contador lleno).")
+    C:Check(p, 125, y, "Parpadeo al vencer", get("flash", false), set("flash"))
+    local note = C:Text(p, 0, y - 30, "")
+    p.onShow = function()
+        if not DB().groups[gsel] then gsel = "under" end
+        local s = S()
+        nb:SetText(s and s.label or "")
+        if PRESETS[gsel] then delB:Disable() else delB:Enable() end
+        if s and s.kind == "totems" then
+            note:SetText("|cffaaaaaaTótems: tiempo de cada uno y «lejos» si te alejaste y perdiste su efecto.|r")
+        elseif s and s.kind == "purge" then
+            note:SetText("|cffaaaaaaPurgar: buffs de magia del enemigo que tenés de objetivo.|r")
+        else
+            note:SetText("")
+        end
+    end
+end
+
+function A:BuildCooldownPage(C, p)
+    local db = function() return H.db end
+    local function Apply() H:ApplyAll() end
+    local y = 0
+    C:Header(p, 0, y, "Fila de cooldowns")
+    y = y - 24
+    C:Check(p, 0, y, "Mostrar cooldowns",
+        function() return db().cds end, function(v) db().cds = v; Apply() end)
+    C:Check(p, 230, y, "Una sola fila",
+        function() return db().cdOneRow end, function(v) db().cdOneRow = v; Apply() end,
+        "Si no entran al tamaño elegido, se achican (hasta 14 px). Si ni así entran, pasan a dos filas.")
+    y = y - 26
+    C:Check(p, 0, y, "Separados del HUD (se mueven aparte en el modo mover)",
+        function() return db().cdDetached end, function(v) A:SetDetached(v) end,
+        "Separados, no se achican: quedan en una fila del tamaño elegido, donde los pongas.")
+    y = y - 32
+    C:Slider(p, 0, y, "Tamaño de los íconos", 14, 40, 1,
+        function() return db().cdSize end, function(v) db().cdSize = v; Apply() end)
+    y = y - 58
+    C:Header(p, 0, y, "Cuáles mostrar")
+    y = y - 20
+    C:Text(p, 0, y, "En gris los que todavía no aprendiste o son de otra rama: aparecen solos cuando correspondan, si están tildados.")
+    y = y - 30
+    local list = {}
+    for _, c in ipairs(A:CooldownList()) do
+        local name, _, icon = GetSpellInfo(c.id)
+        if name then list[#list + 1] = { id = c.id, name = name, icon = icon, spec = c.spec } end
+    end
+    local half = ceil(#list / 2)
+    for i, s in ipairs(list) do
+        local col = (i <= half) and 0 or 250
+        local row = (i <= half) and (i - 1) or (i - half - 1)
+        local cb = C:Check(p, col, y - row * 22, s.name,
+            function() return not db().cdHidden[s.id] end,
+            function(v)
+                db().cdHidden[s.id] = (not v) or nil
+                A:BuildCooldowns()
+                A:UpdateCooldowns()
+                A:Anchor()
+                if H.moveMode then H:SetMoveMode(true) end
+            end)
+        local ic = p:CreateTexture(nil, "ARTWORK")
+        ic:SetWidth(18)
+        ic:SetHeight(18)
+        ic:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+        ic:SetTexture(s.icon)
+        ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        cb.label:ClearAllPoints()
+        cb.label:SetPoint("LEFT", ic, "RIGHT", 4, 0)
+        local base = cb.Refresh
+        cb.Refresh = function(self)
+            base(self)
+            local ok = GetSpellInfo(s.name) ~= nil and SpecOK(s.spec, A.spec)
+            if ok then cb.label:SetTextColor(1, 1, 1) else cb.label:SetTextColor(0.5, 0.5, 0.5) end
+            ic:SetDesaturated(not ok)
+        end
+    end
+end
+
+function A:ConfigPages()
+    return {
+        { key = "auras", title = "Rastreador de auras", build = function(C, p) A:BuildListPage(C, p) end },
+        { key = "auragroups", title = "Grupos de auras", build = function(C, p) A:BuildGroupsPage(C, p) end },
+        { key = "cooldowns", title = "Cooldowns", build = function(C, p) A:BuildCooldownPage(C, p) end },
+    }
+end

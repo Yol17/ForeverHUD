@@ -3,7 +3,8 @@
 Nota para arrancar en un chat nuevo la **etapa 11** de la hoja de ruta ("Rastreador de auras y HUD de las demás clases": el motor primero y después cada clase con su lista).
 
 ## Estado del addon
-- Versión en el repo: **v1.44.2** (`ForeverHUD/ForeverHUD.toc` y `H.version` en `Core.lua`). Carpetas: `ForeverHUD`, `ForeverHUD_BiS`, `ForeverHUD_Dungeons`, `ForeverHUD_Quests` (las tres últimas LoadOnDemand).
+- **Actualización 11/12/2026: la v1.45.0 ya trae el motor (`HUD/Auras.lua`) y el apartado del Chamán (`HUD/Clases.lua`); ver "Etapa 11" en `docs/plan.md`. Falta que el usuario la pruebe y sumar el apartado de las otras 8 clases.**
+- Versión en el repo antes de esta etapa: **v1.44.2** (`ForeverHUD/ForeverHUD.toc` y `H.version` en `Core.lua`). Carpetas: `ForeverHUD`, `ForeverHUD_BiS`, `ForeverHUD_Dungeons`, `ForeverHUD_Quests` (las tres últimas LoadOnDemand).
 - Última etapa cerrada: **14, bolsas y banco unificados** (`UI/Bags.lua`, probada por el usuario: "anda todo bien").
 - `docs/plan.md` es la documentación más completa. Lo de esta etapa está en **"## 2. HUD por clase"** y **"### 2b. Rastreador de auras (estilo WeakAuras liviano)"**, con la tabla "Qué vigila cada clase por defecto". `docs/meta-final.md` tiene agregados que todavía no pasaron al plan.
 

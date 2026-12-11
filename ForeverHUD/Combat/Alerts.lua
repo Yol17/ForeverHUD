@@ -70,6 +70,9 @@ local ALERTS = {
     { key = "aggro",    label = "Sacaste aggro (en grupo o a tu mascota)",          sound = "alarm", color = { 1.00, 0.15, 0.15 } },
     { key = "procs",    label = "Procs de tu lista (HUD > Procs)",                   sound = "bell",  color = { 0.45, 1.00, 0.35 } },
     { key = "missing",  label = "Falta un buff de tu lista al pelear",                sound = "alarm", color = { 1.00, 0.60, 0.15 } },
+    { key = "aproc",    label = "Rastreador de auras: proc o contador lleno",      sound = "bell",  color = { 0.55, 0.85, 1.00 } },
+    { key = "amissing", label = "Rastreador de auras: falta un aura al pelear",   sound = "alarm", color = { 1.00, 0.35, 0.20 } },
+    { key = "aexpire",  label = "Rastreador de auras: aura por vencer",           sound = "bell",  color = { 1.00, 0.80, 0.25 } },
     { key = "reminder", label = "Recordatorios antes de pelear", noPage = true, sound = "tell", color = { 1.00, 0.75, 0.30 } },
 }
 local ALERT_BY_KEY = {}

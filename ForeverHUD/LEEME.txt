@@ -1,4 +1,4 @@
-ForeverHUD v1.44.2 - WotLK 3.3.5a
+ForeverHUD v1.45.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -30,10 +30,23 @@ GENERAL
 HUD
 - Vida y recurso: alto de la vida y del recurso, tamaño del numero de
   energia, texto de la vida, color de clase y del recurso, swing timer.
-- Picaro: colores de los combos, aviso de venenos (y desde cuantos
-  minutos avisa), cuales barras de auras mostrar y su color.
+- Picaro: colores de los combos y aviso de venenos (y desde cuantos
+  minutos avisa).
+- Rastreador de auras (nuevo en 1.45): tu lista de auras. Viene con la
+  de tu clase (cambia sola segun tu rama de talentos). Agregar por ID o
+  nombre, quitar (X) o volver a poner (+), y para cada una: grupo, donde
+  (vos, objetivo, foco o grupo), color, solo las tuyas, debuff, avisar al
+  entrar, si falta en combate o al vencer. "Restaurar la lista de la
+  clase" vuelve a la original. Chaman: aviso de encantamiento de arma.
+- Grupos de auras (nuevo en 1.45): cada grupo se arma como quieras:
+  forma (barras, iconos, texto grande o contador como los combos), donde
+  va (debajo, arriba o al costado del HUD, al lado del marco del objetivo
+  o suelto con el modo mover), hacia donde crece, orden, cuando se ve,
+  tamaños, letra, nombre, tiempo, stacks, brillo y parpadeo al vencer.
+  "Nuevo grupo" crea uno suelto; "Por defecto" lo deja como venia.
 - Cooldowns del HUD: una sola fila, tamaño de los iconos, cuales
-  mostrar, y separarlos del HUD para ubicarlos aparte.
+  mostrar, y separarlos del HUD para ubicarlos aparte (ahora para todas
+  las clases; los de otra rama aparecen solos al cambiar de talentos).
 - Alertas: activar, destello, brillo a 5 combos, tamaño, duracion,
   que avisar y el sonido de cada alerta, umbrales.
 - Procs: tu lista de procs / buffs a vigilar.
@@ -149,6 +162,36 @@ arriba de las filas. Se elige el orden, el tamaño y la separacion.
 Son los botones de Blizzard (solo se mueven): atajos, macros, paginas
 y la barra de sigilo siguen igual. En combate el juego no deja moverlos:
 los cambios se aplican al salir de combate.
+
+RASTREADOR DE AURAS (nuevo en 1.45, para todas las clases)
+Buffs y debuffs con su tiempo, en vos, tu objetivo, tu foco o tu grupo,
+con la opcion "solo las mias". Todo se configura en HUD > Rastreador de
+auras y HUD > Grupos de auras, sin tocar codigo.
+- Grupos que trae: "Debajo del HUD" (barras), "Tus buffs" (iconos a la
+  izquierda del HUD), "Procs" (iconos grandes arriba, con brillo),
+  "Contador" (como los combos), "Totems" y "Purgar" (chaman).
+- Avisos: texto arriba del HUD y alerta en pantalla si falta un aura en
+  combate ("¡Sin Escudo de agua!"), al entrar un proc y cuando esta por
+  vencer (sonido y color en HUD > Alertas: "Rastreador de auras: ...").
+- Picaro: las mismas barras de siempre (con los colores y las que tenias
+  ocultas) y la misma fila de cooldowns.
+- Chaman, segun la rama de talentos:
+  Elemental: Choque de llamas, Concentracion elemental, Escudo de
+  relampagos, Maestria elemental; Rafaga de lava brilla cuando esta lista
+  y tu objetivo tiene tu Choque de llamas.
+  Mejora: Arma vorágine de 0 a 5 como los combos (brilla y avisa en 5),
+  Choque de llamas, Golpe de tormenta (cargas), Escudo de relampagos
+  (avisa si falta), Ira chamanistica.
+  Restauracion: Escudo de tierra en quien este, con cargas y tiempo
+  (avisa si se cae), Mareas vivas, Ondas de marea, Escudo de agua (avisa
+  si falta).
+  Todas: Saciado / Agotamiento y Heroismo / Ansia de sangre, totems con
+  su tiempo y "lejos" si te alejaste y perdiste su efecto, buffs de magia
+  del enemigo que podes purgar (al lado del marco del objetivo), Ankh
+  que te quedan sobre Reencarnacion, y aviso de encantamiento de arma
+  (Lengua de Fuego, Viento Furioso o Vida terrestre segun la rama).
+- Las demas clases: el motor ya funciona (agregas tus auras a mano);
+  su lista por defecto se va sumando de a una.
 
 ALERTAS EN PANTALLA
 Texto grande en el centro, destello en los bordes y sonido del juego.

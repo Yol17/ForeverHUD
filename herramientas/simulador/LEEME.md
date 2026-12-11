@@ -10,4 +10,5 @@ WoW 3.3.5 de mentira (`stub.lua`, `world.lua`) y dibuja la ventana en PNG para r
 - `mapa.jpg` es un dibujo de referencia de Corona de Hielo (no es el arte del juego).
 - No dibuja recortes (ScrollFrame), líneas ni texturas reales: eso se prueba en el juego.
 - Usa la fuente Marcellus en `/root/.fonts/marcellus-latin-400-normal.ttf` (cambiar `FONT` en `run.py` si está en otro lado).
+- `python3 auras.py [carpeta]`: rastreador de auras y HUD (`HUD/Auras.lua`, `HUD/Clases.lua`, `HUD/Rogue.lua`): las tres ramas del chamán, el pícaro, las páginas de opciones (agregar, quitar, grupo nuevo, modo mover) y PNG en `/tmp/auras`. Usa `auras_stub.lua`.
 - `python3 bolsas.py [salida.png] [secciones]`: ventana de bolsas y banco (`UI/Bags.lua`): dibuja, ordena, guarda materiales, otro personaje y banco guardado.

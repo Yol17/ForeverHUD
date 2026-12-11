@@ -5,7 +5,7 @@
 
 ForeverHUD = ForeverHUD or {}
 local H = ForeverHUD
-H.version = "1.44.2"
+H.version = "1.45.0"
 H.modules = {}
 H.features = {}    -- modulos generales (minimapa, barras de accion...), para todas las clases
 H.featureOrder = {}
@@ -434,7 +434,7 @@ local function Build()
     topSlot:SetHeight(1)
     topSlot:SetPoint("BOTTOM", hp, "TOP", 0, -1)
     topSlot:EnableMouse(false)
-    H.hpBar, H.topSlot = hp, topSlot
+    H.hpBar, H.topSlot, H.swingBox = hp, topSlot, swingBox
 
     H:RegisterMover("hud", "HUD principal", hud, nil, { scaled = true })
 

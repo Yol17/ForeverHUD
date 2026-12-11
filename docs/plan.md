@@ -137,6 +137,23 @@ Un motor común para todas las clases, que muestra buffs y debuffs con su tiempo
 
 Los nombres se leen del cliente por ID de hechizo, así que funcionan en cualquier idioma. Las listas se pueden ampliar en cualquier momento.
 
+### Etapa 11, paso 1: motor común y Chamán (v1.45.0, 11/12/2026)
+
+**Qué pidió el usuario:** vio las maquetas A (barras), B (íconos) y C (mixto por zonas) y dijo que su HUD actual "no le disgusta" pero que tiene que ser "extremadamente personalizable para que cada uno lo acomode como quiera"; de ahí salió el modelo de **grupos**. Después: "seguimos con el chamán, una lista con lo que tiene que estar sí o sí en pantalla para la gente pro, agregalo y que sea personalizable", y "una buena base para todas las clases y después una para cada clase por apartado".
+
+**Cómo quedó:**
+- `HUD\Auras.lua` (archivo nuevo, feature `auras`): motor para todas las clases. Cada aura (ID o nombre; en vos, objetivo, foco o grupo; buff o debuff; solo las tuyas con el filtro `PLAYER`) va en un **grupo**. Cada grupo tiene forma (barras, íconos con contador y espiral, texto grande o contador tipo combos), lugar (debajo del HUD encadenado bajo el swing, arriba encadenado sobre los combos, a la izquierda o derecha del HUD, al lado del `TargetFrame` o suelto con mover propio `aura_<grupo>`), crecimiento, orden (lista o vencimiento), cuándo se ve (siempre, en combate, en combate o con enemigo), tamaños, letra, nombre, tiempo, stacks, ícono, brillo (`UI-ActionButton-Border` en ADD) y aviso de vencimiento (borde rojo y parpadeo). Grupos que trae: `counter`, `procs`, `under`, `totems`, `buffs`, `purge`; el usuario crea los suyos (`g1`, `g2`...). Guardado en `H.db.aura` (`over` = cambios a la lista de la clase por clave, `custom` = auras propias, `groups`, `order`).
+- Avisos: texto arriba del HUD (falta en combate y encantamiento de arma) y alertas nuevas en `Combat\Alerts.lua` (`aproc`, `amissing`, `aexpire`) con su sonido y color.
+- Fila de cooldowns: pasó de `Rogue.lua` al motor con las mismas claves (`cds`, `cdSize`, `cdOneRow`, `cdDetached`, `cdHidden`, mover `cd`), ahora por clase y rama, con brillo condicional (Ráfaga de lava con tu Choque de llamas) y contador de objeto (Ankh).
+- Rama de talentos: la de más puntos (`GetTalentTabInfo`), se actualiza con `PLAYER_TALENT_UPDATE` y `ACTIVE_TALENT_GROUP_CHANGED`.
+- Tótems: `GetTotemInfo(1..4)` con tiempo; "lejos" si el buff que da el tótem (aprendido al verlo, por nombre parecido) ya no está en vos. Blizzard ya muestra los tótems puestos, pero sin números ni alcance.
+- Purgar: buffs `Magic` del objetivo enemigo (Blizzard solo marca los robables para el mago).
+- `HUD\Clases.lua` (archivo nuevo): apartado de cada clase. **Pícaro:** sus 7 auras y 16 cooldowns de antes. **Chamán:** ver la lista en `ForeverHUD\LEEME.txt` ("RASTREADOR DE AURAS").
+- `HUD\Rogue.lua` queda con combos y venenos; lo que el usuario había ocultado o recoloreado en las barras del Pícaro se pasa solo a la lista nueva (`MigrateRogue`).
+- Configuración: HUD > Rastreador de auras (lista paginada, agregar, quitar/poner, editar), HUD > Grupos de auras y HUD > Cooldowns.
+- Simulador: `herramientas/simulador/auras.py`.
+- **Pendiente:** que el usuario lo pruebe; apartado de las otras 8 clases (tabla de arriba); pasar la lista de "HUD > Procs" de Alertas al rastreador; exportar e importar armados (perfiles en texto); usar la lista del rastreador en los marcos de banda (`CLASS_AURAS`).
+
 ## 3. Combate
 
 ### 3a. Alertas en pantalla (hecho, v1.3.0)
@@ -802,7 +819,7 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 | 8c | Panel de grupo y banda: marcas, chequeo de roles, convertir a banda, pull timer (**hecho, v1.25.0**; sin ready check, ver 5c) | Chico | Herramientas de líder para bandas |
 | 9 | Nameplates, skin de barras, minimapa, chat, ventanas de Blizzard y mapa del mundo (pasos 9.1 a 9.6, ver 5d; **hecho, v1.26.0 y v1.27.0**, falta probar) | Grande | Mucho trabajo visual |
 | 10 | Mapa del mundo con misiones estilo Questie y registro de misiones (**hecho, v1.36.0 a v1.43.3**; el número 10 era de bolsas unificadas, que pasó a la 14) | Grande | Pedido del usuario |
-| 11 | Rastreador de auras y HUD de las demás clases | Medio por clase | El motor primero; después cada clase con su lista |
+| 11 | Rastreador de auras y HUD de las demás clases (**motor y Chamán hechos, v1.45.0**; falta probar y las otras clases) | Medio por clase | El motor primero; después cada clase con su lista |
 | 12 | Pulido, perfiles y correcciones de marcas de mapas | Continuo | — |
 | 13 | Boss mod propio para WotLK (reemplaza a DBM) | Grande | Cuando haya tiempo; mientras tanto, DBM por separado |
 | 14 | Bolsas y banco unificados (**hecho y probado, v1.44.0 a v1.44.2**; ver "Etapa 14") | Grande | Reemplaza una parte importante de la UI |
