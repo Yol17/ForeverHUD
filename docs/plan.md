@@ -173,7 +173,7 @@ El usuario preguntó "¿qué le falta?" y pidió ordenarlo y empezar. Orden acor
 4. **Condiciones por aura** (v1.50.0, hecho): stacks mínimos o máximos, tiempo restante, cooldown "solo cuando está listo".
 5. Las otras 8 clases, una por versión, en este orden: Sacerdote (v1.51.0, hecho), Paladín (v1.52.0, hecho), Druida (v1.53.0, hecho), Guerrero (v1.54.0, hecho), Caballero de la Muerte (v1.55.0, hecho), Cazador (v1.56.0, hecho), Mago (v1.57.0, hecho), Brujo (v1.58.0, hecho). **Las 10 clases listas.**
 6. **Debuffs de banda en el jefe** (v1.59.0, hecho; maqueta A con modos).
-7. Cooldowns internos de abalorios y encantamientos.
+7. **Cooldowns internos de abalorios y encantamientos** (v1.60.0, hecho; maqueta C, barras debajo del HUD).
 8. Exportar e importar el armado como texto.
 Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 
@@ -246,6 +246,15 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 
 - `HUD/Auras.lua`, feature nueva `raiddebuffs` (`H.RaidDebuffs`, bloque al final): panel (`H:Panel`, estrato MEDIUM, mover `raiddebuffs`) con 11 tipos (`CATS`: cada uno con los debuffs que lo cumplen y la clase que los pone). Busca cada debuff por nombre en el objetivo (`UnitDebuff`, de cualquiera); "falta" si alguna clase de tu grupo o banda lo puede poner, "nadie" si no. Modos `present` (por defecto), `all`, `missing`. Marcas con las texturas del chequeo de banda (`ReadyCheck-Ready/NotReady/Waiting`). Sale con jefes (`worldboss` o nivel -1) u, opcional, élites; en el modo mover se ve con datos de ejemplo. Página Banda > Debuffs en el jefe y opciones rápidas en el modo mover.
 - Aproximación: "Golpe de hechizos +3%" cuenta Desgracia y también Fuego feérico (con el talento Fuego feérico mejorado da el golpe, y el juego no deja distinguirlo).
+
+### Etapa 11, paso 16: cooldowns internos de abalorios y encantamientos (v1.60.0, 12/12/2026)
+
+**Qué pidió el usuario:** de las tres maquetas (en la fila de cooldowns, con los procs, barras debajo del HUD) eligió la C, barras debajo del HUD.
+
+- `HUD/Auras.lua`: grupo nuevo `icd` ("Abalorios y encantamientos", barras debajo del HUD, se ve en combate o con enemigo) y tipo de entrada `icd`. Bloque `do` con `ICD_DB` ([ID del buff] = segundos), `A:IcdDetect()` (en cada `Scan`: busca en tus buffs, por el ID que devuelve `UnitBuff`, uno conocido que no esté en la lista y lo agrega a `custom` con `auto`), `A:IcdProc()` (al aparecer el buff guarda el inicio, `exp - dur`, y si no sabe el tiempo lo aprende: el hueco más corto entre dos procs, de 10 a 300 s), `A:IcdItem()` (activo: dorada con el tiempo del efecto; espera: gris que se llena, `rise`, "listo en N"; sin tiempo todavía: "aprendiendo"; si no: verde "listo") y `A:IcdPreview()` (tres de ejemplo en el modo mover). Las barras con `rise` se llenan en `UpdateTimers` y piden redibujar al terminar la espera.
+- Quitar uno reconocido lo anota en `icdIgnore` para que no vuelva solo; uno reconocido que no salta hace una semana (`seen`, con `time()`) no se muestra.
+- Rastreador: "Cooldown interno (abalorio)" en el desplegable de agregar. HUD > Cooldowns del HUD: casilla "Reconocer solos los conocidos", botón al grupo y un control para fijar el tiempo de cada uno (0 = aprender).
+- Por qué así: la lista conocida usa IDs de buff (no de objeto), así no depende del idioma ni de leer el tooltip; lo que no esté se aprende solo.
 
 ## 3. Combate
 

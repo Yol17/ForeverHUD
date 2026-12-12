@@ -25,6 +25,8 @@ H.defaults.aura = {
     weaponMin = 3,      -- minutos
     previewMove = true, -- (v1.47) vista previa en el modo mover
     previewCfg = true,  -- (v1.47) vista previa con las paginas de auras abiertas
+    icdAuto = true,     -- (v1.60) reconocer solos los abalorios y encantamientos con cooldown interno
+    icdIgnore = {},     -- (v1.60) los que quitaste de la lista (no se vuelven a agregar solos)
 }
 
 -- (v1.48) Un armado para cada juego de talentos (principales y secundarios)
@@ -56,11 +58,15 @@ local PRESETS = {
     buffs = { label = "Tus buffs", form = "icons", anchor = "left", grow = "down",
         barW = 140, barH = 12, icon = 26, gap = 3, font = 11, name = false, time = true, stacks = true,
         iconShow = true, sort = "list", show = "always", glow = false, flash = true, warnSec = 3 },
+    -- (v1.60) cooldowns internos: dorada mientras dura el efecto, gris mientras espera, verde lista
+    icd = { label = "Abalorios y encantamientos", form = "bars", anchor = "below", grow = "down",
+        barW = W - 16, barH = 10, icon = 14, gap = 2, font = 9, name = true, time = true, stacks = false,
+        iconShow = true, sort = "list", show = "target", glow = false, flash = false, warnSec = 0 },
     purge = { label = "Purgar (buffs de magia del objetivo)", kind = "purge", form = "icons", anchor = "target", grow = "right",
         barW = 140, barH = 12, icon = 24, gap = 3, font = 10, name = false, time = true, stacks = true,
         iconShow = true, sort = "list", show = "always", glow = true, flash = false, warnSec = 0 },
 }
-local PRESET_ORDER = { "counter", "procs", "under", "totems", "buffs", "purge" }
+local PRESET_ORDER = { "counter", "procs", "under", "icd", "totems", "buffs", "purge" }
 A.PRESETS = PRESETS
 
 local OPT = {
@@ -93,6 +99,7 @@ OPT.addUnit = {
     { value = "player", text = "En vos" }, { value = "target", text = "En el objetivo" },
     { value = "focus", text = "En el foco" }, { value = "group", text = "En el grupo" },
     { value = "pet", text = "En tu mascota" }, { value = "cd", text = "Cooldown (hechizo)" },
+    { value = "icd", text = "Cooldown interno (abalorio)" },
 }
 OPT.show = OPT.show
 OPT.auraShow = {
@@ -147,7 +154,7 @@ end
 -- Lista de auras: las de la clase (con los cambios del usuario) y las propias
 ---------------------------------------------------------------------------
 local FIELDS = { "unit", "harm", "mine", "group", "color", "max", "warnMissing", "warnProc", "warnExpire", "warnFull", "off", "spec", "band",
-    "show", "minStacks", "maxStacks", "below", "type", "cdShow" }
+    "show", "minStacks", "maxStacks", "below", "type", "cdShow", "icd" }
 
 local function Flatten(d)
     local e = {}
@@ -191,7 +198,9 @@ function A:BuildEntries()
         if e.type == "combo" and not e.name then e.name = "Puntos de combo" end
         if e.type == "item" and not e.name and e.item then e.name = GetItemInfo(e.item) end
         if e.off == false then e.off = nil end
-        if not e.off and e.name and SpecOK(e.spec, self.spec) then act[#act + 1] = e end
+        -- (v1.60) uno reconocido solo que no salta hace una semana (te sacaste el abalorio)
+        if e.type == "icd" and e.auto and e.seen and time and time() - e.seen > 604800 then e.stale = true end
+        if not e.off and not e.stale and e.name and SpecOK(e.spec, self.spec) then act[#act + 1] = e end
     end
     self.all, self.entries = all, act
     self.hasCDEntries = nil
@@ -244,10 +253,16 @@ function A:AddCustom(text, unit, opts)
         opts = opts or {}
         opts.type, opts.cdShow, opts.group = "cd", opts.cdShow or "ready", opts.group or "procs"
         unit = "player"
+    elseif unit == "icd" then
+        -- (v1.60) el buff que da un abalorio o encantamiento; el tiempo lo aprende entre dos procs
+        opts = opts or {}
+        opts.type, opts.group = "icd", opts.group or "icd"
+        unit = "player"
     end
     local c = { key = "c" .. db.nextId, id = id, name = (not id) and name or nil, unit = unit,
         harm = (unit == "target" or unit == "focus") or nil, mine = (unit ~= "player") or nil,
         group = (unit == "player") and "buffs" or "under" }
+    if unit == "player" and opts and opts.type == "icd" then c.mine = nil end
     for _, c2 in ipairs(db.custom) do
         if (id and c2.id == id) or (not id and c2.name and c2.name:lower() == name:lower()) then
             H:Print(name .. " ya está en tu lista.")
@@ -265,6 +280,7 @@ end
 function A:Remove(e)
     local db = DB()
     if e.custom then
+        if e.auto and e.id then db.icdIgnore[e.id] = true end
         for i = #db.custom, 1, -1 do if db.custom[i].key == e.key then tremove(db.custom, i) end end
         self:Refresh()
     else
@@ -276,6 +292,7 @@ function A:RestoreClass()
     local db = DB()
     wipe(db.over)
     wipe(db.custom)
+    if db.icdIgnore then wipe(db.icdIgnore) end
     self:Refresh()
 end
 
@@ -568,6 +585,7 @@ local function Look(unit, e)
 end
 
 function A:Scan()
+    if self.IcdDetect then Safe("abalorios", self.IcdDetect, self) end
     local quiet = not self.ready
     local inCombat = UnitAffectingCombat("player")
     for _, e in ipairs(self.entries) do
@@ -586,6 +604,7 @@ function A:Scan()
             on, icon, count, dur, exp = Look(u, e)
         end
         e.active = on or nil
+        if e.type == "icd" then self:IcdProc(e, on, dur, exp) end
         if on then
             e.aicon, e.count, e.dur, e.exp, e.who = icon, count or 0, dur or 0, exp or 0, who
             if e.exp ~= e.lastExp then e.expFired = nil; e.lastExp = e.exp end
@@ -646,7 +665,7 @@ function A:AddPreview()
     local now = GetTime()
     local cls = H.AuraClasses and H.AuraClasses[self.class] or {}
     for _, e in ipairs(self.entries) do
-        if not e.active and e.group ~= "none" and e.type ~= "cd" and e.type ~= "combo" and e.type ~= "item" and (e.show or "present") == "present" then
+        if not e.active and e.group ~= "none" and e.type ~= "cd" and e.type ~= "combo" and e.type ~= "item" and e.type ~= "icd" and (e.show or "present") == "present" then
             local key = (e.group and db.groups[e.group] and not db.groups[e.group].kind) and e.group or "under"
             local g = self.groups[key]
             if g then
@@ -669,6 +688,8 @@ function A:AddPreview()
             elseif s.kind == "purge" and cls.purge then
                 g.items[#g.items + 1] = { name = "Buff de ejemplo", icon = "Interface\\Icons\\Spell_Holy_PowerWordShield",
                     count = 0, dur = 30, exp = now + 20, glowColor = { 0.55, 0.80, 1.00 }, preview = true }
+            elseif key == "icd" then
+                self:IcdPreview(g.items, now)
             elseif not s.kind and H.moveMode and not self:GroupUsed(key) and s.anchor == "free" then
                 -- un grupo propio todavia sin auras: un ejemplo para ver su tamaño
                 g.items[#g.items + 1] = { name = "Ejemplo", icon = QMARK, count = 0, dur = 30, exp = now + 15, preview = true }
@@ -737,6 +758,7 @@ end
 
 -- (v1.50) Condiciones: que se ve de cada aura (o cooldown) ahora mismo
 function A:ItemFor(e, now)
+    if e.type == "icd" then return self:IcdItem(e, now) end
     if e.type == "item" then
         -- (v1.58) cuantos objetos tenes (por ejemplo, fragmentos de alma)
         local n = GetItemCount(e.item) or 0
@@ -797,6 +819,115 @@ function A:ItemFor(e, now)
     return nil
 end
 
+---------------------------------------------------------------------------
+-- (v1.60) Cooldowns internos de abalorios y encantamientos. Los conocidos se
+-- reconocen la primera vez que saltan (por el ID del buff); los demas se
+-- agregan a mano y el tiempo se aprende midiendo entre dos procs.
+---------------------------------------------------------------------------
+do
+    -- [ID del buff que da] = segundos de cooldown interno
+    local ICD_DB = {
+        [59626] = 35,                                   -- Magia negra (encantamiento de arma)
+        [55637] = 60, [55767] = 60, [55775] = 60,       -- Bordados de capa: tejido de luz, brillo oscuro, guardia de espada
+        [60229] = 45, [60233] = 45, [60234] = 45, [60235] = 45, -- Carta de la Luna Negra: Grandeza
+        [60494] = 45,                                   -- Maldición agonizante
+        [65019] = 45,                                   -- Runa de piedra de Mjolnir
+        [64772] = 45,                                   -- Estela del cometa
+        [60492] = 45,                                   -- Abrazo de la araña
+        [64713] = 45,                                   -- Llamarada de los cielos
+        [60064] = 45,                                   -- Reloj de sol del exiliado
+        [65014] = 45,                                   -- Infusor de pirita
+        [60437] = 45,                                   -- Peaje lúgubre
+        [60302] = 45,                                   -- Piedra de afilar de meteorito
+        [71401] = 45, [71541] = 45,                     -- Calavera colmillosusurrante
+        [75458] = 45, [75456] = 45,                     -- Escama de crepúsculo afilada
+        [75466] = 45, [75473] = 45,                     -- Escama de crepúsculo carbonizada
+        [71605] = 100, [71636] = 100,                   -- Filacteria del Exánime sin nombre
+        [67708] = 45, [67703] = 45, [67773] = 45, [67772] = 45, -- Veredicto / Elección de la muerte
+        [71484] = 105, [71485] = 105, [71486] = 105, [71487] = 105, [71491] = 105, [71492] = 105, -- Voluntad del Portador de la Muerte
+        [71556] = 105, [71557] = 105, [71558] = 105, [71559] = 105, [71560] = 105, [71561] = 105, -- (heroico)
+    }
+    A.ICD_DB = ICD_DB
+    A.icdLast = {}
+
+    local function Record(key)
+        for _, c in ipairs(DB().custom) do if c.key == key then return c end end
+    end
+
+    -- Busca en tus buffs uno conocido que todavia no este en la lista
+    function A:IcdDetect()
+        local db = DB()
+        if db.icdAuto == false then return end
+        local added
+        for i = 1, 40 do
+            local name, _, _, _, _, _, _, _, _, _, id = UnitBuff("player", i)
+            if not name then break end
+            local sec = id and ICD_DB[id]
+            if sec and not db.icdIgnore[id] then
+                local key = "i" .. id
+                local c = Record(key)
+                if not c then
+                    db.custom[#db.custom + 1] = { key = key, id = id, type = "icd", icd = sec, group = "icd",
+                        unit = "player", auto = true, seen = time and time() or nil }
+                    added = true
+                    H:Print("cooldown interno de " .. name .. " (" .. sec .. " s) en «Abalorios y encantamientos».")
+                end
+            end
+        end
+        if added then self:BuildEntries() end
+    end
+
+    -- Un proc nuevo: arranca la espera y, si no sabe el tiempo, lo aprende
+    function A:IcdProc(e, on, dur, exp)
+        if not on or e.wasActive then return end
+        local now = GetTime()
+        local start = (exp and dur and exp > 0 and dur > 0) and (exp - dur) or now
+        local last = self.icdLast[e.key]
+        if last and start - last < 1 then return end   -- el mismo proc (se volvio a armar la lista)
+        self.icdLast[e.key] = start
+        local c = Record(e.key)
+        if c and time then c.seen = time(); e.seen = c.seen end
+        if last and not e.icd then
+            local gap = floor(start - last + 0.5)
+            if gap >= 10 and gap <= 300 and (not e.icdLearned or gap < e.icdLearned) then
+                e.icdLearned = gap
+                if c then c.icdLearned = gap end
+                H:Print("cooldown interno de " .. (e.name or "?") .. ": " .. gap .. " s (aprendido).")
+            end
+        end
+    end
+
+    function A:IcdItem(e, now)
+        local icd = e.icd or e.icdLearned
+        local last = self.icdLast[e.key]
+        local it = { name = e.name, icon = e.aicon or e.icon, count = 0, entry = e, order = e.index }
+        if e.active then
+            it.dur, it.exp, it.color = e.dur or 0, e.exp or 0, e.color or { 0.85, 0.65, 0.15 }
+        elseif last and icd and now < last + icd then
+            it.dur, it.exp, it.rise, it.dim, it.color = icd, last + icd, true, true, { 0.42, 0.42, 0.42 }
+        elseif last and not icd then
+            it.dur, it.exp, it.dim, it.color, it.rtext = 0, 0, true, { 0.42, 0.42, 0.42 }, "aprendiendo"
+        else
+            it.dur, it.exp, it.color, it.rtext = 0, 0, { 0.22, 0.62, 0.22 }, "listo"
+        end
+        return it
+    end
+
+    local SAMPLES = {
+        { "Escama de crepúsculo", "Interface\\Icons\\Spell_Nature_Lightning" },
+        { "Bordado de tejido de luz", "Interface\\Icons\\Spell_Holy_MagicalSentry" },
+        { "Magia negra", "Interface\\Icons\\Spell_Shadow_ShadowWordPain" },
+    }
+    function A:IcdPreview(list, now)
+        list[#list + 1] = { name = SAMPLES[1][1], icon = SAMPLES[1][2], count = 0, dur = 15, exp = now + 11,
+            color = { 0.85, 0.65, 0.15 }, preview = true }
+        list[#list + 1] = { name = SAMPLES[2][1], icon = SAMPLES[2][2], count = 0, dur = 60, exp = now + 38,
+            rise = true, dim = true, color = { 0.42, 0.42, 0.42 }, preview = true }
+        list[#list + 1] = { name = SAMPLES[3][1], icon = SAMPLES[3][2], count = 0, dur = 0, exp = 0,
+            color = { 0.22, 0.62, 0.22 }, rtext = "listo", preview = true }
+    end
+end
+
 function A:CollectAll()
     local db = DB()
     local cls = H.AuraClasses and H.AuraClasses[self.class] or {}
@@ -839,6 +970,7 @@ function A:GroupUsed(key)
     local cls = H.AuraClasses and H.AuraClasses[self.class] or {}
     if s.kind == "totems" then return cls.totems and true or false end
     if s.kind == "purge" then return cls.purge and true or false end
+    if key == "icd" and DB().icdAuto ~= false then return true end
     for _, e in ipairs(self.entries or {}) do
         if (e.group or "under") == key then return true end
     end
@@ -976,17 +1108,22 @@ function A:UpdateTimers()
                     end
                     local rem = (it.exp and it.exp > 0) and (it.exp - now) or nil
                     local ws = (it.entry and it.entry.warnExpire) or s.warnSec or 0
-                    local low = rem and ws > 0 and rem <= ws
+                    local low = rem and ws > 0 and rem <= ws and not it.rise
                     if low and not it.preview and it.entry and it.entry.warnExpire and not it.entry.expFired then
                         it.entry.expFired = true
                         Fire("aexpire", "¡" .. it.name .. " por vencer!", it.entry.key)
                     end
+                    if it.rise and rem and rem <= 0 and not it.preview then A.dirty = true end
                     if el.form == "bars" then
-                        if rem and it.dur > 0 then
+                        if rem and it.dur > 0 and it.rise then
+                            -- (v1.60) esperando el cooldown interno: la barra se llena
+                            el.bar:SetValue(max(0, min(it.dur, it.dur - rem)))
+                            el.rtext:SetText(s.time and ("listo en " .. FmtTime(max(rem, 0.1), 10)) or "")
+                        elseif rem and it.dur > 0 then
                             el.bar:SetValue(max(0, rem))
                             el.rtext:SetText(s.time and FmtTime(rem, 10) or "")
                         else
-                            el.rtext:SetText("")
+                            el.rtext:SetText(it.rtext or "")
                         end
                         if low then
                             el:SetBackdropBorderColor(1, 0.2, 0.15, s.flash and pulse or 1)
@@ -1886,6 +2023,10 @@ function A:BuildListPage(C, p)
                 local gs = DB().groups[e.group or "under"]
                 local info = (UNIT_SHORT[e.unit or "player"] or "") .. " · " .. ((gs and gs.label) or "Debajo del HUD")
                 if e.type == "cd" then info = "Cooldown · " .. ((gs and gs.label) or "Debajo del HUD") end
+                if e.type == "icd" then
+                    local t = e.icd or e.icdLearned
+                    info = "Cooldown interno · " .. (t and (t .. " s") or "aprendiendo")
+                end
                 if e.group == "none" then info = "Solo en los marcos de banda" elseif e.band then info = info .. " · banda" end
                 if e.off then info = "|cff808080quitada|r"
                 elseif other then info = "|cff808080solo " .. SpecText(e.spec) .. "|r" end
@@ -2020,6 +2161,7 @@ function A:BuildCooldownPage(C, p)
     C:Slider(p, 0, y, "Tamaño de los íconos", 14, 40, 1,
         function() return db().cdSize end, function(v) db().cdSize = v; Apply() end)
     y = y - 58
+    y = A:BuildIcdSection(C, p, y)
     C:Header(p, 0, y, "Cuáles mostrar")
     y = y - 20
     C:Text(p, 0, y, "En gris los que todavía no aprendiste o son de otra rama: aparecen solos cuando correspondan, si están tildados.")
@@ -2058,6 +2200,40 @@ function A:BuildCooldownPage(C, p)
             ic:SetDesaturated(not ok)
         end
     end
+end
+
+-- (v1.60) Abalorios y encantamientos con cooldown interno (en la pagina de cooldowns)
+function A:BuildIcdSection(C, p, y)
+    local sel
+    local function List()
+        local out = {}
+        for _, e in ipairs(A.all or {}) do
+            if e.type == "icd" then out[#out + 1] = { value = e.key, text = e.name or "?" } end
+        end
+        if #out == 0 then out[1] = { value = "", text = "(todavía ninguno)" } end
+        return out
+    end
+    local function Sel()
+        for _, e in ipairs(A.all or {}) do if e.type == "icd" and e.key == sel then return e end end
+        for _, e in ipairs(A.all or {}) do if e.type == "icd" then sel = e.key; return e end end
+    end
+    C:Header(p, 0, y, "Abalorios y encantamientos (cooldown interno)")
+    y = y - 24
+    C:Check(p, 0, y, "Reconocer solos los conocidos",
+        function() return DB().icdAuto ~= false end, function(v) DB().icdAuto = v; A:Refresh() end,
+        "La primera vez que salta un abalorio o encantamiento conocido (Grandeza, Escamas de crepúsculo, Magia negra, " ..
+        "los bordados de capa...) aparece en el grupo «Abalorios y encantamientos». Otro lo agregás en el rastreador con «Cooldown interno».")
+    C:Button(p, 300, y, 150, "Grupo y barras...", function() A.cfgGroup = "icd"; C:Select("auragroups") end,
+        "Forma, lugar y tamaño del grupo. También se mueve desde el modo mover.")
+    y = y - 32
+    C:Dropdown(p, 0, y, "Cuál", 170, List, function() local e = Sel(); return e and e.key or "" end,
+        function(v) sel = v; Refresh(p) end)
+    C:Slider(p, 230, y + 6, "Cooldown interno (s, 0 = aprender)", 0, 180, 1,
+        function() local e = Sel(); return e and (e.icd or 0) or 0 end,
+        function(v) local e = Sel(); if e then A:SetField(e, "icd", v > 0 and v or nil) end end, nil, 230,
+        "En 0 lo aprende solo: mide el tiempo entre dos procs y se queda con el más corto.")
+    y = y - 50
+    return y
 end
 
 -- (v1.50) Condiciones de cada aura

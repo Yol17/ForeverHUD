@@ -571,3 +571,39 @@ draw(L, g, f'{OUT}/debuffs_jefe.png', box=(250, 0, 1100, 500))
 L.execute('BOSS = nil; Event("PLAYER_TARGET_CHANGED")')
 print('   con un enemigo común:', L.eval('%s.frame:IsShown()' % RD))
 print('TOTAL errores (con debuffs del jefe):', len(allerr + report(L, g, 'debuffs')))
+
+# ----- Cooldowns internos de abalorios y encantamientos (v1.60) -----
+L, g = new_world('ROGUE')
+L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; HOSTILE.target = true
+  AURAS.player = { { name = "Grandeza", id = 60229, dur = 15, exp = now + 15, caster = "player" } }
+  Event("PLAYER_TARGET_CHANGED"); Event("UNIT_AURA", "player"); for i=1,4 do Tick(0.11) end''')
+A_ = 'ForeverHUD.Auras'
+icd = lambda: [(L.eval('%s.groups.icd.items[%d].name' % (A_, i + 1)), L.eval('%s.groups.icd.items[%d].rise and "espera" or (%s.groups.icd.items[%d].rtext or "activo")' % (A_, i + 1, A_, i + 1)))
+               for i in range(L.eval('#%s.groups.icd.items' % A_))]
+print('abalorio reconocido:', icd(), '| en la lista:', [L.eval('ForeverHUD.db.aura.custom[%d].key' % (i + 1)) for i in range(L.eval('#ForeverHUD.db.aura.custom'))])
+draw(L, g, f'{OUT}/icd_activo.png', box=(330, 300, 1040, 700))
+L.execute('AURAS.player = {}; Event("UNIT_AURA", "player"); for i=1,4 do Tick(0.11) end')
+print('   terminó el efecto:', icd(), '| texto:', clean(L.eval('%s.groups.icd.pool.bars[1].rtext.text' % A_)))
+draw(L, g, f'{OUT}/icd_espera.png', box=(330, 300, 1040, 700))
+L.execute('for i=1,300 do Tick(0.11) end')
+print('   después de 33 s:', icd())
+# uno agregado a mano que aprende el tiempo
+L.execute('ForeverHUD.Auras:AddCustom("Furia de ejemplo", "icd")')
+L.execute('''local now = GetTime(); AURAS.player = { { name = "Furia de ejemplo", dur = 10, exp = now + 10, caster = "player" } }; Event("UNIT_AURA", "player"); for i=1,3 do Tick(0.11) end
+  AURAS.player = {}; Event("UNIT_AURA", "player"); for i=1,3 do Tick(0.11) end''')
+print('   a mano, tras el 1er proc:', icd())
+L.execute('''for i=1,450 do Tick(0.11) end; local now = GetTime(); AURAS.player = { { name = "Furia de ejemplo", dur = 10, exp = now + 10, caster = "player" } }; Event("UNIT_AURA", "player"); for i=1,3 do Tick(0.11) end''')
+print('   aprendido:', L.eval('(function() for _,e in ipairs(ForeverHUD.Auras.entries) do if e.name=="Furia de ejemplo" then return e.icdLearned end end end)()'))
+L.execute('AURAS.player = {}; Event("UNIT_AURA", "player"); for i=1,3 do Tick(0.11) end')
+# quitar el reconocido: no vuelve
+L.execute('(function() for _,e in ipairs(ForeverHUD.Auras.entries) do if e.id==60229 then ForeverHUD.Auras:Remove(e) end end end)()')
+L.execute('''local now = GetTime(); AURAS.player = { { name = "Grandeza", id = 60229, dur = 15, exp = now + 15, caster = "player" } }; Event("UNIT_AURA", "player"); for i=1,3 do Tick(0.11) end''')
+print('   quitado y vuelve a saltar:', icd(), '| ignorado:', L.eval('ForeverHUD.db.aura.icdIgnore[60229]'))
+# vista previa en el modo mover y pagina de cooldowns
+L.execute('AURAS.player = {}; ForeverHUD.db.aura.icdIgnore[60229] = nil; ForeverHUD:SetMoveMode(true); for i=1,3 do Tick(0.11) end')
+print('   modo mover:', icd())
+draw(L, g, f'{OUT}/icd_mover.png', box=(330, 300, 1040, 700))
+L.execute('ForeverHUD:SetMoveMode(false); for i=1,3 do Tick(0.11) end')
+L.execute('ForeverHUD.Config:Open("cooldowns"); for i=1,3 do Tick(0.11) end')
+draw(L, g, f'{OUT}/icd_config.png', box=(300, 60, 1065, 720), S=1.3)
+print('TOTAL errores (con cooldowns internos):', len(allerr + report(L, g, 'cooldowns internos')))

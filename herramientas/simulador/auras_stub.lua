@@ -160,7 +160,7 @@ end
 local function nth(unit, i, harm)
   local k = 0
   for _, a in ipairs(AURAS[unit] or {}) do if (a.harm and true or false) == harm then k = k + 1; if k == i then
-    return a.name, "", a.icon or ("Interface\\Icons\\" .. a.name), a.count or 0, a.dtype, a.dur or 0, a.exp or 0, a.caster end end end
+    return a.name, "", a.icon or ("Interface\\Icons\\" .. a.name), a.count or 0, a.dtype, a.dur or 0, a.exp or 0, a.caster, nil, nil, a.id end end end
 end
 UnitBuff = function(u, i) return nth(u, i, false) end
 UnitDebuff = function(u, i) if type(i) == "string" then return UnitAura(u, i, nil, "HARMFUL") end return nth(u, i, true) end
@@ -203,3 +203,7 @@ GetItemInfo = function(id) if id == 6265 then return "Fragmento de alma", "", 1,
 GetItemIcon = function() return "Interface\\Icons\\INV_Misc_Gem_Amethyst_02" end
 
 UnitClassification = function(u) return (u == "target" and BOSS) and "worldboss" or "normal" end
+
+-- (v1.60) buffs de abalorios y encantamientos
+SPELLS[60229] = "Grandeza"; SPELLS[59626] = "Magia negra"
+time = time or os.time

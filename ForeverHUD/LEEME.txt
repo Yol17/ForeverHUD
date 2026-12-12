@@ -1,4 +1,4 @@
-ForeverHUD v1.59.0 - WotLK 3.3.5a
+ForeverHUD v1.60.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -346,6 +346,25 @@ Exponer armadura, por ejemplo).
   nadie tiene. Arriba: cuantos tiene de los que tu banda puede poner.
 - Sale con jefes (opcion "Solo con jefes"; destildada, tambien con
   enemigos de elite). Escala en la pagina o en el modo mover.
+
+COOLDOWNS INTERNOS DE ABALORIOS Y ENCANTAMIENTOS (nuevo en 1.60,
+HUD > Cooldowns del HUD)
+Una barra fina por cada abalorio o encantamiento con cooldown interno,
+en el grupo "Abalorios y encantamientos" (debajo del HUD; se mueve y se
+cambia como cualquier grupo de auras):
+- Dorada y bajando mientras dura el efecto.
+- Gris y llenandose mientras espera ("listo en 38").
+- Verde cuando puede volver a salir ("listo").
+- Los conocidos (Grandeza, Escamas de crepusculo, Calavera colmillo-
+  susurrante, Filacteria, Veredicto de la muerte, Voluntad del Portador
+  de la Muerte, Maldicion agonizante, Magia negra, bordados de capa y
+  otros) aparecen solos la primera vez que saltan.
+- Otro se agrega en el Rastreador de auras con "Cooldown interno
+  (abalorio)": el tiempo lo aprende midiendo entre dos procs, o lo
+  pones a mano en HUD > Cooldowns del HUD.
+- Si quitas uno de la lista, no vuelve solo. Uno que no salta hace una
+  semana (te sacaste el abalorio) deja de verse.
+- Por defecto se ve en combate o con un enemigo apuntado.
 
 ALERTAS EN PANTALLA
 Texto grande en el centro, destello en los bordes y sonido del juego.
