@@ -2591,10 +2591,215 @@ function A:BuildSpecPage(C, p)
     end
 end
 
+---------------------------------------------------------------------------
+-- (v1.62) Exportar e importar el armado como texto. El texto se lee con un
+-- lector propio (no se ejecuta nada), asi que pegar el de otro es seguro.
+-- Formato: FHUD1:CLASE:datos:control (datos sin espacios ni "|").
+---------------------------------------------------------------------------
+do
+    local sbyte, schar, tconcat = string.byte, string.char, table.concat
+    local function Esc(str)
+        return (str:gsub("[%%;{}|%s%c]", function(c) return format("%%%02X", sbyte(c)) end))
+    end
+    local function Ser(v, out)
+        local tv = type(v)
+        if tv == "number" then out[#out + 1] = "n" .. tostring(v) .. ";"
+        elseif tv == "boolean" then out[#out + 1] = v and "T" or "F"
+        elseif tv == "string" then out[#out + 1] = "s" .. Esc(v) .. ";"
+        elseif tv == "table" then
+            out[#out + 1] = "{"
+            for k, x in pairs(v) do
+                local tk, tx = type(k), type(x)
+                if (tk == "string" or tk == "number") and (tx == "string" or tx == "number" or tx == "boolean" or tx == "table") then
+                    Ser(k, out); Ser(x, out)
+                end
+            end
+            out[#out + 1] = "}"
+        end
+    end
+    local function Parse(str, i, depth)
+        if depth > 30 then error("demasiado anidado") end
+        local c = str:sub(i, i)
+        if c == "n" then
+            local j = str:find(";", i, true); if not j then error("número cortado") end
+            local n = tonumber(str:sub(i + 1, j - 1)); if not n then error("número inválido") end
+            return n, j + 1
+        elseif c == "T" then return true, i + 1
+        elseif c == "F" then return false, i + 1
+        elseif c == "s" then
+            local j = str:find(";", i, true); if not j then error("texto cortado") end
+            local v = str:sub(i + 1, j - 1):gsub("%%(%x%x)", function(h) return schar(tonumber(h, 16)) end)
+            return v, j + 1
+        elseif c == "{" then
+            local t = {}
+            i = i + 1
+            while true do
+                local d = str:sub(i, i)
+                if d == "}" then return t, i + 1 end
+                if d == "" then error("falta el final") end
+                local k, v
+                k, i = Parse(str, i, depth + 1)
+                v, i = Parse(str, i, depth + 1)
+                if type(k) == "table" then error("clave inválida") end
+                t[k] = v
+            end
+        end
+        error("carácter inesperado en " .. i)
+    end
+    local function Sum(str)
+        local n = 0
+        for i = 1, #str do n = (n * 31 + sbyte(str, i)) % 65521 end
+        return format("%04X", n)
+    end
+
+    local EXTRA_CD = { "cdItemsWhere", "cdItemHidden" }
+
+    function A:ExportText(withPos)
+        local db, DC = H.db, H.DeepCopy
+        local t = { v = 1, class = self.class, aura = {}, cd = {} }
+        for _, k in ipairs(AURA_KEYS) do t.aura[k] = DC(db.aura[k]) end
+        t.aura.icdAuto = db.aura.icdAuto
+        for _, k in ipairs(CD_KEYS) do t.cd[k] = DC(db[k]) end
+        for _, k in ipairs(EXTRA_CD) do t.cd[k] = DC(db[k]) end
+        if withPos then
+            t.auraPos = {}
+            for k, v in pairs(db.pos) do if type(k) == "string" and k:find("^aura_") then t.auraPos[k] = DC(v) end end
+            t.cdPos = DC(db.pos.cd)
+        end
+        local out = {}
+        Ser(t, out)
+        local data = tconcat(out)
+        local full = "FHUD1:" .. (self.class or "?") .. ":" .. data .. ":" .. Sum(data)
+        -- en renglones, para que se lea y se copie mejor
+        local lines = {}
+        for i = 1, #full, 76 do lines[#lines + 1] = full:sub(i, i + 75) end
+        return tconcat(lines, "\n")
+    end
+
+    local CLASSNAME = { WARRIOR = "Guerrero", PALADIN = "Paladín", HUNTER = "Cazador", ROGUE = "Pícaro", PRIEST = "Sacerdote",
+        DEATHKNIGHT = "Caballero de la Muerte", SHAMAN = "Chamán", MAGE = "Mago", WARLOCK = "Brujo", DRUID = "Druida" }
+
+    -- Devuelve true y un mensaje, o false y por que no
+    function A:ImportText(text, withPos)
+        text = (text or ""):gsub("%s", "")
+        if text == "" then return false, "el cuadro está vacío: pegá el texto con Ctrl+V." end
+        local cls, data, sum = text:match("^FHUD1:(%u+):(.+):(%x%x%x%x)$")
+        if not cls then return false, "no es un texto de ForeverHUD (o está incompleto)." end
+        if Sum(data) ~= sum:upper() then return false, "el texto está cortado o cambiado: copialo de nuevo entero." end
+        local ok, t = pcall(function()
+            local v, j = Parse(data, 1, 0)
+            if j ~= #data + 1 then error("sobra texto") end
+            return v
+        end)
+        if not ok or type(t) ~= "table" then return false, "no se pudo leer el texto (" .. tostring(t) .. ")." end
+        local db, DC = H.db, H.DeepCopy
+        local same = (cls == self.class)
+        local a = type(t.aura) == "table" and t.aura or {}
+        local function tbl(k) return type(a[k]) == "table" end
+        if same then
+            for _, k in ipairs({ "groups", "order", "over", "custom" }) do if tbl(k) then db.aura[k] = DC(a[k]) end end
+            if type(a.nextId) == "number" then db.aura.nextId = a.nextId end
+            if a.icdAuto ~= nil then db.aura.icdAuto = a.icdAuto and true or false end
+        else
+            -- de otra clase: solo los grupos (forma, lugar y tamaños), no la lista de auras
+            if tbl("groups") then db.aura.groups = DC(a.groups) end
+            if tbl("order") then db.aura.order = DC(a.order) end
+        end
+        local c = type(t.cd) == "table" and t.cd or {}
+        for _, k in ipairs({ "cds", "cdOneRow", "cdDetached" }) do if type(c[k]) == "boolean" then db[k] = c[k] end end
+        if type(c.cdSize) == "number" then db.cdSize = max(14, min(40, c.cdSize)) end
+        if type(c.cdItemsWhere) == "string" then db.cdItemsWhere = c.cdItemsWhere end
+        if same then
+            if type(c.cdHidden) == "table" then db.cdHidden = DC(c.cdHidden) end
+            if type(c.cdItemHidden) == "table" then db.cdItemHidden = DC(c.cdItemHidden) end
+        end
+        if withPos then
+            for k, v in pairs(type(t.auraPos) == "table" and t.auraPos or {}) do
+                if type(k) == "string" and k:find("^aura_") and type(v) == "table" then db.pos[k] = DC(v) end
+            end
+            if type(t.cdPos) == "table" then db.pos.cd = DC(t.cdPos) end
+        end
+        if H.moveMode then H:SetMoveMode(false) end
+        H:ApplyAll()
+        self:Refresh()
+        local who = CLASSNAME[cls] or cls
+        if same then
+            local n = 0
+            for _ in pairs(db.aura.groups) do n = n + 1 end
+            return true, "armado importado: " .. #db.aura.custom .. " auras propias y " .. n .. " grupos."
+        end
+        return true, "el texto es de " .. who .. ": se cargaron los grupos y los cooldowns, y tu lista de auras quedó como estaba."
+    end
+end
+
+function A:BuildExportPage(C, p)
+    local withPos = true
+    local y = 0
+    C:Header(p, 0, y, "Exportar tu armado")
+    y = y - 20
+    C:Text(p, 0, y, "Copia tu lista de auras, los grupos (forma, lugar y tamaños), los cooldowns y los abalorios elegidos, " ..
+        "para pasarlo a otro personaje o a un amigo.")
+    y = y - 34
+    C:Check(p, 0, y, "Incluir dónde está cada cosa (grupos sueltos y cooldowns separados)",
+        function() return withPos end, function(v) withPos = v end,
+        "Destildado, el que importa conserva sus lugares y solo toma lo demás.")
+    y = y - 30
+    local box
+    local status
+    C:Button(p, 0, y, 150, "Generar texto", function()
+        box:SetText(A:ExportText(withPos))
+        box:SetFocus()
+        box:HighlightText()
+        status:SetText("|cff40ff40Listo: Ctrl+C para copiarlo.|r")
+    end, "Lo pone en el cuadro de abajo, ya seleccionado.")
+    C:Button(p, 160, y, 150, "Importar", function()
+        local text = box:GetText()
+        C:Confirm("¿Cambiar tu armado de auras por el del texto? Lo de ahora se pierde (si querés, exportalo antes).", function()
+            local ok, msg = A:ImportText(text, withPos)
+            if ok then
+                status:SetText("|cff40ff40" .. msg .. "|r")
+                H:Print(msg)
+            else
+                status:SetText("|cffff5040" .. msg .. "|r")
+            end
+        end)
+    end, "Pegá el texto en el cuadro (Ctrl+V) y tocá Importar. Si es de otra clase, solo se cargan los grupos y los cooldowns.")
+    C:Button(p, 320, y, 100, "Borrar", function() box:SetText(""); box:SetFocus(); status:SetText("") end,
+        "Vacía el cuadro para pegar otro texto.")
+    y = y - 30
+    -- cuadro de texto con barra para bajar
+    local holder = H:Panel(p, 486, 230, 8)
+    holder:SetPoint("TOPLEFT", p, "TOPLEFT", 0, y)
+    local sf = CreateFrame("ScrollFrame", "ForeverHUDAuraExportScroll", holder, "UIPanelScrollFrameTemplate")
+    sf:SetPoint("TOPLEFT", holder, "TOPLEFT", 8, -8)
+    sf:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -28, 8)
+    box = CreateFrame("EditBox", nil, sf)
+    box:SetMultiLine(true)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(0)
+    box:SetFontObject(ChatFontNormal)
+    box:SetWidth(440)
+    box:SetHeight(214)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnTextChanged", function(self)
+        local sb = _G["ForeverHUDAuraExportScrollScrollBar"]
+        if sb and sf.UpdateScrollChildRect then sf:UpdateScrollChildRect() end
+    end)
+    sf:SetScrollChild(box)
+    holder:EnableMouse(true)
+    holder:SetScript("OnMouseDown", function() box:SetFocus() end)
+    y = y - 238
+    status = C:Text(p, 0, y, "")
+    y = y - 20
+    C:Text(p, 0, y, "|cffaaaaaaPara importar: pegá el texto en el cuadro con Ctrl+V y tocá Importar. Si es de otra clase, " ..
+        "se cargan los grupos y los cooldowns y tu lista de auras queda como estaba.|r")
+end
+
 function A:ConfigPages()
     return {
         { key = "auracond", title = "Condiciones de auras", build = function(C, p) A:BuildCondPage(C, p) end },
         { key = "auraspec", title = "Armado por talentos", build = function(C, p) A:BuildSpecPage(C, p) end },
+        { key = "auraexport", title = "Exportar e importar el armado", build = function(C, p) A:BuildExportPage(C, p) end },
         { key = "auras", title = "Rastreador de auras", build = function(C, p) A:BuildListPage(C, p) end },
         { key = "auragroups", title = "Grupos de auras", build = function(C, p) A:BuildGroupsPage(C, p) end },
         { key = "cooldowns", title = "Cooldowns", build = function(C, p) A:BuildCooldownPage(C, p) end },

@@ -678,3 +678,26 @@ print('   sin el Veredicto:', bars())
 L.execute('(function() for _,e in ipairs(ForeverHUD.Auras.all) do if e.name=="Furia de ejemplo" then ForeverHUD.Auras:SetField(e, "off", true) end end end)(); for i=1,3 do Tick(0.11) end')
 print('   sin la Furia:', bars())
 print('TOTAL errores (con la página de abalorios):', len(allerr + report(L, g, 'página abalorios')))
+
+# ----- (v1.62) exportar e importar el armado -----
+L, g = new_world('ROGUE')
+A_ = 'ForeverHUD.Auras'
+L.execute(A_ + ':AddCustom("Furia de ejemplo", "icd"); ' + A_ + ':NewGroup(); ForeverHUD.db.aura.groups.g1.label = "Mi grupo | con {raros}; y 100%"; ForeverHUD.db.cdSize = 30')
+txt = L.eval(A_ + ':ExportText(true)')
+print('texto exportado:', len(txt), 'caracteres,', txt.count('\n') + 1, 'renglones | empieza:', txt[:20], '| tiene "|":', '|' in txt)
+L.execute('ForeverHUD.db.aura.groups.g1 = nil; ForeverHUD.db.aura.custom = {}; ForeverHUD.db.cdSize = 22; ' + A_ + ':Refresh()')
+g.TXT = txt
+print('   importar:', L.eval('{' + A_ + ':ImportText(TXT, true)}')[2])
+print('   vuelve el grupo:', L.eval('ForeverHUD.db.aura.groups.g1 and ForeverHUD.db.aura.groups.g1.label'), '| auras propias:', L.eval('#ForeverHUD.db.aura.custom'), '| tamaño:', L.eval('ForeverHUD.db.cdSize'))
+g.TXT2 = txt.replace('\n', '  \r\n ')
+print('   con espacios y saltos al pegar:', L.eval('{' + A_ + ':ImportText(TXT2, true)}')[1])
+g.TXT3 = txt[:-30]
+print('   cortado:', L.eval('{' + A_ + ':ImportText(TXT3, true)}')[2])
+print('   cualquier cosa:', L.eval('{' + A_ + ':ImportText("hola", true)}')[2])
+L2, g2 = new_world('SHAMAN')
+g2.TXT = txt
+print('   en un chamán:', L2.eval('{ForeverHUD.Auras:ImportText(TXT, false)}')[2], '| grupo:', L2.eval('ForeverHUD.db.aura.groups.g1 and ForeverHUD.db.aura.groups.g1.label'))
+allerr += report(L2, g2, 'importar en otra clase')
+L.execute('ForeverHUD.Config:Open("auraexport"); for i=1,3 do Tick(0.11) end')
+draw(L, g, f'{OUT}/exportar.png', box=(300, 60, 1065, 800), S=1.3)
+print('TOTAL errores (con exportar e importar):', len(allerr + report(L, g, 'exportar e importar')))

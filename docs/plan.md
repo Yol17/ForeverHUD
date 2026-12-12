@@ -174,7 +174,7 @@ El usuario preguntó "¿qué le falta?" y pidió ordenarlo y empezar. Orden acor
 5. Las otras 8 clases, una por versión, en este orden: Sacerdote (v1.51.0, hecho), Paladín (v1.52.0, hecho), Druida (v1.53.0, hecho), Guerrero (v1.54.0, hecho), Caballero de la Muerte (v1.55.0, hecho), Cazador (v1.56.0, hecho), Mago (v1.57.0, hecho), Brujo (v1.58.0, hecho). **Las 10 clases listas.**
 6. **Debuffs de banda en el jefe** (v1.59.0, hecho; maqueta A con modos).
 7. **Cooldowns internos de abalorios y encantamientos** (v1.60.0, hecho; maqueta C, barras debajo del HUD).
-8. Exportar e importar el armado como texto.
+8. **Exportar e importar el armado como texto** (v1.62.0, hecho). **Orden terminado.**
 Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 
 ### Etapa 11, paso 3: vista previa (v1.47.0, 12/12/2026)
@@ -282,6 +282,13 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 **Qué pidió el usuario:** "me gustaría elegir qué aparece y qué no".
 - Página nueva **HUD > Abalorios** (`trinkets`, `A:BuildTrinketPage`; en el menú va después de Cooldowns del HUD): desplegable de dónde van los de uso, lista de 9 filas con casilla, ícono y tipo (los de uso que tenés puestos y los de cooldown interno de tu lista) y abajo la sección de cooldown interno (reconocer solos, grupo y barras, tiempo de cada uno). La página Cooldowns del HUD queda con la fila de hechizos y un botón a esta página.
 - De uso: `cdItemHidden[ID de objeto]` (por objeto, así sigue oculto aunque lo cambies de ranura); `A:ItemHidden(slot)` lo salta en `BuildCooldowns`. Cooldown interno: la casilla cambia `off` de la entrada (el mismo campo que "quitar" en el rastreador, sin anotarlo en `icdIgnore`).
+
+### Etapa 11, paso 17: exportar e importar el armado (v1.62.0, 12/12/2026)
+
+- `HUD/Auras.lua`, bloque `do`: serializador propio (`Ser`/`Parse`: n número; T/F; s texto con `%XX` para `% ; { } |`, espacios y controles; `{ clave valor ... }`), así el texto no tiene espacios ni "|" (que el cuadro de texto del juego toma como código de color) y se lee sin `loadstring`: pegar el texto de otro no ejecuta nada. Formato `FHUD1:CLASE:datos:control`, con un control de 4 cifras para detectar textos cortados; se exporta en renglones de 76 y al importar se sacan todos los espacios.
+- `A:ExportText(withPos)`: lo mismo que el armado por talentos (`AURA_KEYS`, `CD_KEYS`) más `icdAuto`, `cdItemsWhere` y `cdItemHidden`; con posiciones, `pos.aura_*` y `pos.cd`. `A:ImportText(text, withPos)`: valida tipos campo por campo; de otra clase solo grupos y orden (y los cooldowns generales), no la lista ni los ocultos.
+- Página **HUD > Exportar / importar** (`auraexport`): casilla de posiciones, botones Generar texto, Importar (con confirmación) y Borrar, cuadro de texto con barra.
+- Con esto queda hecho el orden acordado de la etapa 11.
 
 ## 3. Combate
 

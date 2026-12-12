@@ -427,6 +427,7 @@ local PAGE_MAP = {
     bars = { "hud", "Vida y recurso", 1 },         rogue = { "hud", "Pícaro", 2 },
     auras = { "hud", "Rastreador de auras", 3 },   auragroups = { "hud", "Grupos de auras", 4 },
     auracond = { "hud", "Condiciones de auras", 5 }, auraspec = { "hud", "Armado por talentos", 6 },
+    auraexport = { "hud", "Exportar / importar", 6.5 },
     cooldowns = { "hud", "Cooldowns del HUD", 7 }, trinkets = { "hud", "Abalorios", 8 },
     alerts = { "hud", "Alertas", 9 },              procs = { "hud", "Procs", 10 },
     castbar = { "combat", "Casteo y Patada", 1 },  castlist = { "combat", "Casteos peligrosos", 2 },

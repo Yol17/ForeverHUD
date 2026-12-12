@@ -1,4 +1,4 @@
-ForeverHUD v1.61.2 - WotLK 3.3.5a
+ForeverHUD v1.62.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -385,6 +385,18 @@ propulsores...). Se cambian solos al cambiarte el equipo.
 
 Arreglo en 1.60.1: las auras de ejemplo de la vista previa ya no quedan
 trabadas en pantalla al cerrar el modo mover o la configuracion.
+
+EXPORTAR E IMPORTAR EL ARMADO (nuevo en 1.62, HUD > Exportar / importar)
+- "Generar texto" pone en el cuadro un texto con tu lista de auras, los
+  grupos (forma, lugar y tamanos), los cooldowns y los abalorios
+  elegidos, ya seleccionado: Ctrl+C para copiarlo.
+- Para cargar uno: pegalo en el cuadro con Ctrl+V y toca "Importar"
+  (pregunta antes; lo de ahora se pierde, exportalo antes si queres).
+- "Incluir donde esta cada cosa": con las posiciones de los grupos
+  sueltos y de los cooldowns separados.
+- Si el texto es de otra clase, se cargan los grupos y los cooldowns y
+  tu lista de auras queda como estaba.
+- Si el texto esta cortado o cambiado, avisa y no carga nada.
 
 ALERTAS EN PANTALLA
 Texto grande en el centro, destello en los bordes y sonido del juego.
