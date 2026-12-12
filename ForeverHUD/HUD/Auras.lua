@@ -23,6 +23,8 @@ H.defaults.aura = {
     nextId = 1,
     weaponWarn = true,  -- chaman: aviso de encantamiento de arma
     weaponMin = 3,      -- minutos
+    previewMove = true, -- (v1.47) vista previa en el modo mover
+    previewCfg = true,  -- (v1.47) vista previa con las paginas de auras abiertas
 }
 
 ---------------------------------------------------------------------------
@@ -558,8 +560,64 @@ end
 ---------------------------------------------------------------------------
 -- Que se muestra en cada grupo
 ---------------------------------------------------------------------------
+-- (v1.47) Vista previa: los grupos se llenan con auras de ejemplo para
+-- verlos y acomodarlos fuera de combate (modo mover o paginas de auras).
+function A:PreviewOn()
+    local db = H.db and H.db.aura
+    if not db then return false end
+    return (H.moveMode and db.previewMove) or (self.cfgOpen and db.previewCfg) or self.previewForced or false
+end
+
+function A:SetPreview(v)
+    self.previewForced = v and true or nil
+    self.dirty = true
+end
+
+local SAMPLE_TOTEMS = {
+    { "Tótem de tierra", "Interface\\Icons\\Spell_Nature_StoneSkinTotem" },
+    { "Tótem de fuego", "Interface\\Icons\\Spell_Fire_SearingTotem" },
+    { "Tótem de agua", "Interface\\Icons\\Spell_Nature_ManaRegenTotem" },
+    { "Tótem de aire", "Interface\\Icons\\Spell_Nature_Windfury" },
+}
+
+function A:AddPreview()
+    local db = DB()
+    local now = GetTime()
+    local cls = H.AuraClasses and H.AuraClasses[self.class] or {}
+    for _, e in ipairs(self.entries) do
+        if not e.active then
+            local key = (e.group and db.groups[e.group] and not db.groups[e.group].kind) and e.group or "under"
+            local g = self.groups[key]
+            if g then
+                local i = e.index or 1
+                local dur = 30
+                local count = e.max and min(e.max, 3 + (i % 3)) or ((i % 3 == 0) and 3 or 0)
+                g.items[#g.items + 1] = { name = e.name, icon = e.aicon or e.icon, count = count, dur = dur,
+                    exp = now + 4 + ((i * 7) % 25), color = e.color, max = e.max, entry = e, order = i, preview = true }
+            end
+        end
+    end
+    for _, key in ipairs(db.order) do
+        local s, g = db.groups[key], self.groups[key]
+        if s and g and #g.items == 0 then
+            if s.kind == "totems" and cls.totems then
+                for i, t in ipairs(SAMPLE_TOTEMS) do
+                    g.items[#g.items + 1] = { name = t[1], icon = t[2], count = 0, dur = 120, exp = now + 30 * i,
+                        warn = (i == 3) or nil, label = (i == 3) and "|cffff5040lejos|r" or nil, preview = true }
+                end
+            elseif s.kind == "purge" and cls.purge then
+                g.items[#g.items + 1] = { name = "Buff de ejemplo", icon = "Interface\\Icons\\Spell_Holy_PowerWordShield",
+                    count = 0, dur = 30, exp = now + 20, glowColor = { 0.55, 0.80, 1.00 }, preview = true }
+            elseif not s.kind and H.moveMode and not self:GroupUsed(key) and s.anchor == "free" then
+                -- un grupo propio todavia sin auras: un ejemplo para ver su tamaño
+                g.items[#g.items + 1] = { name = "Ejemplo", icon = QMARK, count = 0, dur = 30, exp = now + 15, preview = true }
+            end
+        end
+    end
+end
+
 local function ShowOK(s)
-    if H.moveMode then return true end
+    if H.moveMode or A:PreviewOn() then return true end
     if s.show == "combat" then return UnitAffectingCombat("player") end
     if s.show == "target" then
         return UnitAffectingCombat("player") or (UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target"))
@@ -634,10 +692,11 @@ function A:CollectAll()
             end
         end
     end
+    if self:PreviewOn() then self:AddPreview() end
     for _, key in ipairs(db.order) do
         local s, g = db.groups[key], self.groups[key]
         if s and g then
-            if s.kind == "totems" and cls.totems then self:TotemItems(g.items)
+            if s.kind == "totems" and cls.totems and not (self:PreviewOn() and #g.items > 0) then self:TotemItems(g.items)
             elseif s.kind == "purge" and cls.purge then self:PurgeItems(g.items) end
             if s.sort == "time" then table.sort(g.items, ByTime) end
             if not ShowOK(s) then wipe(g.items) end
@@ -782,10 +841,14 @@ function A:UpdateTimers()
             for i, it in ipairs(g.shown) do
                 local el = g.pool[form] and g.pool[form][i]
                 if el and el:IsShown() then
+                    if it.preview and it.exp and it.exp <= now then
+                        it.exp = now + (it.dur or 30)
+                        if el.form == "icons" and it.dur then CooldownFrame_SetTimer(el.cd, now, it.dur, 1) end
+                    end
                     local rem = (it.exp and it.exp > 0) and (it.exp - now) or nil
                     local ws = (it.entry and it.entry.warnExpire) or s.warnSec or 0
                     local low = rem and ws > 0 and rem <= ws
-                    if low and it.entry and it.entry.warnExpire and not it.entry.expFired then
+                    if low and not it.preview and it.entry and it.entry.warnExpire and not it.entry.expFired then
                         it.entry.expFired = true
                         Fire("aexpire", "¡" .. it.name .. " por vencer!", it.entry.key)
                     end
@@ -1378,6 +1441,11 @@ local function SpecText(spec)
     return table.concat(t, " y ")
 end
 
+-- Vista previa mientras la pagina esta abierta (se apaga al cambiar de pagina o cerrar)
+function A:PreviewHook(C, p)
+    p:HookScript("OnHide", function() A.cfgOpen = false; A.dirty = true end)
+end
+
 function A:BuildListPage(C, p)
     local selKey, pageN = nil, 1
     local function Sel()
@@ -1506,7 +1574,10 @@ function A:BuildListPage(C, p)
         function(v) set("warnExpire")(v > 0 and v or nil) end, nil, 200,
         "Alerta en pantalla cuando le quedan menos segundos que esto.")
 
+    A:PreviewHook(C, p)
     p.onShow = function()
+        A.cfgOpen = true
+        A.dirty = true
         A:BuildEntries()
         -- primero las de tu rama, despues las quitadas y las de otras ramas
         local all = {}
@@ -1616,8 +1687,14 @@ function A:BuildGroupsPage(C, p)
     y = y - 26
     C:Check(p, 0, y, "Brillo", get("glow", false), set("glow"), "Brillo dorado de Blizzard alrededor del ícono (y del contador lleno).")
     C:Check(p, 125, y, "Parpadeo al vencer", get("flash", false), set("flash"))
+    C:Check(p, 280, y, "Vista previa al editar",
+        function() return DB().previewCfg end, function(v) DB().previewCfg = v; A.dirty = true end,
+        "Mientras esta página está abierta, los grupos se llenan con auras de ejemplo para ver cómo quedan.")
     local note = C:Text(p, 0, y - 30, "")
+    A:PreviewHook(C, p)
     p.onShow = function()
+        A.cfgOpen = true
+        A.dirty = true
         if A.cfgGroup then gsel = A.cfgGroup; A.cfgGroup = nil end
         if not DB().groups[gsel] then gsel = "under" end
         local s = S()

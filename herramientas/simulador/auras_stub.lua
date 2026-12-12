@@ -132,3 +132,4 @@ CloseDropDownMenus = function() end
 GetCursorPosition = function() return CURX or 0, CURY or 0 end
 IsMouseButtonDown = function() return MOUSEDOWN end
 GameTooltip = GameTooltip or Make("Frame", "GameTooltip", UIParent)
+ClearOverrideBindings = function() end; SetOverrideBindingClick = function() end

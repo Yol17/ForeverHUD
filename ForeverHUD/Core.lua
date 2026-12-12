@@ -5,7 +5,7 @@
 
 ForeverHUD = ForeverHUD or {}
 local H = ForeverHUD
-H.version = "1.46.0"
+H.version = "1.47.0"
 H.modules = {}
 H.features = {}    -- modulos generales (minimapa, barras de accion...), para todas las clases
 H.featureOrder = {}
@@ -801,6 +801,14 @@ local function BuildGuide()
             if H.db.screen then H.db.screen.showBlizz = v end
             H:SetMoveMode(true)
         end)
+    -- (v1.47) auras de ejemplo en los grupos mientras acomodas
+    toolbar.preview = Check("ForeverHUDMovePreview", "Vista previa de auras", 400, -58,
+        function(v)
+            if H.db.aura then H.db.aura.previewMove = v end
+            local A = H.features.auras
+            if A and A.Render then pcall(A.Render, A) end
+            H:SetMoveMode(true)
+        end)
 
     local line = toolbar:CreateTexture(nil, "ARTWORK")
     line:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.3)
@@ -836,6 +844,12 @@ end
 function H:RefreshSelection()
     if not toolbar then return end
     toolbar.snap:SetChecked(self.db.moveSnap and true or false)
+    if self.db.aura then
+        toolbar.preview:Show()
+        toolbar.preview:SetChecked(self.db.aura.previewMove and true or false)
+    else
+        toolbar.preview:Hide()
+    end
     if self.db.screen then
         toolbar.blizz:Show()
         toolbar.blizz:SetChecked(self.db.screen.showBlizz and true or false)

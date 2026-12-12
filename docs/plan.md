@@ -164,6 +164,25 @@ Los nombres se leen del cliente por ID de hechizo, así que funcionan en cualqui
 - Lo pegado al HUD (grupos de auras, cooldowns, amenaza) es elegible (`H:MoverSelectable`); si se arrastra más de 8 px se separa donde está (`detach`) y se guarda su posición. En el modo mover, los grupos de auras vacíos que tu clase usa muestran su lugar para poder elegirlos.
 - Simulador: `auras.py` prueba elegir, cambiar la forma desde la ventanita, arrastrar un grupo pegado, el menú de los cooldowns y "Todas las opciones...".
 
+### Etapa 11: orden de lo que sigue (decidido el 12/12/2026)
+
+El usuario preguntó "¿qué le falta?" y pidió ordenarlo y empezar. Orden acordado:
+1. **Vista previa de auras** (v1.47.0, hecho).
+2. Armado por spec: ubicaciones y grupos propios para cada rama de talentos, que cambian solos.
+3. Una sola lista: la página Procs de Alertas y los marcos de banda (`CLASS_AURAS`) leen del rastreador.
+4. Condiciones por aura (stacks mínimos o máximos, tiempo restante, cooldown "solo cuando está listo").
+5. Las otras 8 clases, una por versión.
+6. Debuffs de banda que faltan en el jefe (pantalla nueva: maquetas antes).
+7. Cooldowns internos de abalorios y encantamientos.
+8. Exportar e importar el armado como texto.
+Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
+
+### Etapa 11, paso 3: vista previa (v1.47.0, 12/12/2026)
+
+- `HUD/Auras.lua`: `A:PreviewOn()` (modo mover con `previewMove`, páginas de auras abiertas con `previewCfg`, o forzada con `A:SetPreview`) y `A:AddPreview()`: cada aura de tu lista que no está activa entra con datos de ejemplo (tiempos distintos que vuelven a empezar, stacks y el contador a medio llenar); tótems y purgar de ejemplo para el chamán; un ícono de ejemplo en los grupos propios sueltos sin auras. Los ítems de ejemplo no disparan alertas de vencimiento.
+- `Core.lua`: casilla "Vista previa de auras" en la ventana del modo mover.
+- Grupos de auras: casilla "Vista previa al editar"; las dos páginas de auras prenden la vista previa al abrirse y la apagan al cerrarse (`HookScript("OnHide")`).
+
 ## 3. Combate
 
 ### 3a. Alertas en pantalla (hecho, v1.3.0)

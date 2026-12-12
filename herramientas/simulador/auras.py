@@ -244,3 +244,26 @@ L.execute('for _, it in ipairs(LASTMENU) do if it.text == "Todas las opciones...
 print('página abierta:', L.eval('ForeverHUDConfig and ForeverHUDConfig:IsShown()'))
 allerr += report(L, g, 'mover')
 print('TOTAL errores (con mover):', len(allerr))
+
+# ----- Vista previa (v1.47): fuera de combate, sin auras, en el modo mover -----
+for cls, setup in (('SHAMAN', 2), ('ROGUE', None)):
+    if cls == 'SHAMAN':
+        L, g = new_world('SHAMAN')
+        L.execute('SPEC=2; OH=true')
+        L.execute('for _, n in ipairs({%s}) do KNOWN[n] = true end' % ','.join('"%s"' % k for k in KNOWN_SHAMAN))
+    else:
+        L, g = new_world('ROGUE')
+        L.execute('for _, n in ipairs({ "Patada", "Evasión", "Sprint" }) do KNOWN[n] = true end')
+    ev(L, 'SPELLS_CHANGED'); ev(L, 'PLAYER_TALENT_UPDATE'); tick(L, 4)
+    real = {k: L.eval('#ForeverHUD.Auras.groups["%s"].items' % k) for k in ['counter', 'procs', 'under', 'totems', 'buffs', 'purge']}
+    L.execute('ForeverHUD:SetMoveMode(true); for i=1,4 do Tick(0.1) end')
+    prev = {k: L.eval('#ForeverHUD.Auras.groups["%s"].items' % k) for k in ['counter', 'procs', 'under', 'totems', 'buffs', 'purge']}
+    print(f'vista previa {cls}: sin vista previa {real} | en el modo mover {prev}')
+    draw(L, g, f'{OUT}/vista_previa_{cls.lower()}.png', box=(250, 0, 1100, 760))
+    # se apaga desde la casilla del modo mover
+    L.execute('ForeverHUDMovePreview:SetChecked(false); ForeverHUDMovePreview.scripts.OnClick(ForeverHUDMovePreview); for i=1,3 do Tick(0.1) end')
+    print('   apagada:', L.eval('#ForeverHUD.Auras.groups.under.items'), '| alertas disparadas por la vista previa:', [p for p in L.eval('PRINTS').values() if 'por vencer' in str(p)])
+    L.execute('ForeverHUD:SetMoveMode(false); for i=1,3 do Tick(0.1) end')
+    print('   fuera del modo mover:', L.eval('#ForeverHUD.Auras.groups.under.items'))
+    allerr += report(L, g, 'vista previa ' + cls)
+print('TOTAL errores (con vista previa):', len(allerr))
