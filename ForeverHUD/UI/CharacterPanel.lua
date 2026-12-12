@@ -532,6 +532,6 @@ function F:ConfigPages()
             H:Print("el aspecto de la columna cambia del todo con /reload.")
         end, "El de la v1.28: sin el cuadro de estadísticas de abajo y con el modelo más alto.")
         y = y - 34
-        C:Text(p, 0, y, "|cff999999El nivel de objeto y el GearScore sobre cada objeto se configuran en la página Equipo.|r")
+        C:Text(p, 0, y, "|cff999999El nivel de objeto y el GearScore sobre cada objeto se configuran en Equipo > Nivel y GearScore.|r")
     end } }
 end

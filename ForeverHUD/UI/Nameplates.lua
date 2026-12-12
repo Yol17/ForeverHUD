@@ -495,7 +495,7 @@ function F:ConfigPages()
             "A la derecha del nombre, con el color de dificultad. \"+\" si es élite; calavera si es jefe.")
         y = y - 26
         C:Check(p, 0, y, "Combos encima de tu objetivo", function() return db().combos end, Set("combos"),
-            "Con los colores de combos de la página Pícaro (el quinto, del color de 5 combos).")
+            "Con los colores de combos de Mi personaje > Mi clase (el quinto, del color de 5 combos).")
         y = y - 26
         C:Check(p, 0, y, "Borde según la amenaza", function() return db().threat end, Set("threat"),
             "Rojo: el mob te está pegando a vos. Naranja: estás por sacarle el aggro al tanque. " ..

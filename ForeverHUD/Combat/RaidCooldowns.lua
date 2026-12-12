@@ -485,7 +485,8 @@ function F:ConfigPages()
         local x0 = 0
         for _, cat in ipairs(CATS) do
             C:Check(p, 0, y, "|cffe6c34c" .. cat.name .. "|r", function() return db().cats[cat.key] end,
-                function(v) db().cats[cat.key] = v; F:Refresh() end)
+                function(v) db().cats[cat.key] = v; F:Refresh() end,
+                "Muestra u oculta todas las habilidades de este tipo. Abajo se elige cada una.")
             y = y - 22
             local col = 0
             for _, d in ipairs(DEFS) do

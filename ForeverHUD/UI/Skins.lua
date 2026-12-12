@@ -814,7 +814,7 @@ function F:ConfigPages()
                 db().off[g] = (not v) or nil
                 F:Refresh()
                 if not v then H:Print("\"" .. S.groupLabel[g] .. "\" vuelve a Blizzard con /reload.") end
-            end)
+            end, "Le cambia el aspecto a estas ventanas del juego. Si alguna se ve mal, apagala y avisá.")
             col = col + 1
             if col == 2 then col = 0; y = y - 24 end
         end

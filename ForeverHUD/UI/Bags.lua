@@ -1775,13 +1775,13 @@ function F:BuildPage(C, p)
     }, function() return db().ilvl end, function(v) db().ilvl = v; Apply() end)
     y = y - 48
     C:Check(p, 0, y, "Estrella en tu BiS", function() return db().bis end,
-        function(v) db().bis = v; wipe(bisCache); Apply() end, "Según tu spec y la fase elegida en la página BiS.")
+        function(v) db().bis = v; wipe(bisCache); Apply() end, "Según tu spec y la fase elegida en Equipo > Mejor equipo (BiS).")
     y = y - 26
     C:Check(p, 0, y, "Brillo en los objetos nuevos", function() return db().newItems end,
         function(v) db().newItems = v; Apply() end, "Lo que entró desde la última vez que cerraste las bolsas. Se apaga al pasar el mouse.")
     y = y - 26
     C:Check(p, 0, y, "Moneda y atenuado en la basura", function() return db().junk end,
-        function(v) db().junk = v; Apply() end, "Respeta los grises que no se venden (página Vendedor).")
+        function(v) db().junk = v; Apply() end, "Respeta los grises que no se venden (Utilidades > Vendedor y reparación).")
     y = y - 26
     C:Check(p, 0, y, "En rojo lo que tu clase no puede usar", function() return db().unusable end,
         function(v) db().unusable = v; Usable.Wipe(); Apply() end, "Por nivel, tipo de armadura o arma, o requisito en rojo.")

@@ -78,6 +78,54 @@ end
 return out
 '''
 
+
+TEXTS = r"""
+local C = ForeverHUD.Config
+local out = { nodesc = {}, notip = {}, sample = {}, syn = {} }
+local KEYS = {}
+for _, e in ipairs(C.pages) do
+    if e.subs then for _, sb in ipairs(e.subs) do KEYS[#KEYS + 1] = { e, sb.key } end else KEYS[#KEYS + 1] = { e, e.key } end
+end
+for _, ek in ipairs(KEYS) do
+    local e, key = ek[1], ek[2]
+    pcall(C.Select, C, key)
+    local d = C.desc and C.desc.text
+    if not d or d == "" then out.nodesc[#out.nodesc + 1] = key end
+    if d and C.desc:GetStringWidth() > C.desc:GetWidth() * 1.9 then out.nodesc[#out.nodesc + 1] = key .. " (no entra en 2 renglones)" end
+    local page = e.page
+    if e.subs then for _, sb in ipairs(e.subs) do if sb.key == key then page = sb.page end end end
+    for _, w in ipairs(page.widgets or {}) do
+        local target = w
+        if w.kind == "Frame" and w.name and _G[w.name .. "Button"] then target = _G[w.name .. "Button"] end
+        local lab = (w.label and w.label.text) or (w.name and _G[w.name .. "Text"] and _G[w.name .. "Text"].text) or "?"
+        if w.kind and w.kind ~= "Frame" and not (target.scripts and target.scripts.OnEnter) then
+            out.notip[#out.notip + 1] = key .. ": " .. tostring(lab) .. " [" .. tostring(w.kind) .. "]"
+        end
+    end
+end
+-- Un tooltip de muestra
+C:Select("auras")
+for _, e in ipairs(C.pages) do if e.key == "aurafx" then
+    for _, w in ipairs(e.subs[1].page.widgets) do
+        if w.scripts and w.scripts.OnEnter and w.label and tostring(w.label.text):find("Usar el rastreador") then
+            GameTooltip.lines = {}
+            w.scripts.OnEnter(w)
+            for _, l in ipairs(GameTooltip.lines or {}) do out.sample[#out.sample + 1] = l end
+        end
+    end
+end end
+for _, q in ipairs({ "aggro", "threat", "cd", "recarga", "nameplates", "tooltip", "bis", "patada", "dps" }) do
+    ForeverHUDConfigSearch:SetText(q)
+    C:Search(q)
+    local list = {}
+    for _, e in ipairs(C.pages) do if e.match then list[#list + 1] = e.short end end
+    out.syn[#out.syn + 1] = q .. " -> " .. table.concat(list, ", ")
+end
+ForeverHUDConfigSearch:SetText("")
+C:Search("")
+return out
+"""
+
 total = 0
 for cls in CLASSES_:
     L, g, fails = world(cls)
@@ -100,6 +148,13 @@ for cls in CLASSES_:
     # Secciones sin paginas y paginas fuera del arbol
     L.execute('''SECS = {} ; for _, tb in ipairs(ForeverHUD.Config.tabs) do SECS[#SECS+1] = tb.key .. "=" .. #ForeverHUD.Config:PagesIn(tb.key) end''')
     print(f'[{cls}] páginas por sección:', ', '.join(L.eval('SECS').values()))
+    tx = L.execute(TEXTS)
+    nd = list(tx.nodesc.values()); nt = list(tx.notip.values())
+    print(f'[{cls}] páginas sin línea de "para qué sirve":', nd)
+    print(f'[{cls}] opciones sin tooltip: {len(nt)}', nt)
+    print(f'[{cls}] tooltip de muestra:', list(tx.sample.values()))
+    for q in tx.syn.values(): print(f'[{cls}] buscar {q}')
+    total += len(nd)
     L.execute('ForeverHUD.Config:Select("home"); for i=1,2 do Tick(0.1) end')
     errs = [p for p in L.eval('PRINTS').values() if 'ERROR' in str(p) and not ('en screen' in str(p) and 'GetLeft' in str(p))]
     for e in errs: print(f'[{cls}] CHAT: {e}')

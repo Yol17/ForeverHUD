@@ -323,7 +323,7 @@ function F:ConfigPages()
         y = y - 30
         C:Slider(p, 20, y, "Tamaño de los números", 9, 22, 1, function() return db().cdSize end, Set("cdSize"), nil, 180)
         y = y - 50
-        C:Text(p, 0, y, "|cff999999Para el orden y el tamaño de las barras: página Barras y minimapa. " ..
+        C:Text(p, 0, y, "|cff999999Para el orden y el tamaño de las barras: pestaña Barras y minimapa. " ..
             "Algunos cambios se ven del todo con /reload.|r")
     end } }
 end

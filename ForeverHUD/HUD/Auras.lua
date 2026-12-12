@@ -2021,11 +2021,11 @@ function A:BuildListPage(C, p)
         for _, e in ipairs(A.all or {}) do if e.key == selKey then return e end end
     end
     local y = 0
-    C:Header(p, 0, y, "Rastreador de auras")
+    C:Header(p, 0, y, "Tu lista de efectos")
     y = y - 24
     C:Check(p, 0, y, "Usar el rastreador de auras",
         function() return H.db.auras end, function(v) H.db.auras = v; A:Refresh() end,
-        "Barras, íconos y avisos de las auras de tu lista. La fila de cooldowns tiene su propia página.")
+        "Barras, íconos y avisos de las auras de tu lista. La fila de cooldowns (recargas) está en Cooldowns y abalorios.")
     local specFS = C:Text(p, 260, y - 5, "", 240)
     y = y - 30
     C:Button(p, 0, y, 190, "Restaurar la lista de la clase", function()
@@ -2035,7 +2035,7 @@ function A:BuildListPage(C, p)
             Refresh(p)
         end)
     end, "Vuelve a la lista por defecto de tu clase (la de cada rama de talentos).")
-    C:Button(p, 196, y, 120, "Grupos de auras...", function() C:Select("auragroups") end,
+    C:Button(p, 196, y, 120, "Cómo se ven...", function() C:Select("auragroups") end,
         "Forma, lugar, tamaños y textos de cada grupo.")
     local cls = H.AuraClasses and H.AuraClasses[A.class]
     if cls and cls.pet then
@@ -2217,7 +2217,7 @@ function A:BuildGroupsPage(C, p)
         end
     end
     local y = 0
-    C:Header(p, 0, y, "Grupos de auras")
+    C:Header(p, 0, y, "Grupos de efectos")
     y = y - 20
     C:Text(p, 0, y, "Cada aura va en un grupo. Cada grupo se arma como quieras; los «Suelto» se acomodan con el Modo mover.")
     y = y - 36
@@ -2276,7 +2276,7 @@ function A:BuildGroupsPage(C, p)
     C:Check(p, 125, y, "Parpadeo al vencer", get("flash", false), set("flash"))
     C:Check(p, 280, y, "Vista previa al editar",
         function() return DB().previewCfg end, function(v) DB().previewCfg = v; A.dirty = true end,
-        "Mientras esta página está abierta, los grupos se llenan con auras de ejemplo para ver cómo quedan.")
+        "Mientras estas pestañas están abiertas, los grupos se llenan con auras de ejemplo para ver cómo quedan.")
     local note = C:Text(p, 0, y - 30, "")
     A:PreviewHook(C, p)
     p.onShow = function()
@@ -2340,7 +2340,7 @@ function A:BuildCooldownPage(C, p)
                 A:UpdateCooldowns()
                 A:Anchor()
                 if H.moveMode then H:SetMoveMode(true) end
-            end)
+            end, "Muestra u oculta esta habilidad en la fila de cooldowns (la espera para volver a usarla).")
         local ic = p:CreateTexture(nil, "ARTWORK")
         ic:SetWidth(18)
         ic:SetHeight(18)
@@ -2398,7 +2398,7 @@ function A:BuildTrinketPage(C, p)
                 else
                     A:SetField(d.e, "off", (not v) or nil)
                 end
-            end)
+            end, "Muestra u oculta este abalorio o invento en la fila.")
         local ic = p:CreateTexture(nil, "ARTWORK")
         ic:SetWidth(18)
         ic:SetHeight(18)

@@ -1034,7 +1034,7 @@ function F:ConfigPages()
             C:Check(p, 0, y, M.providers[key].label, function() return M:Enabled(key) end, function(v)
                 db().pins[key] = (not v) and false or nil
                 M:Refresh()
-            end)
+            end, "Muestra u oculta estos puntos en el mapa grande.")
             y = y - 26
         end
         y = y - 6

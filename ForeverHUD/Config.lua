@@ -24,15 +24,445 @@ local function Pct(v) return floor(v * 100 + 0.5) .. "%" end
 local function Dec(v) return format("%.2f", v) end
 local function Int(v) return tostring(floor(v + 0.5)) end
 
-local function Tooltip(frame, title, text)
-    if not text then return end
-    frame:SetScript("OnEnter", function(self)
+-- Para buscar: minusculas, sin tildes, sin colores
+local ACC = { ["á"] = "a", ["é"] = "e", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["ü"] = "u", ["ñ"] = "n",
+    ["Á"] = "a", ["É"] = "e", ["Í"] = "i", ["Ó"] = "o", ["Ú"] = "u", ["Ü"] = "u", ["Ñ"] = "n" }
+local function Norm(t)
+    t = tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")
+    t = t:gsub("[\195][\128-\191]", function(ch) return ACC[ch] or ch end)
+    return (t:lower())
+end
+
+---------------------------------------------------------------------------
+-- (v1.65) Textos para el que nunca jugo
+---------------------------------------------------------------------------
+-- Para que sirve cada pagina (y cada pestaña). Va arriba del contenido.
+local DESC = {
+    home = "Por dónde empezar: tres pasos y las palabras del juego que vas a ver en este menú.",
+    bars = "Las dos barras del medio de la pantalla: tu vida y tu recurso (maná, energía, ira o poder rúnico).",
+    rogue = "Lo propio del Pícaro: los puntos de combo (golpes guardados para un remate) y el aviso de venenos.",
+    myclass = "Lo propio de tu clase: qué efectos y recargas vienen armados para cada forma de jugarla.",
+    auras = "Qué efectos querés ver. Aura: cualquier efecto que tenés encima o que le pusiste al enemigo, bueno o malo.",
+    auragroups = "Cómo y dónde se ven tus efectos: cada grupo es una fila de íconos o barras que acomodás a tu gusto.",
+    auracond = "Cuándo aparece cada efecto: por ejemplo, solo en combate o solo si le quedan pocos segundos.",
+    cooldowns = "Muestra cuándo podés volver a usar tus habilidades. Cooldown (recarga): la espera entre un uso y el siguiente.",
+    trinkets = "Abalorios (objetos equipados con un efecto extra) e inventos de ingeniería: cuándo se pueden volver a usar.",
+    alerts = "Avisos grandes en el medio de la pantalla: vida baja, efectos que se activan y otros momentos importantes.",
+    castbar = "Muestra qué está lanzando el enemigo y cuánto le falta, para cortarlo a tiempo (interrumpir).",
+    castlist = "Qué hechizos enemigos vale la pena cortar: los peligrosos se marcan en rojo y te avisan.",
+    threat = "Amenaza (aggro): cuánto te quiere pegar el enemigo. Sirve para no robarle los golpes al tanque.",
+    meter = "Cuánto daño y cuánta curación hace cada uno del grupo, pelea por pelea.",
+    raidframes = "Los recuadros con la vida de cada compañero del grupo o la banda (hasta 40 jugadores).",
+    raidstyle = "Cómo se ven esos recuadros: textos, colores e íconos de lo que le pasa a cada uno.",
+    clicks = "Curar con un clic: elegís qué hechizo sale con cada botón del mouse sobre un compañero.",
+    raidcds = "Las habilidades importantes de tus compañeros (las que salvan la pelea) y cuándo vuelven a estar listas.",
+    raidfight = "Una ventanita con lo clave de la pelea: maná de los sanadores, amenaza sobre el jefe y quién murió.",
+    raidleader = "Herramientas para el que arma el grupo: marcas, cuenta regresiva, chequeo de listos y de roles.",
+    raiddebuffs = "Qué efectos malos (debuffs) tiene el jefe, para saber si falta alguno que la banda le debería poner.",
+    unitframes = "Los recuadros de arriba a la izquierda: tu personaje, tu objetivo (a quién elegiste) y el foco.",
+    interface = "Las barras de acción (los botones de tus habilidades) y el botón de ForeverHUD en el minimapa.",
+    buttons = "Cómo se ven los botones de las barras de acción: borde, números de recarga y nombre de las macros.",
+    nameplates = "Placas de nombre: las barritas de vida que flotan arriba de cada enemigo.",
+    tooltips = "Cuadros de información: el recuadro que aparece al pasar el mouse por un objeto o un jugador.",
+    minimapskin = "El mapa chico redondo de arriba a la derecha: forma, zoom con la rueda, reloj y coordenadas.",
+    chat = "La ventana de mensajes: aspecto, copiar textos y abrir los enlaces con un clic.",
+    skins = "El aspecto de las ventanas del juego (bolsas, personaje, misiones…): fondo oscuro y borde dorado.",
+    charpanel = "El panel de tu personaje (tecla C): tu equipo y tus estadísticas, más claro y ordenado.",
+    talents = "La ventana de talentos (tecla N): las mejoras que elegís para tu personaje a medida que subís de nivel.",
+    talentside = "La columna al costado de los talentos: builds guardadas y la otra rama de talentos (spec).",
+    tradeskill = "La ventana de profesiones (cocina, herrería, alquimia…), más alta para ver más recetas.",
+    bags = "Tus bolsas y el banco en una sola ventana, con buscador, orden y filtros.",
+    worldmap = "El mapa grande (tecla M): tamaño, transparencia mientras caminás y coordenadas.",
+    quests = "Las misiones en el mapa: dónde tomarlas (!), dónde entregarlas (?) y dónde están los objetivos.",
+    questhelp = "Ayudas para misiones: en el minimapa y en los cuadros de información, qué bicho u objeto te sirve.",
+    questguide = "El registro de misiones (tecla L), con una guía de misiones de clase, cadenas y reputaciones.",
+    dungeons = "Mapas de las mazmorras y bandas: dónde estás, dónde está tu grupo y marcas con los jefes.",
+    gear = "El nivel de tu equipo: un número sobre cada objeto y el GearScore (un puntaje de todo tu equipo).",
+    bis = "Mejor equipo (BiS, «lo mejor en su lugar»): qué objeto conviene en cada lugar y dónde se consigue.",
+    vendor = "Al hablar con un vendedor: vende lo que no sirve (gris) y repara el equipo solo.",
+    reminders = "Recordatorios antes de pelear: comida, frasco, tu buff de clase (efecto bueno) y durabilidad del equipo.",
+    gold = "Cuánto oro ganaste en la sesión y cuánto valen los objetos que juntaste.",
+    general = "Opciones de todo ForeverHUD: tamaño general, transparencia, borde y sonidos.",
+    screen = "Dónde va cada cosa en la pantalla: mover, cambiar el tamaño u ocultar cada parte.",
+    profiles = "Copiar la configuración de otro personaje tuyo o volver todo a como venía.",
+    auraspec = "Un armado distinto de efectos para cada juego de talentos (spec), por si jugás de dos formas.",
+    auraexport = "Pasar tu armado de efectos a otro personaje o a un amigo, como un texto para copiar y pegar.",
+}
+
+-- Palabras del juego: se explican solas en los tooltips la primera vez que aparecen
+-- (patron sin tildes y en minusculas, explicacion)
+local GLOSS = {
+    { "cooldown interno", "Cooldown interno (ICD): la espera mínima entre dos activaciones de un efecto." },
+    { "icd", "ICD (cooldown interno): la espera mínima entre dos activaciones de un efecto." },
+    { "cooldowns?", "Cooldown (recarga): la espera para volver a usar algo." },
+    { "procs?", "Proc: un efecto que se activa solo, de vez en cuando." },
+    { "debuffs?", "Debuff: un efecto malo (veneno, maldición, lentitud)." },
+    { "buffs?", "Buff: un efecto bueno, que te hace más fuerte." },
+    { "dots?", "DoT: daño que sigue haciendo efecto durante unos segundos." },
+    { "aggro", "Aggro: tener la atención del enemigo; te pega a vos." },
+    { "amenaza", "Amenaza: cuánto te quiere pegar el enemigo." },
+    { "hud", "HUD: lo que ForeverHUD dibuja en el medio de la pantalla." },
+    { "abalorios?", "Abalorio: un objeto equipado que da un efecto extra." },
+    { "bis", "BiS: «lo mejor en su lugar», el mejor objeto para cada lugar del equipo." },
+    { "gearscore", "GearScore: un puntaje de todo tu equipo; más alto, mejor equipado." },
+    { "nameplates", "Nameplates (placas de nombre): las barritas de vida arriba de cada enemigo." },
+    { "tooltips?", "Tooltip (cuadro de información): el recuadro que sale al pasar el mouse." },
+    { "specs?", "Spec: la forma de jugar la clase según tus talentos." },
+    { "stacks", "Stacks: cuántas veces se acumuló un mismo efecto." },
+    { "foco", "Foco: un segundo objetivo que marcás para vigilarlo sin dejar de pegarle al tuyo." },
+    { "interrumpir", "Interrumpir: cortar el hechizo que está lanzando el enemigo." },
+    { "trash", "Trash: los enemigos comunes de una mazmorra, los que no son jefes." },
+    { "ready check", "Ready check: el líder pregunta si todos están listos para pelear." },
+    { "macros?", "Macro: un botón armado por vos que hace varias cosas." },
+    { "totems?", "Tótem: un objeto que el Chamán pone en el piso y da efectos alrededor." },
+    { "id", "ID: el número que identifica a un hechizo u objeto." },
+}
+
+-- Ayuda de las opciones que no traian su propia explicacion (por el texto de la opcion).
+-- [1] = que hace, [2] = cuando conviene
+local HELP = {
+    ["Activar alertas"] = { "Prende los avisos grandes en el medio de la pantalla.", "Apagalo si preferís la pantalla limpia." },
+    ["Tamaño del texto"] = { "Qué tan grandes se ven las letras del aviso." },
+    ["Duración"] = { "Cuántos segundos queda el aviso en pantalla." },
+    ["Vida baja"] = { "Avisa cuando tu vida baja de este porcentaje.", "Subilo si solés morir sin darte cuenta." },
+    ["Abrir Auras y efectos"] = { "Lleva a Auras y efectos, donde se eligen los efectos que querés ver." },
+    ["Cómo se ven..."] = { "Lleva a la pestaña Cómo se ven: forma, lugar y tamaño de cada grupo." },
+    ["Agregar"] = { "Suma lo que escribiste a la lista." },
+    ["Quitar"] = { "Saca de la lista lo que elegiste." },
+    ["<"] = { "Página anterior de la lista." },
+    [">"] = { "Página siguiente de la lista." },
+    ["Borrar"] = { "Borra lo elegido. No se puede deshacer." },
+    ["Activar"] = { "Prende o apaga esta parte entera." },
+    ["Objetivo"] = { "Muestra la barra de casteo de tu objetivo (el enemigo que elegiste)." },
+    ["Foco"] = { "Muestra la barra de casteo de tu foco.", "Útil si tenés que cortar a un enemigo mientras le pegás a otro." },
+    ["Ícono"] = { "Muestra el dibujo del hechizo al lado de la barra." },
+    ["Se puede interrumpir"] = { "Color de la barra cuando el hechizo se puede cortar." },
+    ["No se puede"] = { "Color de la barra cuando el hechizo no se puede cortar." },
+    ["Peligroso"] = { "Color de la barra para los hechizos de la lista de peligrosos." },
+    ["También con el foco"] = { "Avisa también por los hechizos de tu foco." },
+    ["Solo si estoy al alcance"] = { "Avisa solo si estás lo bastante cerca para cortarlo.", "Evita avisos que no podés aprovechar." },
+    ["Avisar al empezar"] = { "Avisa en cuanto el enemigo empieza un hechizo peligroso.", "Si sos el encargado de cortar, conviene prendido." },
+    ["Texto grande"] = { "Muestra el aviso con letras grandes en el medio de la pantalla." },
+    ["Filas"] = { "Cuántos renglones se ven a la vez." },
+    ["Habilidades en el resumen al chat"] = { "Cuántas habilidades de cada uno se escriben al mandar el resumen al chat." },
+    ["Mostrar / ocultar"] = { "Abre o cierra la ventana." },
+    ["También en grupo (5)"] = { "Lo muestra también en grupos de 5, no solo en banda.", "Prendelo si jugás mazmorras." },
+    ["Maná de los sanadores"] = { "Cómo se muestra el maná (la energía para curar) de los sanadores." },
+    ["Amenaza del jefe"] = { "Cómo se muestra a quién le quiere pegar el jefe." },
+    ["% del foco a la derecha (F 45%)"] = { "Muestra también tu amenaza sobre el foco, a la derecha." },
+    ["Amarillo desde"] = { "Desde qué porcentaje de amenaza la barra se pone amarilla (cuidado)." },
+    ["Rojo y aviso desde"] = { "Desde qué porcentaje se pone roja y te avisa.", "Bajalo si te cuesta frenar a tiempo." },
+    ["Bajo"] = { "Color de la barra con poca amenaza (estás tranquilo)." },
+    ["Amarillo"] = { "Color de la barra cuando te estás acercando al tanque." },
+    ["Rojo / aggro"] = { "Color de la barra cuando el enemigo te va a pegar a vos." },
+    ["Opacidad del fondo"] = { "Qué tan oscuro es el fondo de las ventanas de ForeverHUD." },
+    ["Color del borde"] = { "Usa el color de tu clase en el borde, en vez del dorado." },
+    ["Opacidad atenuado"] = { "Qué tan transparente queda el HUD fuera de combate.", "Bajalo si te molesta cuando no estás peleando." },
+    ["Restablecer toda la configuración"] = { "Vuelve todo ForeverHUD a como venía. Pide confirmación y no se puede deshacer." },
+    ["Alto de la barra"] = { "Qué tan gruesa es la barra." },
+    ["Texto"] = { "Qué se escribe sobre la barra: números, porcentaje o nada." },
+    ["Tamaño del número"] = { "Qué tan grande se ve el número sobre la barra." },
+    ["Color por defecto"] = { "Vuelve al color con que venía." },
+    ["Copiar desde"] = { "Elegí de qué personaje tuyo copiar." },
+    ["Copiar a este personaje"] = { "Copia la configuración del personaje elegido a este. Pide confirmación.", "Al crear un personaje nuevo, para no armar todo de cero." },
+    ["Borrar de la lista"] = { "Borra la configuración guardada de ese personaje." },
+    ["Ir a Perfiles"] = { "Lleva a la página Perfiles." },
+    ["Ver los efectos de mi clase"] = { "Lleva a Auras y efectos." },
+    ["Ver mis cooldowns"] = { "Lleva a Cooldowns y abalorios." },
+    ["Grupo"] = { "En qué grupo (fila de íconos o barras) aparece este efecto." },
+    ["Dónde"] = { "A quién mirar: a vos, a tu objetivo, a tu foco o a tu mascota." },
+    ["Color"] = { "El color de la barra de este efecto." },
+    ["Condiciones..."] = { "Lleva a la pestaña Cuándo aparecen para este efecto." },
+    ["Forma"] = { "Cómo se dibuja el grupo: íconos o barras con el tiempo." },
+    ["Dónde va"] = { "En qué lugar de la pantalla va el grupo. «Suelto» se acomoda con el Modo mover." },
+    ["Crece"] = { "Hacia dónde se agregan los efectos nuevos del grupo." },
+    ["Orden"] = { "En qué orden se acomodan los efectos dentro del grupo." },
+    ["Cuándo se ve"] = { "Si el grupo se ve siempre, solo en combate o solo con un objetivo elegido.", "«Solo en combate» deja la pantalla limpia mientras caminás." },
+    ["Ancho de barra"] = { "Qué tan largas son las barras del grupo." },
+    ["Alto de barra"] = { "Qué tan gruesas son las barras del grupo." },
+    ["Tamaño de ícono"] = { "Qué tan grandes son los íconos del grupo." },
+    ["Separación"] = { "Espacio entre un ícono o barra y el siguiente." },
+    ["Letra"] = { "Tamaño de las letras del grupo." },
+    ["Nombre"] = { "Escribe el nombre del efecto." },
+    ["Tiempo"] = { "Escribe cuánto le queda al efecto." },
+    ["Stacks o cargas"] = { "Escribe cuántas veces se acumuló el efecto." },
+    ["Ícono en barras"] = { "Muestra el dibujo del efecto al lado de cada barra." },
+    ["Parpadeo al vencer"] = { "Hace titilar el efecto cuando está por terminarse.", "Útil para efectos que tenés que renovar a tiempo." },
+    ["Mostrar cooldowns"] = { "Muestra la fila con tus habilidades y cuándo vuelven a estar listas." },
+    ["Tamaño de los íconos"] = { "Qué tan grandes son los íconos de la fila." },
+    ["Dónde se ven (los que dicen «Uso:»)"] = { "Dónde aparecen los abalorios que se usan con un clic." },
+    ["Cuál"] = { "Qué abalorio estás configurando." },
+    ["Cooldown interno (s, 0 = aprender)"] = { "Cada cuánto puede volver a activarse solo. Con 0, ForeverHUD lo aprende mirándolo." },
+    ["Aura"] = { "De qué efecto son estas condiciones." },
+    ["Volver a la lista"] = { "Vuelve a la pestaña Qué vigilar." },
+    ["Mostrar"] = { "Qué se muestra en esta lista." },
+    ["Usar un armado distinto para cada juego de talentos"] = { "Guarda una lista de efectos aparte para cada spec.", "Si jugás de dos formas (por ejemplo, daño y curación)." },
+    ["Auras y grupos (lista, forma, lugar y tamaños)"] = { "Esta parte cambia sola al cambiar de talentos." },
+    ["Fila de cooldowns (tamaño, cuáles y dónde)"] = { "Esta parte cambia sola al cambiar de talentos." },
+    ["Borrar el armado de los otros talentos"] = { "Borra lo guardado para el otro juego de talentos. Pide confirmación." },
+    ["Importar"] = { "Carga un armado pegado como texto. Pide confirmación antes de reemplazar." },
+    ["Mostrar el panel"] = { "Muestra el panel en la pantalla." },
+    ["Mostrar puntos de combo"] = { "Muestra los puntos de combo: golpes guardados para gastar en un remate." },
+    ["Color de los combos"] = { "Color de los puntos de combo." },
+    ["Color con 5 combos"] = { "Color cuando tenés los 5 puntos: momento de rematar." },
+    ["Avisar si falta veneno o está por vencer"] = { "Avisa si a tus armas les falta el veneno o se está por terminar.", "Prendido siempre: sin veneno pegás mucho menos." },
+    ["Avisar cuando quedan menos de"] = { "Cuántos minutos antes de que se termine te avisa." },
+    ["Objetos que cuenta"] = { "Qué objetos suma al valor de lo que juntaste." },
+    ["En el ready check"] = { "Te recuerda lo que falta cuando el líder pregunta si están listos." },
+    ["Al unirte a un grupo"] = { "Te recuerda lo que falta al entrar a un grupo." },
+    ["Durabilidad del equipo"] = { "Avisa si tu equipo está muy gastado y hay que repararlo." },
+    ["Avisar por debajo de"] = { "Desde qué porcentaje de durabilidad te avisa." },
+    ["Comida"] = { "Qué comida te recuerda comer antes de pelear (da un buff)." },
+    ["Frasco o elixir"] = { "Qué poción de efecto largo te recuerda tomar." },
+    ["Avisar en el chat cuánto ganaste y pagaste"] = { "Al cerrar el vendedor, escribe en el chat lo que vendiste y lo que pagaste de reparación." },
+    ["Apilar las barras al medio (principal e inferiores)"] = { "Pone las barras de acción una arriba de la otra en el centro." },
+    ["Ocultar los grifos y el fondo de la barra original"] = { "Saca los dibujos de los costados y el fondo de la barra de Blizzard." },
+    ["Orden de las filas (de arriba hacia abajo)"] = { "Qué barra va arriba y cuál abajo." },
+    ["Tamaño de los botones"] = { "Qué tan grandes son los botones de las barras." },
+    ["Mover el menú al costado"] = { "Lleva los botones del menú del juego al costado de la pantalla." },
+    ["Mover las bolsas al costado"] = { "Lleva los botones de las bolsas al costado de la pantalla." },
+    ["Mascota, posturas, tótems y casteo arriba de las filas"] = { "Acomoda esas barritas arriba de las barras de acción." },
+    ["Cómo se acomodan los objetos"] = { "Si las bolsas se ven todas juntas o separadas por tipo de objeto." },
+    ["Columnas de las bolsas"] = { "Cuántos casilleros por renglón tiene la ventana de bolsas." },
+    ["Columnas del banco"] = { "Cuántos casilleros por renglón tiene el banco." },
+    ["Tamaño de la ventana"] = { "Qué tan grande es la ventana." },
+    ["Borde del color de la calidad"] = { "Pinta el borde de cada objeto con el color de su calidad (gris, verde, azul, violeta)." },
+    ["Número sobre el equipo"] = { "Qué número se escribe sobre las piezas de equipo de las bolsas." },
+    ["En el tooltip: cuántos tenés y en qué personaje"] = { "Al pasar el mouse por un objeto, dice cuántos tenés en cada personaje tuyo." },
+    ["Qué specs mostrar"] = { "Para qué formas de jugar se muestra el mejor equipo." },
+    ["También en objetos que no son BiS"] = { "Avisa también si un objeto sirve aunque no sea el mejor." },
+    ["Tu spec"] = { "Tu forma de jugar, para saber qué equipo te conviene." },
+    ["Fase (para la ventana y el panel de jefes)"] = { "Qué etapa del juego usar para elegir el mejor equipo disponible." },
+    ["Marcar el BiS de tu spec en el botín del panel de jefes"] = { "Resalta en el botín de cada jefe lo que es lo mejor para vos." },
+    ["Mostrar el nombre de las macros"] = { "Escribe el nombre de las macros sobre su botón." },
+    ["Tamaño de los números"] = { "Qué tan grandes son los números de recarga sobre los botones." },
+    ["Mostrar tu posición (flecha)"] = { "Muestra dónde estás en el mapa de la mazmorra." },
+    ["Mostrar el grupo o la banda (puntos con el color de clase)"] = { "Muestra a tus compañeros en el mapa de la mazmorra." },
+    ["Casteos peligrosos de jefes y trash en la barra de casteo"] = { "Marca como peligrosos los hechizos que hay que cortar en cada mazmorra." },
+    ["Marcas también en el mapa del mundo (tecla M)"] = { "Muestra las marcas de jefes también en el mapa grande." },
+    ["Transparencia"] = { "Qué tan transparente se ve." },
+    ["Revisar mapas del juego"] = { "Busca mapas de mazmorras que el addon todavía no tenga." },
+    ["Editor de marcas"] = { "Abre el editor para corregir dónde va cada jefe en el mapa." },
+    ["Exportar correcciones"] = { "Arma un texto con tus correcciones de marcas para compartirlas." },
+    ["Nivel de objeto sobre cada objeto de tu panel"] = { "Escribe el nivel de cada pieza sobre su casillero en el panel de personaje." },
+    ["También en la ventana de inspeccionar"] = { "Lo mismo al inspeccionar a otro jugador." },
+    ["Promedio y GearScore abajo del panel"] = { "Escribe el nivel promedio de tu equipo y su GearScore." },
+    ["Compartir GearScore y spec con el grupo"] = { "Les manda tu puntaje y tu forma de jugar a los que también usan ForeverHUD." },
+    ["Acercar y alejar con la rueda del mouse"] = { "Usa la rueda del mouse sobre el minimapa para hacer zoom." },
+    ["Coordenadas"] = { "Escribe tu posición en números, para ubicar lugares que te pasan." },
+    ["Botones + y - (abajo a la derecha)"] = { "Muestra los botones de zoom del minimapa." },
+    ["Nombre de la zona arriba"] = { "Escribe en qué zona estás arriba del minimapa." },
+    ["Reloj abajo"] = { "Muestra la hora abajo del minimapa." },
+    ["Ancho"] = { "Qué tan ancho es." },
+    ["Alto"] = { "Qué tan alto es." },
+    ["Letra del nombre"] = { "Tamaño del nombre arriba de la barra." },
+    ["Alto del casteo"] = { "Qué tan gruesa es la barra de casteo debajo de la placa." },
+    ["Vida"] = { "Qué se escribe sobre la vida: porcentaje, números o nada." },
+    ["Borde más claro en tu objetivo"] = { "Resalta la placa del enemigo que elegiste.", "Útil cuando hay muchos enemigos juntos." },
+    ["! Misiones que podés tomar"] = { "Muestra con un ! dónde hay misiones disponibles." },
+    ["También las de nivel bajo (grises)"] = { "Muestra también misiones que ya te quedan fáciles." },
+    ["También las repetibles y diarias (celestes)"] = { "Muestra también misiones que se pueden hacer más de una vez." },
+    ["? Dónde entregar tus misiones completas"] = { "Muestra con un ? a quién entregar las misiones terminadas." },
+    ["Misiones en el minimapa"] = { "Muestra los mismos puntos en el minimapa." },
+    ["También los objetivos"] = { "Muestra también dónde están los bichos u objetos de tus misiones." },
+    ["En los tooltips, para qué misión sirve cada bicho u objeto"] = { "Al pasar el mouse por un enemigo u objeto, dice para qué misión tuya sirve." },
+    ["Borrar todo"] = { "Borra toda la lista. Pide confirmación." },
+    ["Ver"] = { "Muestra cómo queda." },
+    ["Flecha hacia el jugador"] = { "Cuándo se dibuja una flecha que apunta hacia ese compañero." },
+    ["Tamaño de"] = { "Elegí si cambiás el tamaño para grupo (5) o para banda." },
+    ["Vista previa"] = { "Muestra marcos de ejemplo para ver cómo quedan sin estar en grupo." },
+    ["En banda"] = { "Cómo se acomodan los marcos en banda." },
+    ["En grupo"] = { "Cómo se acomodan los marcos en grupo de 5." },
+    ["Barra de recurso"] = { "De quién se muestra la barra de maná, energía o ira.", "«Solo maná» deja ver solo a los que curan o usan maná." },
+    ["Nombre y vida"] = { "Qué se escribe en cada marco." },
+    ["Letra de la vida"] = { "Tamaño del número de vida." },
+    ["Borde rojo con aggro"] = { "Marca en rojo a quien el enemigo le está pegando.", "Si sos sanador, para ver rápido a quién curar." },
+    ["Qué debuffs mostrar"] = { "Qué efectos malos de tus compañeros se muestran.", "Si sos sanador, «los que podés sacar» es lo más útil." },
+    ["Nombre del color del debuff"] = { "Pinta el nombre del compañero con el color del efecto malo que tiene." },
+    ["Ícono de rol"] = { "Muestra si cada uno es tanque, sanador o daño." },
+    ["Marcas de banda"] = { "Muestra las marcas (estrella, calavera…) que puso el líder." },
+    ["Solo si sos líder o asistente"] = { "Muestra el panel solo si podés usarlo." },
+    ["Mostrar sus recuadros en el modo mover"] = { "Muestra también las partes del juego de Blizzard para moverlas." },
+    ["Elegí qué ajustar (* = cambiado)"] = { "Qué parte de la pantalla querés cambiar. El * marca las que ya cambiaste." },
+    ["Ocultar"] = { "Oculta esa parte de la pantalla." },
+    ["Volver a su lugar original"] = { "Devuelve esa parte a donde venía." },
+    ["Restablecer todo"] = { "Devuelve todas las partes a donde venían. Pide confirmación." },
+    ["Copiar posiciones"] = { "Copia dónde tenés cada cosa desde otro personaje tuyo." },
+    ["Cambiar el aspecto de las ventanas"] = { "Le pone fondo oscuro y borde dorado a las ventanas del juego." },
+    ["Tamaño de las ventanas"] = { "Qué tan grandes se ven las ventanas del juego." },
+    ["Borde de las ventanas"] = { "Qué borde usan las ventanas del juego." },
+    ["Abrir talentos"] = { "Abre la ventana de talentos." },
+    ["Estilo ForeverHUD (fondo oscuro, borde dorado)"] = { "Cambia el aspecto de los cuadros de información." },
+    ["Objetos: borde del color de la calidad"] = { "Pinta el borde con el color de la calidad del objeto." },
+    ["Jugadores: borde del color de la clase"] = { "Pinta el borde con el color de la clase del jugador." },
+    ["Nombre del jugador en el color de su clase"] = { "Escribe el nombre con el color de su clase." },
+    ["GearScore y nivel de objeto de los jugadores"] = { "Agrega el puntaje del equipo del jugador." },
+    ["También en combate"] = { "Muestra los cuadros de información también peleando.", "Apagalo si te tapan la pantalla en las peleas." },
+    ["Mejorar los marcos"] = { "Le cambia el aspecto a los recuadros de tu personaje y tu objetivo." },
+    ["Estilo"] = { "Qué aspecto tienen los recuadros." },
+    ["Vida y recurso"] = { "Qué se escribe sobre la vida y el recurso." },
+    ["Nombre del color de la clase"] = { "Escribe los nombres con el color de su clase." },
+    ["También el foco (y su objetivo)"] = { "Aplica lo mismo al recuadro del foco." },
+    ["Tamaño de la ventana del mapa"] = { "Qué tan grande es el mapa en modo ventana." },
+    ["Coordenadas (tuyas y del cursor)"] = { "Escribe tu posición y la del mouse en números." },
+    ["Transparencia al caminar"] = { "Qué tan transparente se pone el mapa mientras te movés.", "Así podés caminar con el mapa abierto." },
+    ["Tamaño del mapa grande"] = { "Qué tan grande es el mapa maximizado." },
+    ["Escala"] = { "El tamaño de todo junto." },
+    ["Ancho (objetivo)"] = { "Qué tan larga es la barra de casteo del objetivo." },
+    ["Alto (objetivo)"] = { "Qué tan gruesa es la barra de casteo del objetivo." },
+    ["Ancho (foco)"] = { "Qué tan larga es la barra de casteo del foco." },
+    ["Alto (foco)"] = { "Qué tan gruesa es la barra de casteo del foco." },
+    ["Ancho (separada)"] = { "Qué tan larga es la barra de amenaza cuando la sacás del HUD." },
+    ["También las de nivel bajo"] = { "Acepta solo también las misiones que ya te quedan fáciles (grises)." },
+    ["Rechazar las que comparte alguien que no es amigo ni de tu hermandad"] = { "Si un desconocido te comparte una misión, la rechaza solo.", "Para que no te interrumpan con misiones que no buscabas." },
+    ["Rechazar las que comparten en campos de batalla"] = { "Rechaza solo las misiones que te comparten en los campos de batalla (JcJ)." },
+    ["También en banda"] = { "Avisa también cuando estás en banda, no solo en grupo de 5." },
+    ["Cuando terminás un objetivo"] = { "Avisa al grupo cada vez que terminás una parte de una misión." },
+    ["Cuando completás una misión"] = { "Avisa al grupo cuando terminaste toda la misión." },
+    ["Cuando aceptás una"] = { "Avisa al grupo cuando tomás una misión nueva." },
+    ["Cuando abandonás una"] = { "Avisa al grupo cuando dejás una misión." },
+    ["Avisarte si un objeto que juntaste empieza una misión"] = { "Te avisa si recogiste un objeto que da una misión al usarlo.", "Prendido: esas misiones son fáciles de perder." },
+    ["Sonido al completar una misión"] = { "Suena cuando terminaste toda la misión." },
+    ["Sonido al terminar un objetivo"] = { "Suena cuando terminás una parte de la misión." },
+    ["Sonido en cada avance"] = { "Suena cada vez que avanzás, por ejemplo con cada bicho que matás.", "Apagalo si te resulta mucho ruido." },
+}
+
+-- Cuando conviene, para opciones que ya traen su explicacion (por el texto de la opcion)
+local WHEN = {
+    ["Destello en pantalla"] = "Si se te pasan los avisos; apagalo si te molesta el parpadeo.",
+    ["Solo enemigos"] = "Casi siempre: los hechizos de tus compañeros no hace falta vigilarlos.",
+    ["Nombre en el foco"] = "Si usás foco para cortar a un enemigo en particular.",
+    ["Ocultar las barras de casteo de Blizzard del objetivo y del foco"] = "Prendido, para no ver dos barras del mismo hechizo.",
+    ["Iluminar y sonar si está lista"] = "Si sos el que corta los hechizos del grupo.",
+    ["Mostrar cuánto le falta"] = "Para saber si llegás a cortarlo.",
+    ["Al empezar una pelea, mostrar \"Actual\""] = "Prendido, para ver siempre la pelea que estás haciendo.",
+    ["Contar mascota, guardianes y tótems (sumados aparte)"] = "Si tu clase pelea con mascota (cazador, brujo, caballero de la muerte).",
+    ["Mostrar los que están listos"] = "Apagalo si solo te importa saber cuáles se están recargando.",
+    ["Vida de los jefes"] = "En peleas con varios jefes a la vez.",
+    ["También sin grupo"] = "Solo si querés verla jugando solo; casi no hace falta.",
+    ["Separada del HUD (se mueve aparte en el modo mover)"] = "Si la querés en otro lugar de la pantalla, lejos del HUD.",
+    ["Con mascota, mostrar la barra y la lista también sin grupo"] = "Si sos cazador o brujo y tu mascota hace de tanque.",
+    ["Mostrar el top del grupo sobre tu objetivo"] = "Si sos tanque, para ver quién está por robarte el enemigo.",
+    ["Atenuar el HUD fuera de combate"] = "Si querés la pantalla más limpia cuando no estás peleando.",
+    ["Sonidos de ForeverHUD"] = "Apagalo si ya usás otros sonidos o te molestan.",
+    ["Mostrar el temporizador de golpe blanco"] = "Para clases que pegan con armas y miden sus golpes (guerrero, cazador).",
+    ["Aviso de mascota"] = "Siempre que tu clase pelee con mascota.",
+    ["Aviso de arma"] = "Prendido: sin el encantamiento de arma hacés mucho menos daño.",
+    ["Solo las mías"] = "En grupo, para no ver las que pusieron los demás.",
+    ["En los marcos de banda"] = "Si sos sanador y querés ver tus curas sobre cada compañero.",
+    ["Avisar al entrar (proc)"] = "Para efectos que tenés que aprovechar enseguida.",
+    ["Avisar si falta en combate"] = "Para efectos que tenés que mantener siempre puestos.",
+    ["Vista previa al editar"] = "Prendido mientras armás todo; muestra ejemplos en la pantalla.",
+    ["Una sola fila"] = "Si tenés pocas habilidades con recarga.",
+    ["Separados del HUD (se mueven aparte en el modo mover)"] = "Si los querés en otro lugar de la pantalla.",
+    ["Solo con jefes"] = "Para no llenarte la pantalla con enemigos comunes.",
+    ["Al entrar a una mazmorra o banda"] = "Prendido, así no empezás una pelea sin comida o frasco.",
+    ["Buffs de las clases del grupo"] = "Si sos el que reparte los buffs de tu clase al grupo.",
+    ["Reparar todo automáticamente"] = "Casi siempre: te olvidás de reparar y el equipo se rompe.",
+    ["Usar primero el banco de la hermandad"] = "Si tu hermandad te deja reparar con su oro.",
+    ["Vender los objetos grises"] = "Siempre: los grises (basura) solo sirven para venderlos.",
+    ["Usar la ventana nueva (bolsas y banco juntos)"] = "Apagalo si preferís las bolsas de siempre.",
+    ["En rojo lo que tu clase no puede usar"] = "Para no guardar equipo que no te sirve.",
+    ["Atajos cortos (S1, C2, A3, M3, RU...)"] = "Si los nombres de las teclas no entran en los botones.",
+    ["Números de cooldown"] = "Prendido, para ver cuántos segundos faltan sobre cada botón.",
+    ["Canales abreviados ([2], [H], [G], [B]...)"] = "Si el chat se llena y querés más lugar para los mensajes.",
+    ["Recordar el canal (al escribir de nuevo sigue en el mismo)"] = "Si hablás mucho por el mismo canal (grupo, hermandad).",
+    ["Abrir el mapa al entrar a una instancia"] = "Si recién empezás y no conocés las mazmorras.",
+    ["Panel de jefes al costado del mapa (tips y trash)"] = "Si querés saber qué hace cada jefe antes de pelear.",
+    ["Tips en pantalla al apuntar a un jefe"] = "Si no conocés la pelea; apagalo cuando ya la sepas.",
+    ["Avisar en rojo lo que falta (encantamientos, gemas, hebilla)"] = "En nivel 80, para no olvidarte de mejorar el equipo.",
+    ["Borde según la amenaza"] = "Si sos tanque o querés saber quién te está por pegar.",
+    ["Modo tanque (al revés)"] = "Solo si sos tanque: marca en rojo los enemigos que NO te pegan a vos.",
+    ["Barra de casteo chica"] = "Para ver qué lanza cada enemigo sin elegirlo.",
+    ["Puntos de todas las misiones a la vez"] = "Apagalo si el mapa queda muy cargado.",
+    ["Usar los marcos de ForeverHUD"] = "Prendido si vas en grupo o banda; más claros que los del juego.",
+    ["Más grande si sos sanador"] = "Si curás: vas a mirar estos marcos todo el tiempo.",
+    ["Debuffs que podés limpiar"] = "Si tu clase saca efectos malos (sacerdote, paladín, chamán, druida, mago).",
+    ["Curaciones entrantes"] = "Si sos sanador, para no curar dos veces al mismo.",
+    ["Atenuar fuera de rango"] = "Si sos sanador, para ver a quién no llegás a curar.",
+    ["Grilla con imán"] = "Para alinear todo prolijo al moverlo.",
+    ["Mostrar el objetivo del objetivo"] = "Si sos tanque o sanador, para ver a quién le pega el enemigo.",
+    ["Consultarlo solo cuando están cerca"] = "Prendido: así no se traba el juego preguntando por todos.",
+    ["Transparente mientras caminás"] = "Para poder caminar con el mapa abierto.",
+}
+
+-- Cuando conviene, para las opciones de tamaño, color y transparencia
+local function GenericWhen(n)
+    if n:find("transparencia") or n:find("opacidad") then
+        return "Bajala si tapa lo que hay detrás; subila si no se lee."
+    elseif n:find("separacion") then
+        return "Si los íconos quedan muy pegados o muy lejos entre sí."
+    elseif n:find("color") then
+        return "Para distinguirlo mejor o que combine con el resto."
+    elseif n:find("escala") or n:find("tamano") or n:find("ancho") or n:find("alto") or n:find("letra")
+        or n:find("columnas") or n:find("filas") then
+        return "Si se ve muy chico, muy grande o tapa otra cosa."
+    end
+end
+
+-- Sinonimos del buscador (sin tildes, en minusculas)
+local SYN = {
+    { "aggro", "amenaza", "threat" },
+    { "cd", "cooldown", "recarga", "enfriamiento" },
+    { "nameplate", "placas de nombre", "placa" },
+    { "tooltip", "cuadros de informacion", "cuadro de informacion" },
+    { "buff", "efecto bueno", "beneficio" },
+    { "debuff", "efecto malo", "perjuicio" },
+    { "proc", "se activa solo" },
+    { "bis", "mejor equipo" },
+    { "gs", "gearscore", "nivel de equipo", "nivel de objeto", "ilvl" },
+    { "trinket", "abalorio" },
+    { "interrumpir", "patada", "kick", "cortar" },
+    { "cast", "casteo", "lanzar" },
+    { "frames", "marcos", "recuadros" },
+    { "raid", "banda" },
+    { "party", "grupo" },
+    { "dungeon", "mazmorra", "instancia" },
+    { "spec", "talentos", "rama" },
+    { "aura", "efecto" },
+    { "hud", "vida y recurso" },
+    { "mover", "acomodar", "posicion" },
+    { "bolsas", "bags", "inventario", "banco" },
+    { "mapa", "map" },
+    { "quest", "mision" },
+    { "heal", "curar", "sanador" },
+    { "tank", "tanque" },
+    { "dps", "dano" },
+}
+
+local function Tooltip(frame, title, text, hook)
+    -- (v1.65) Que hace, cuando conviene y las palabras del juego que aparecen
+    local key = tostring(title or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local h = HELP[key]
+    local what = text or (h and h[1])
+    local when = (h and h[2]) or WHEN[key] or GenericWhen(Norm(key))
+    local n = Norm(key .. " " .. (what or ""))
+    local gl, seen = {}, {}
+    for _, g in ipairs(GLOSS) do
+        if #gl >= 3 then break end
+        local a, b = n:find("%f[%w]" .. g[1] .. "%f[%W]")
+        if a and not seen[a] and n:sub(b + 1, b + 2) ~= " (" then
+            gl[#gl + 1] = g[2]
+            seen[a] = true
+        end
+    end
+    if not what and not when and #gl == 0 then return end
+    local function Enter(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(title, 1, 0.82, 0)
-        GameTooltip:AddLine(text, 1, 1, 1, true)
+        if what then GameTooltip:AddLine(what, 1, 1, 1, true) end
+        if when then GameTooltip:AddLine("Cuándo conviene: " .. when, 0.55, 0.9, 0.55, true) end
+        for _, line in ipairs(gl) do GameTooltip:AddLine(line, 0.65, 0.65, 0.65, true) end
         GameTooltip:Show()
-    end)
-    frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    local function Leave() GameTooltip:Hide() end
+    if hook then
+        frame:HookScript("OnEnter", Enter)
+        frame:HookScript("OnLeave", Leave)
+    else
+        frame:SetScript("OnEnter", Enter)
+        frame:SetScript("OnLeave", Leave)
+    end
 end
 
 local function Add(page, w)
@@ -163,7 +593,7 @@ function C:Color(page, x, y, label, get, set, tip)
     return Add(page, b)
 end
 
-function C:Dropdown(page, x, y, label, width, options, get, set)
+function C:Dropdown(page, x, y, label, width, options, get, set, tip)
     local name = NewName()
     local t = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     t:SetPoint("TOPLEFT", page, "TOPLEFT", x, y)
@@ -198,6 +628,8 @@ function C:Dropdown(page, x, y, label, width, options, get, set)
         end
         UIDropDownMenu_SetText(dd, txt)
     end
+    local ddb = _G[name .. "Button"]
+    if ddb then Tooltip(ddb, label, tip, true) end
     return Add(page, dd)
 end
 
@@ -614,14 +1046,6 @@ end
 local GONE = { procs = "auras" }
 local TAB_H = 32 -- alto de la fila de pestañas de una pagina fusionada
 
--- Para buscar: minusculas, sin tildes, sin colores
-local ACC = { ["á"] = "a", ["é"] = "e", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["ü"] = "u", ["ñ"] = "n",
-    ["Á"] = "a", ["É"] = "e", ["Í"] = "i", ["Ó"] = "o", ["Ú"] = "u", ["Ü"] = "u", ["Ñ"] = "n" }
-local function Norm(t)
-    t = tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")
-    t = t:gsub("[\195][\128-\191]", function(ch) return ACC[ch] or ch end)
-    return (t:lower())
-end
 
 local HILITE = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 
@@ -691,7 +1115,7 @@ function C:AddPage(key, title, build, section, short)
     page:SetHeight(WIN_H + TOP_Y - 24)
     page:Hide()
     page.widgets = {}
-    page.kw = { title, short, SECTION_NAME[section] or "" }
+    page.kw = { title, short, SECTION_NAME[section] or "", DESC[key] or "" }
 
     local entry = { key = key, title = title, short = short, section = section,
         order = (map and map[3]) or (100 + i), build = build, btn = btn, page = page }
@@ -757,7 +1181,7 @@ local function BuildSub(entry, sb)
     sp:SetHeight(entry.page:GetHeight() - TAB_H)
     sp:Hide()
     sp.widgets = {}
-    sp.kw = { sb.title, sb.label }
+    sp.kw = { sb.title, sb.label, DESC[sb.key] or "" }
     sb.page = sp
     local ok, err = pcall(sb.build, C, sp)
     if not ok then H:Print("|cffff4040ERROR en la página " .. entry.title .. " > " .. sb.label .. ":|r " .. tostring(err)) end
@@ -777,6 +1201,7 @@ local function ShowSub(entry, key)
     entry.curSub = cur.key
     C.currentSub = cur.key
     RefreshOne(cur.page)
+    C:UpdateDesc()
 end
 
 -- Arma la pagina (y, si es fusionada, su fila de pestañas)
@@ -879,6 +1304,19 @@ function C:Search(text)
         return
     end
     self.searching = true
+    -- (v1.65) Sinonimos: "aggro" tambien busca "amenaza" y "threat"
+    local terms = { q }
+    for _, grp in ipairs(SYN) do
+        local hit = false
+        for _, t in ipairs(grp) do
+            if t == q or (#q >= 3 and t:find(q, 1, true) == 1) then hit = true end
+        end
+        if hit then for _, t in ipairs(grp) do if t ~= q then terms[#terms + 1] = t end end end
+    end
+    local function Has(hay)
+        for _, t in ipairs(terms) do if hay:find(t, 1, true) then return true end end
+        return false
+    end
     -- Las paginas se arman la primera vez que se busca, para conocer sus textos
     local function Hay(page)
         if not page.hay or page.hayN ~= #page.kw then
@@ -893,14 +1331,14 @@ function C:Search(text)
             BuildEntry(e)
             if e.key ~= self.current then e.page:Hide() end
         end
-        e.match = Hay(e.page):find(q, 1, true) and true or false
+        e.match = Has(Hay(e.page))
         e.matchSub = nil
         for _, sb in ipairs(e.subs or {}) do
             if not sb.built then
                 BuildSub(e, sb)
                 if not (e.key == self.current and e.curSub == sb.key) then sb.page:Hide() end
             end
-            if Hay(sb.page):find(q, 1, true) then
+            if Has(Hay(sb.page)) then
                 e.match = true
                 e.matchSub = e.matchSub or sb.key
             end
@@ -935,7 +1373,15 @@ function C:Select(key)
         RefreshPage(entry)
     end
     self.current = entry.key
+    self:UpdateDesc()
     if not self.searching then self:LayoutNav() end
+end
+
+-- (v1.65) Arriba del contenido: para que sirve la pagina (o la pestaña) abierta
+function C:UpdateDesc()
+    if not self.desc then return end
+    local d = (self.currentSub and DESC[self.currentSub]) or DESC[self.current or ""] or ""
+    self.desc:SetText(d)
 end
 
 function C:RefreshAll()
@@ -971,6 +1417,14 @@ function C:Build()
     local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", win, "TOPLEFT", 16, -14)
     title:SetText(GOLD_HEX .. "Forever|rHUD  |cff999999v" .. H.version .. "|r")
+
+    local desc = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    desc:SetPoint("TOPLEFT", win, "TOPLEFT", NAV_W + 24, -12)
+    desc:SetWidth(CONTENT_W - 30)
+    desc:SetHeight(26)
+    desc:SetJustifyH("LEFT")
+    desc:SetJustifyV("MIDDLE")
+    self.desc = desc
 
     local close = CreateFrame("Button", "ForeverHUDConfigClose", win, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -4, -4)

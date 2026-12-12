@@ -295,7 +295,7 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 **Qué pidió el usuario:** reformar la ventana de configuración para que la entienda alguien que nunca jugó WoW, sin cambiar qué hace cada opción (solo dónde está, cómo se llama y cómo se explica). Vio maquetas y, a pedido suyo, se siguió la recomendación: **menú B** (árbol lateral como las Opciones de interfaz de Blizzard, con la Inicio de 3 pasos y la explicación de cada rol de la C), **Auras 1** (pestañas internas Qué vigilar / Cómo se ven / Cuándo aparecen, con la tira "Así se ve ahora" de la 2) y **avanzadas forma 1** (un solo interruptor que agrega un bloque "AVANZADO" al final de cada página). Por partes, una versión por parte:
 1. **Estructura y nombres** (v1.63.0, hecho).
 2. **Fusiones** (v1.64.0, hecho): Auras y efectos (rastreador, grupos y condiciones; se va Procs), Cooldowns y abalorios, Casteo del enemigo e interrupción, Marcos de grupo y banda (marcos y estilo), Barras de acción y botones.
-3. **Textos y glosario:** una línea de "para qué sirve" en cada página, términos explicados la primera vez, tooltips de "qué hace" y "cuándo conviene", sinónimos en el buscador (aggro, amenaza, threat, cd, recarga).
+3. **Textos y glosario** (v1.65.0, hecho): una línea de "para qué sirve" en cada página, términos explicados la primera vez, tooltips de "qué hace" y "cuándo conviene", sinónimos en el buscador (aggro, amenaza, threat, cd, recarga).
 4. **Avanzadas y recomendados:** interruptor "Opciones avanzadas" (apagado por defecto) y "Volver a lo recomendado" con confirmación en cada página.
 
 **v1.63.0 (parte 1):**
@@ -316,6 +316,15 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - `GONE = { procs = "auras" }`: la página Procs ya no se agrega y `C:Select("procs")` lleva a Auras y efectos.
 - La tira "Así se ve ahora" de la maqueta 2 no hizo falta: con las pestañas de auras abiertas, los grupos de verdad ya se llenan con auras de ejemplo en la pantalla (vista previa de la v1.47), que muestra mejor cómo queda.
 - Textos con rutas viejas actualizados ("Mi personaje > Auras y efectos", "Cooldowns y abalorios", "Casteo e interrupción", "la pestaña Estilo de esta página").
+
+**v1.65.0 (parte 3, textos):**
+- `Config.lua`: tablas `DESC` (para qué sirve cada página y cada pestaña, por clave), `GLOSS` (24 palabras del juego con su explicación), `HELP` (qué hace y cuándo conviene, por el texto de la opción, para las ~200 que no traían explicación), `WHEN` (cuándo conviene, para opciones que ya traían su explicación y tienen algo que decidir), `GenericWhen` (tamaños, colores, transparencias) y `SYN` (sinónimos del buscador). `Norm` pasó arriba porque la usa el tooltip.
+- La línea de "para qué sirve" va arriba de la columna del contenido, en la fila del título (`C.desc`, 2 renglones como mucho), así no le quita alto a las páginas. Cambia con la página y con la pestaña (`C:UpdateDesc`). También entra en el buscador.
+- `Tooltip` (el de todos los controles) arma: qué hace (el texto propio o `HELP`), "Cuándo conviene" en verde (`HELP`, `WHEN` o `GenericWhen`) y, en gris, hasta 3 palabras del juego que aparezcan y no estén ya explicadas entre paréntesis. `C:Dropdown` acepta tooltip (último parámetro) y lo engancha al botón con `HookScript`.
+- Tooltips que faltaban en listas armadas por código: avisos, categorías de cooldowns de banda, habilidades y abalorios de la fila, grupos de ventanas, marcas del mapa y recordatorios de arma y buff de clase.
+- Buscador: si lo escrito es (o empieza) un término de `SYN`, busca también sus sinónimos.
+- Textos que nombraban páginas viejas: "Rastreador de auras" → "Auras y efectos", "Grupos de auras..." → "Cómo se ven...", "página Equipo/BiS/Vendedor/Pícaro" → la ruta nueva. Los tres avisos de auras se llaman "Auras: …" (las claves no cambian).
+- `config.py`: revisa que cada página y pestaña tenga su línea (y que entre en 2 renglones), que cada opción tenga tooltip, muestra un tooltip de ejemplo y prueba sinónimos del buscador.
 
 ## 3. Combate
 

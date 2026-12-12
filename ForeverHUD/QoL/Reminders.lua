@@ -548,14 +548,16 @@ function F:BuildPage(C, p)
     y = y - 24
     if playerClass == "ROGUE" or playerClass == "SHAMAN" then
         C:Check(p, 0, y, playerClass == "ROGUE" and "Venenos en las armas" or "Mejora de arma (Lengua de fuego, Viento furioso...)",
-            function() return db().weapon end, function(v) db().weapon = v end)
+            function() return db().weapon end, function(v) db().weapon = v end,
+            "Te recuerda ponerle a tus armas su mejora (sin ella pegás mucho menos).")
         y = y - 24
     end
     if SELF_BUFFS[playerClass] then
         local sb = SELF_BUFFS[playerClass]
         local label = sb.text and sb.text:gsub("^Sin ", "") or (Info(sb.ids[1]) or "buff de clase")
         C:Check(p, 0, y, "Tu buff de clase (" .. label .. ")",
-            function() return db().selfBuff end, function(v) db().selfBuff = v end)
+            function() return db().selfBuff end, function(v) db().selfBuff = v end,
+            "Te recuerda ponerte el efecto bueno propio de tu clase si te falta.")
         y = y - 24
     end
     C:Check(p, 0, y, "Buffs de las clases del grupo",

@@ -70,9 +70,9 @@ local ALERTS = {
     { key = "aggro",    label = "Sacaste aggro (en grupo o a tu mascota)",          sound = "alarm", color = { 1.00, 0.15, 0.15 } },
     { key = "procs",    label = "Procs (lista vieja, hasta la v1.48)",                   sound = "bell",  color = { 0.45, 1.00, 0.35 } },
     { key = "missing",  label = "Falta un buff de tu lista al pelear",                sound = "alarm", color = { 1.00, 0.60, 0.15 } },
-    { key = "aproc",    label = "Rastreador de auras: proc o contador lleno",      sound = "bell",  color = { 0.55, 0.85, 1.00 } },
-    { key = "amissing", label = "Rastreador de auras: falta un aura al pelear",   sound = "alarm", color = { 1.00, 0.35, 0.20 } },
-    { key = "aexpire",  label = "Rastreador de auras: aura por vencer",           sound = "bell",  color = { 1.00, 0.80, 0.25 } },
+    { key = "aproc",    label = "Auras: proc o contador lleno",                   sound = "bell",  color = { 0.55, 0.85, 1.00 } },
+    { key = "amissing", label = "Auras: falta un efecto al pelear",      sound = "alarm", color = { 1.00, 0.35, 0.20 } },
+    { key = "aexpire",  label = "Auras: efecto por terminarse",                    sound = "bell",  color = { 1.00, 0.80, 0.25 } },
     { key = "reminder", label = "Recordatorios antes de pelear", noPage = true, sound = "tell", color = { 1.00, 0.75, 0.30 } },
 }
 local ALERT_BY_KEY = {}
@@ -649,7 +649,8 @@ function F:BuildAlertsPage(C, p)
         if ClassOK(a) and not a.noPage then -- noPage: se configura en su propia pagina
             C:Check(p, 0, y, a.label,
                 function() return not db().off[a.key] end,
-                function(v) db().off[a.key] = (not v) or nil end)
+                function(v) db().off[a.key] = (not v) or nil end,
+                "Prende o apaga este aviso en el medio de la pantalla. El botón de al lado elige su sonido.")
             SoundButton(C, p, 300, y - 1, a.key)
             y = y - 24
         end
@@ -686,7 +687,7 @@ function F:BuildProcsPage(C, p)
     C:Text(p, 0, y, "Desde la v1.49 tu lista de procs y buffs es la del Rastreador de auras (una sola lista para el HUD, " ..
         "los avisos y los marcos de banda). Lo que tenías acá ya pasó allá.")
     y = y - 40
-    C:Button(p, 0, y, 200, "Abrir el Rastreador de auras", function() C:Select("auras") end)
+    C:Button(p, 0, y, 200, "Abrir Auras y efectos", function() C:Select("auras") end)
     y = y - 40
     C:Header(p, 0, y, "Vistos en esta sesión")
     y = y - 20
