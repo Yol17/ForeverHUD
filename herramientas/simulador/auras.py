@@ -464,3 +464,22 @@ for sp in (3, 1):
     draw(L, g, f'{OUT}/guerrero_{nm}.png', box=(250, 300, 1100, 760))
     allerr += report(L, g, 'guerrero ' + nm)
 print('TOTAL errores (con guerrero):', len(allerr))
+
+# ----- Caballero de la Muerte (v1.55) -----
+KNOWN_DK = ['Fiebre de Escarcha', 'Peste de sangre', 'Golpe de Escarcha', 'Explosión aullante', 'Armadura inquebrantable', 'Escalofrío mortal',
+    'Frío famélico', 'Helada mental', 'Estrangular', 'Atracción mortal', 'Orden oscura', 'Cuerno del invierno', 'Caparazón antimagia',
+    'Entereza ligada al hielo', 'Muerte y descomposición', 'Potenciar arma de runas', 'Ejército de muertos', 'Pacto de la Muerte', 'Resucitar a un aliado']
+L, g = new_world('DEATHKNIGHT')
+L.execute('SPEC=2')
+L.execute('for _, n in ipairs({%s}) do KNOWN[n] = true end' % ','.join('"%s"' % k for k in KNOWN_DK))
+L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; HOSTILE.target = true
+  AURAS.player = { { name = "Máquina de matar", dur = 30, exp = now + 25, caster = "player" }, { name = "Cuerno del invierno", dur = 120, exp = now + 100, caster = "player" } }
+  AURAS.target = { { name = "Fiebre de Escarcha", harm = true, dur = 15, exp = now + 9, caster = "player" } }''')
+ev(L, 'SPELLS_CHANGED'); ev(L, 'PLAYER_TALENT_UPDATE'); ev(L, 'PLAYER_TARGET_CHANGED'); ev(L, 'UNIT_AURA', 'player'); tick(L, 8)
+items = lambda k: [L.eval('ForeverHUD.Auras.groups["%s"].items[%d].name' % (k, i + 1)) for i in range(L.eval('#ForeverHUD.Auras.groups["%s"].items' % k))]
+glow = lambda n: L.eval('(function() for _,b in ipairs(ForeverHUD.Auras.activeCDs) do if b.spell=="%s" then return b.glow:IsShown() end end end)()' % n)
+print('----- caballero escarcha | aviso:', clean(L.eval('ForeverHUD.Auras.warnText') or ''))
+print('   debajo:', items('under'), '| procs:', items('procs'), '| buffs:', items('buffs'), '| cooldowns:', L.eval('#ForeverHUD.Auras.activeCDs'),
+      '| Golpe de Escarcha brilla:', glow('Golpe de Escarcha'), '| Explosión aullante brilla:', glow('Explosión aullante'))
+draw(L, g, f'{OUT}/caballero_escarcha.png', box=(250, 300, 1100, 760))
+print('TOTAL errores (con caballero):', len(allerr + report(L, g, 'caballero')))

@@ -1,4 +1,4 @@
-ForeverHUD v1.54.0 - WotLK 3.3.5a
+ForeverHUD v1.55.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -274,6 +274,19 @@ auras y HUD > Grupos de auras, sin tocar codigo.
   Todas: Hender armadura con sus stacks (de cualquiera), gritos de
   batalla y de orden, Ira rabiosa, Imprudencia; Carga, Interceptar,
   Zurrar, Represalia, Reflejo de hechizos, Grito intimidador y demas.
+- Caballero de la Muerte (nuevo en 1.55; las runas ya las muestra el
+  juego), segun la rama:
+  Sangre: Sangre vampirica; Arma runica danzante, Histeria.
+  Escarcha: Maquina de matar y Niebla helada (avisan al entrar); Golpe
+  de Escarcha brilla con Maquina de matar y Explosion aullante con
+  Niebla helada; Armadura inquebrantable; Escalofrio mortal, Frio
+  famelico.
+  Profano: Plaga de ebano en tu objetivo, Escudo de hueso (cargas),
+  Desolacion; Invocar gargola, Zona antimagia.
+  Todas: Fiebre de Escarcha y Peste de sangre (las tuyas, avisan si
+  faltan en tu objetivo), Cuerno del invierno, Caparazon antimagia,
+  Entereza ligada al hielo; Helada mental, Estrangular, Atraccion
+  mortal, Ejercito de muertos, Muerte y descomposicion y demas.
 - Las demas clases: el motor ya funciona (agregas tus auras a mano);
   su lista por defecto se va sumando de a una.
 

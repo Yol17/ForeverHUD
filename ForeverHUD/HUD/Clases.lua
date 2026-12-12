@@ -332,5 +332,55 @@ D.WARRIOR = {
     },
 }
 
+---------------------------------------------------------------------------
+-- Caballero de la Muerte (1 = Sangre, 2 = Escarcha, 3 = Profano)
+-- (las runas ya las muestra el juego)
+---------------------------------------------------------------------------
+D.DEATHKNIGHT = {
+    auras = {
+        -- Todas las ramas
+        { id = 55095, unit = "target", harm = true, mine = true, group = "under", color = { 0.35, 0.65, 1.00 }, warn = { missing = true } }, -- Fiebre de Escarcha
+        { id = 55078, unit = "target", harm = true, mine = true, group = "under", color = { 0.45, 0.85, 0.30 }, warn = { missing = true } }, -- Peste de sangre
+        { id = 57330, unit = "player", group = "buffs" },                                                      -- Cuerno del invierno
+        { id = 48707, unit = "player", group = "buffs" },                                                      -- Caparazón antimagia
+        { id = 48792, unit = "player", group = "buffs" },                                                      -- Entereza ligada al hielo
+        -- Sangre
+        { id = 55233, unit = "player", group = "buffs", spec = 1 },                                            -- Sangre vampírica
+        -- Escarcha
+        { id = 51124, unit = "player", group = "procs", spec = 2, warn = { proc = true } },                   -- Máquina de matar
+        { id = 59052, unit = "player", group = "procs", spec = 2, warn = { proc = true } },                   -- Niebla helada (Escarcha)
+        { id = 51271, unit = "player", group = "buffs", spec = 2 },                                            -- Armadura inquebrantable
+        -- Profano
+        { id = 51735, unit = "target", harm = true, mine = true, group = "under", color = { 0.55, 0.30, 0.75 }, spec = 3 }, -- Plaga de ébano
+        { id = 49222, unit = "player", group = "buffs", spec = 3 },                                            -- Escudo de hueso (cargas)
+        { id = 66803, unit = "player", group = "buffs", spec = 3 },                                            -- Desolación
+    },
+    cooldowns = {
+        { id = 49028, spec = 1 },   -- Arma rúnica danzante
+        { id = 55233, spec = 1 },   -- Sangre vampírica
+        { id = 49016, spec = 1 },   -- Histeria
+        { id = 49143, spec = 2, glow = { id = 51124, unit = "player" } }, -- Golpe de Escarcha (brilla con Máquina de matar)
+        { id = 49184, spec = 2, glow = { id = 59052, unit = "player" } }, -- Explosión aullante (brilla con Niebla helada)
+        { id = 51271, spec = 2 },   -- Armadura inquebrantable
+        { id = 49796, spec = 2 },   -- Escalofrío mortal
+        { id = 49203, spec = 2 },   -- Frío famélico
+        { id = 49206, spec = 3 },   -- Invocar gárgola
+        { id = 49222, spec = 3 },   -- Escudo de hueso
+        { id = 51052, spec = 3 },   -- Zona antimagia
+        47528,                      -- Helada mental
+        47476,                      -- Estrangular
+        49576,                      -- Atracción mortal
+        56222,                      -- Orden oscura (provocar)
+        57330,                      -- Cuerno del invierno
+        48707,                      -- Caparazón antimagia
+        48792,                      -- Entereza ligada al hielo
+        43265,                      -- Muerte y descomposición
+        47568,                      -- Potenciar arma de runas
+        42650,                      -- Ejército de muertos
+        48743,                      -- Pacto de la Muerte
+        61999,                      -- Resucitar a un aliado
+    },
+}
+
 -- Las demas clases van a sumar su apartado aca. Mientras tanto el motor
 -- funciona igual: cada uno puede agregar sus auras desde HUD > Auras.

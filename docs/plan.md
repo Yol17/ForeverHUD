@@ -171,7 +171,7 @@ El usuario preguntó "¿qué le falta?" y pidió ordenarlo y empezar. Orden acor
 2. **Armado por spec** (v1.48.0, hecho): ubicaciones y grupos propios para cada juego de talentos, que cambian solos.
 3. **Una sola lista** (v1.49.0, hecho): la página Procs de Alertas y los marcos de banda leen del rastreador.
 4. **Condiciones por aura** (v1.50.0, hecho): stacks mínimos o máximos, tiempo restante, cooldown "solo cuando está listo".
-5. Las otras 8 clases, una por versión, en este orden: Sacerdote (v1.51.0, hecho), Paladín (v1.52.0, hecho), Druida (v1.53.0, hecho), Guerrero (v1.54.0, hecho), Caballero de la Muerte, Cazador, Mago, Brujo.
+5. Las otras 8 clases, una por versión, en este orden: Sacerdote (v1.51.0, hecho), Paladín (v1.52.0, hecho), Druida (v1.53.0, hecho), Guerrero (v1.54.0, hecho), Caballero de la Muerte (v1.55.0, hecho), Cazador, Mago, Brujo.
 6. Debuffs de banda que faltan en el jefe (pantalla nueva: maquetas antes).
 7. Cooldowns internos de abalorios y encantamientos.
 8. Exportar e importar el armado como texto.
@@ -220,6 +220,10 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 ### Etapa 11, paso 10: Guerrero (v1.54.0, 12/12/2026)
 
 - `HUD/Clases.lua`, `D.WARRIOR`: Armas (Desgarrar propio, Golpe mortal, Gusto por la sangre y Muerte súbita con aviso; Abrumar brilla con Gusto por la sangre), Furia (Oleada de sangre con aviso, Deseo de muerte), Protección (Espada y escudo con aviso y Embate con escudo que brilla; Atronar y Grito desmoralizador de cualquiera con aviso si faltan en el enemigo; Bloquear con escudo, Muro de escudo, Último recurso) y en todas Hender armadura (stacks, de cualquiera), los dos gritos, Ira rabiosa e Imprudencia. 27 cooldowns.
+
+### Etapa 11, paso 11: Caballero de la Muerte (v1.55.0, 12/12/2026)
+
+- `HUD/Clases.lua`, `D.DEATHKNIGHT`: Fiebre de Escarcha y Peste de sangre propias con aviso si faltan; Sangre (Sangre vampírica), Escarcha (Máquina de matar y Niebla helada con aviso; Golpe de Escarcha y Explosión aullante brillan con ellas; Armadura inquebrantable), Profano (Plaga de ébano, Escudo de hueso, Desolación) y en todas Cuerno del invierno, Caparazón antimagia y Entereza ligada al hielo. 23 cooldowns. Las runas no: ya las trae el juego (`RuneFrame`).
 
 ## 3. Combate
 

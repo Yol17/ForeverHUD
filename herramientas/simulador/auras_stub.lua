@@ -62,9 +62,16 @@ GetNumRaidMembers = function() return 0 end
 GetNumPartyMembers = function() return PARTY or 0 end
 GetActiveTalentGroup = function() return ACTIVEGRP or 1 end
 SPEC = 1
-TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" }, DRUID = { "Equilibrio", "Combate feral", "Restauración" }, WARRIOR = { "Armas", "Furia", "Protección" } }
+TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" }, DRUID = { "Equilibrio", "Combate feral", "Restauración" }, WARRIOR = { "Armas", "Furia", "Protección" }, DEATHKNIGHT = { "Sangre", "Escarcha", "Profano" } }
 GetTalentTabInfo = function(i) return TREES[CLASS][i], "x", (i == SPEC) and 51 or 10 end
 SPELLS = {
+  [55095] = "Fiebre de Escarcha", [55078] = "Peste de sangre", [57330] = "Cuerno del invierno", [48707] = "Caparazón antimagia",
+  [48792] = "Entereza ligada al hielo", [55233] = "Sangre vampírica", [51124] = "Máquina de matar", [59052] = "Niebla helada",
+  [51271] = "Armadura inquebrantable", [51735] = "Plaga de ébano", [49222] = "Escudo de hueso", [66803] = "Desolación",
+  [49028] = "Arma rúnica danzante", [49016] = "Histeria", [49143] = "Golpe de Escarcha", [49184] = "Explosión aullante",
+  [49796] = "Escalofrío mortal", [49203] = "Frío famélico", [49206] = "Invocar gárgola", [51052] = "Zona antimagia", [47528] = "Helada mental",
+  [47476] = "Estrangular", [49576] = "Atracción mortal", [56222] = "Orden oscura", [43265] = "Muerte y descomposición",
+  [47568] = "Potenciar arma de runas", [42650] = "Ejército de muertos", [48743] = "Pacto de la Muerte", [61999] = "Resucitar a un aliado",
   [7386] = "Hender armadura", [6673] = "Grito de batalla", [469] = "Grito de orden", [18499] = "Ira rabiosa", [1719] = "Imprudencia",
   [772] = "Desgarrar", [12294] = "Golpe mortal", [60503] = "Gusto por la sangre", [52437] = "Muerte súbita", [46916] = "¡Embate!",
   [12292] = "Deseo de muerte", [50227] = "Espada y escudo", [6343] = "Atronar", [1160] = "Grito desmoralizador", [2565] = "Bloquear con escudo",
