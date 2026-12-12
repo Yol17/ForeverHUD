@@ -296,7 +296,7 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 1. **Estructura y nombres** (v1.63.0, hecho).
 2. **Fusiones** (v1.64.0, hecho): Auras y efectos (rastreador, grupos y condiciones; se va Procs), Cooldowns y abalorios, Casteo del enemigo e interrupción, Marcos de grupo y banda (marcos y estilo), Barras de acción y botones.
 3. **Textos y glosario** (v1.65.0, hecho): una línea de "para qué sirve" en cada página, términos explicados la primera vez, tooltips de "qué hace" y "cuándo conviene", sinónimos en el buscador (aggro, amenaza, threat, cd, recarga).
-4. **Avanzadas y recomendados:** interruptor "Opciones avanzadas" (apagado por defecto) y "Volver a lo recomendado" con confirmación en cada página.
+4. **Avanzadas y recomendados** (v1.66.0, hecho): interruptor "Opciones avanzadas" (apagado por defecto) y "Volver a lo recomendado" con confirmación en cada página.
 
 **v1.63.0 (parte 1):**
 - `Config.lua`: la ventana pasa de 700 a 750 de ancho (`NAV_W` 150 → 200; el contenido sigue en 506 para que ninguna página se salga) y el contenido empieza más arriba (`TOP_Y` -76 → -44), así cada página gana 32 de alto.
@@ -325,6 +325,14 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - Buscador: si lo escrito es (o empieza) un término de `SYN`, busca también sus sinónimos.
 - Textos que nombraban páginas viejas: "Rastreador de auras" → "Auras y efectos", "Grupos de auras..." → "Cómo se ven...", "página Equipo/BiS/Vendedor/Pícaro" → la ruta nueva. Los tres avisos de auras se llaman "Auras: …" (las claves no cambian).
 - `config.py`: revisa que cada página y pestaña tenga su línea (y que entre en 2 renglones), que cada opción tenga tooltip, muestra un tooltip de ejemplo y prueba sinónimos del buscador.
+
+**v1.66.0 (parte 4, avanzadas y recomendados):**
+- Al usuario no le gustó la línea de "para qué sirve" arriba del contenido: se sacó (`C.desc`, `C:UpdateDesc`). `DESC` queda solo para el buscador.
+- Opciones finas: `C:Slider` marca `fhAdv` si el texto tiene ancho, alto, separación, letra, tamaño del número/de los números/del texto, opacidad, transparencia, "desde", cooldown interno o grosor (`FINE`, `IsFine`); `C:Color` siempre. La pestaña `auracond` (Cuándo aparecen) se ve solo con avanzadas o si estás parado en ella (`ADV_TABS`), así "Condiciones..." sigue andando.
+- `AdvCapture` (la primera vez): toma los controles anclados a la página con un solo punto, los agrupa en filas (14 px de tolerancia) y marca las filas que son todas finas. `ApplyAdv`: con avanzadas apagado, oculta los finos y sube lo que está abajo de cada fila vacía; prendido, vuelve todo a su lugar. No se aplica en las páginas que acomodan sus controles solas (`DYNAMIC`: listas de auras, cooldowns, abalorios, casteos, vendedor, pantalla, cooldowns de banda, registro, mazmorras, clics), para no pisar su orden.
+- "Volver a lo recomendado" (`C:ResetPage`): `ResetPaths` refresca los controles de la página con un `H.db` espía (metatabla) y anota qué valores guardados leen; vuelven a `H.defaults` solo los que tienen valor por defecto (nunca `pos`, `role` ni `cfgAdv`, ni entradas que creaste vos, como auras agregadas). Después `H:ApplyAll()` y `C:RefreshAll()`. Sin valores para volver, o en `NO_RESET` (Inicio, Mi clase, la lista de efectos y sus condiciones, armado por talentos, exportar, perfiles, pantalla, registro), el botón queda apagado.
+- Abajo del árbol: casilla "Opciones avanzadas" (`H.db.cfgAdv`, clave nueva, apagada de entrada), cuántas hay ocultas en la página y el botón; `C:UpdateFooter` en cada `Select` y cada cambio de pestaña.
+- Simulador: `stub.lua` suma `GetChildren`; `config.py` cuenta las finas por página, prueba volver a lo recomendado en Amenaza (vuelve `warn`, `solo` y un color, y no toca Casteo) y dibuja Grupos de efectos en básico y en avanzado. Con avanzadas apagado ninguna página se sale.
 
 ## 3. Combate
 

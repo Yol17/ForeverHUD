@@ -111,6 +111,7 @@ function W:SetScrollChild(c) self.sc = c; c:SetParent(self); c:ClearAllPoints();
 function W:SetMinMaxValues() end
 function W:SetValue(v) self.val = v end
 function W:GetNumRegions() local n=0; for _,k in ipairs(self.kids) do if k.kind=="Texture" or k.kind=="FontString" then n=n+1 end end return n end
+function W:GetChildren() local r={}; for _,k in ipairs(self.kids) do if k.kind~="Texture" and k.kind~="FontString" then r[#r+1]=k end end return unpack(r) end
 function W:GetRegions() local r={}; for _,k in ipairs(self.kids) do if k.kind=="Texture" or k.kind=="FontString" then r[#r+1]=k end end return unpack(r) end
 function W:AddLine(t) self.lines = self.lines or {}; self.lines[#self.lines + 1] = tostring(t) end
 function W:AddDoubleLine(a, b) self:AddLine(a .. "  ||  " .. b) end

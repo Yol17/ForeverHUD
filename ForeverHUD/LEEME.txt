@@ -1,4 +1,4 @@
-ForeverHUD v1.65.0 - WotLK 3.3.5a
+ForeverHUD v1.66.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -386,9 +386,21 @@ propulsores...). Se cambian solos al cambiarte el equipo.
 Arreglo en 1.60.1: las auras de ejemplo de la vista previa ya no quedan
 trabadas en pantalla al cerrar el modo mover o la configuracion.
 
+OPCIONES AVANZADAS Y VOLVER A LO RECOMENDADO (1.66)
+Abajo del menu, arriba de "Modo mover":
+- "Opciones avanzadas" (apagado de entrada): apagado, cada pagina muestra
+  lo basico; se ocultan los tamanos finos (ancho, alto, separacion,
+  letra, transparencia...), los colores y la pestana "Cuando aparecen"
+  de Auras y efectos, y las filas que quedan vacias se juntan. Abajo dice
+  cuantas opciones hay ocultas en la pagina. Prendelo para ver todo.
+- "Volver a lo recomendado": vuelve a como venian las opciones de la
+  pagina (o pestana) que estas viendo. Pide confirmacion y no toca las
+  demas paginas ni donde esta cada cosa en la pantalla. No esta en las
+  paginas con listas tuyas (efectos, perfiles, pantalla, registro).
+- Se saco la linea de "para que sirve" de arriba de cada pagina (1.65);
+  esos textos siguen sirviendo para el buscador.
+
 TEXTOS PARA EL QUE NO JUEGA (1.65)
-- Arriba de cada pagina (y de cada pestana) hay una linea que dice para
-  que sirve, con las palabras del juego explicadas.
 - Todas las opciones tienen tooltip (pasa el mouse): que hace y, cuando
   hay algo que decidir, "Cuando conviene" en verde.
 - Si el tooltip usa una palabra del juego (proc, cooldown, aggro, buff,
