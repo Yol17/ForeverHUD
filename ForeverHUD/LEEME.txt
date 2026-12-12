@@ -1,4 +1,4 @@
-ForeverHUD v1.49.0 - WotLK 3.3.5a
+ForeverHUD v1.50.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -198,6 +198,13 @@ auras y HUD > Grupos de auras, sin tocar codigo.
   del enemigo que podes purgar (al lado del marco del objetivo), Ankh
   que te quedan sobre Reencarnacion, y aviso de encantamiento de arma
   (Lengua de Fuego, Viento Furioso o Vida terrestre segun la rama).
+- Condiciones (nuevo en 1.50, HUD > Condiciones de auras o el boton
+  "Condiciones..." de cada aura): mostrar cuando esta, cuando falta (en
+  gris) o siempre; stacks minimos y maximos (por ejemplo, Exponer
+  armadura solo con menos de 5); solo cuando le quedan menos de X
+  segundos. Ademas, en "Agregar" se puede elegir "Cooldown (hechizo)":
+  un cooldown en cualquier grupo, solo cuando esta listo (con brillo),
+  solo mientras se recarga o siempre.
 - Una sola lista (nuevo en 1.49): lo que tenias en la pagina Procs paso
   solo al rastreador ("Al aparecer" al grupo Procs con aviso al entrar,
   "Si falta" a Tus buffs con aviso si falta), y los marcos de banda

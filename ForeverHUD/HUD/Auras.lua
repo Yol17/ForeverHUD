@@ -88,6 +88,20 @@ local OPT = {
         { value = "focus", text = "En el foco" }, { value = "group", text = "En el grupo" },
     },
 }
+OPT.addUnit = {
+    { value = "player", text = "En vos" }, { value = "target", text = "En el objetivo" },
+    { value = "focus", text = "En el foco" }, { value = "group", text = "En el grupo" },
+    { value = "cd", text = "Cooldown (hechizo)" },
+}
+OPT.show = OPT.show
+OPT.auraShow = {
+    { value = "present", text = "Cuando está" }, { value = "missing", text = "Cuando falta (en gris)" },
+    { value = "always", text = "Siempre (gris si falta)" },
+}
+OPT.cdShow = {
+    { value = "ready", text = "Solo cuando está listo (con brillo)" }, { value = "cd", text = "Solo mientras se recarga" },
+    { value = "always", text = "Siempre" },
+}
 A.OPT = OPT
 local UNIT_SHORT = { player = "Vos", target = "Objetivo", focus = "Foco", group = "Grupo" }
 
@@ -131,7 +145,8 @@ end
 ---------------------------------------------------------------------------
 -- Lista de auras: las de la clase (con los cambios del usuario) y las propias
 ---------------------------------------------------------------------------
-local FIELDS = { "unit", "harm", "mine", "group", "color", "max", "warnMissing", "warnProc", "warnExpire", "warnFull", "off", "spec", "band" }
+local FIELDS = { "unit", "harm", "mine", "group", "color", "max", "warnMissing", "warnProc", "warnExpire", "warnFull", "off", "spec", "band",
+    "show", "minStacks", "maxStacks", "below", "type", "cdShow" }
 
 local function Flatten(d)
     local e = {}
@@ -176,6 +191,8 @@ function A:BuildEntries()
         if not e.off and e.name and SpecOK(e.spec, self.spec) then act[#act + 1] = e end
     end
     self.all, self.entries = all, act
+    self.hasCDEntries = nil
+    for _, e in ipairs(act) do if e.type == "cd" then self.hasCDEntries = true end end
     self.bandVersion = (self.bandVersion or 0) + 1
 end
 
@@ -218,6 +235,13 @@ function A:AddCustom(text, unit, opts)
         name = text
     end
     unit = unit or "player"
+    if unit == "cd" then
+        -- (v1.50) un cooldown en un grupo (por ejemplo, "solo cuando esta listo")
+        if not id and not GetSpellInfo(name) then H:Print("para un cooldown, el hechizo tiene que estar en tu libro (o usá su ID).") return end
+        opts = opts or {}
+        opts.type, opts.cdShow, opts.group = "cd", opts.cdShow or "ready", opts.group or "procs"
+        unit = "player"
+    end
     local c = { key = "c" .. db.nextId, id = id, name = (not id) and name or nil, unit = unit,
         harm = (unit == "target" or unit == "focus") or nil, mine = (unit ~= "player") or nil,
         group = (unit == "player") and "buffs" or "under" }
@@ -546,8 +570,8 @@ function A:Scan()
     for _, e in ipairs(self.entries) do
         local on, icon, count, dur, exp, who
         local u = e.unit or "player"
-        if e.group == "none" then
-            -- solo para los marcos de banda: el HUD no la busca
+        if e.group == "none" or e.type == "cd" then
+            -- solo para los marcos de banda, o un cooldown (se mira al armar los grupos)
         elseif u == "group" then
             for _, gu in ipairs(GroupUnits()) do
                 if UnitExists(gu) then
@@ -618,7 +642,7 @@ function A:AddPreview()
     local now = GetTime()
     local cls = H.AuraClasses and H.AuraClasses[self.class] or {}
     for _, e in ipairs(self.entries) do
-        if not e.active and e.group ~= "none" then
+        if not e.active and e.group ~= "none" and e.type ~= "cd" and (e.show or "present") == "present" then
             local key = (e.group and db.groups[e.group] and not db.groups[e.group].kind) and e.group or "under"
             local g = self.groups[key]
             if g then
@@ -707,6 +731,47 @@ local function ByTime(a, b)
     return ea < eb
 end
 
+-- (v1.50) Condiciones: que se ve de cada aura (o cooldown) ahora mismo
+function A:ItemFor(e, now)
+    if e.type == "cd" then
+        if not Known(e.name) then return nil end
+        local start, dur, enabled = GetSpellCooldown(e.name)
+        local onCD = start and dur and dur > 1.5 and enabled == 1
+        local mode = e.cdShow or "ready"
+        if onCD and mode == "ready" then return nil end
+        if not onCD and mode == "cd" then return nil end
+        local _, _, icon = GetSpellInfo(e.name)
+        local it = { name = e.name, icon = icon or e.icon, count = 0, color = e.color, entry = e, order = e.index }
+        if onCD then
+            it.dur, it.exp, it.dim = dur, start + dur, true
+        else
+            it.dur, it.exp, it.glowColor = 0, 0, { 1, 0.85, 0.2 }
+        end
+        return it
+    end
+    local show = e.show or "present"
+    if e.active then
+        if show == "missing" then return nil end
+        local c = e.count or 0
+        if e.minStacks and e.minStacks > 0 and c < e.minStacks then return nil end
+        if e.maxStacks and e.maxStacks > 0 and c > e.maxStacks then return nil end
+        if e.below and e.below > 0 then
+            self.timeCond = true
+            if not (e.exp and e.exp > 0 and e.exp - now <= e.below) then return nil end
+        end
+        return { name = e.name, icon = e.aicon or e.icon, count = e.count, dur = e.dur,
+            exp = e.exp, color = e.color, who = e.who, max = e.max, entry = e, order = e.index }
+    end
+    if show == "missing" or show == "always" then
+        -- falta: se ve en gris (solo si es un hechizo que conocés o la agregaste vos)
+        if e.custom or Known(e.name) or not e.id then
+            return { name = e.name, icon = e.aicon or e.icon, count = 0, dur = 0, exp = 0,
+                color = e.color, entry = e, order = e.index, missing = true }
+        end
+    end
+    return nil
+end
+
 function A:CollectAll()
     local db = DB()
     local cls = H.AuraClasses and H.AuraClasses[self.class] or {}
@@ -715,13 +780,15 @@ function A:CollectAll()
         if g then wipe(g.items) end
     end
     if not H.db.auras then return end
+    local now = GetTime()
+    self.timeCond = nil
     for _, e in ipairs(self.entries) do
-        if e.active and e.group ~= "none" then
-            local key = (e.group and db.groups[e.group] and not db.groups[e.group].kind) and e.group or "under"
-            local g = self.groups[key]
-            if g then
-                g.items[#g.items + 1] = { name = e.name, icon = e.aicon or e.icon, count = e.count, dur = e.dur,
-                    exp = e.exp, color = e.color, who = e.who, max = e.max, entry = e, order = e.index }
+        if e.group ~= "none" then
+            local it = self:ItemFor(e, now)
+            if it then
+                local key = (e.group and db.groups[e.group] and not db.groups[e.group].kind) and e.group or "under"
+                local g = self.groups[key]
+                if g then g.items[#g.items + 1] = it end
             end
         end
     end
@@ -829,14 +896,18 @@ end
 function A:Fill(el, it, s)
     el.item = it
     local c = it.color or (it.entry and it.entry.color) or { 0.85, 0.70, 0.25 }
+    local gray = (it.missing or it.dim) and true or false
+    if el.icon then el.icon:SetDesaturated(gray) end
+    el:SetAlpha(it.missing and 0.65 or 1)
     if el.form == "bars" then
         el.icon:SetTexture(it.icon or QMARK)
-        el:SetColor(c[1], c[2], c[3])
+        if it.missing then el:SetColor(0.45, 0.45, 0.45) else el:SetColor(c[1], c[2], c[3]) end
         local txt = s.name and it.name or ""
         if s.stacks and it.count and it.count > 1 then txt = txt .. " x" .. it.count end
         if it.who and it.who ~= UnitName("player") then txt = txt .. " · " .. it.who end
+        if it.missing then txt = txt .. " (falta)" end
         el.text:SetText(txt)
-        if it.dur and it.dur > 0 then el.bar:SetMinMaxValues(0, it.dur) else el.bar:SetMinMaxValues(0, 1); el.bar:SetValue(1) end
+        if it.dur and it.dur > 0 then el.bar:SetMinMaxValues(0, it.dur) else el.bar:SetMinMaxValues(0, 1); el.bar:SetValue(it.missing and 0 or 1) end
     elseif el.form == "icons" then
         el.icon:SetTexture(it.icon or QMARK)
         el.count:SetText((s.stacks and it.count and it.count > 1) and it.count or "")
@@ -1478,6 +1549,7 @@ function A:Create()
             accW = 0
             Safe("avisos", A.UpdateWarn, A)
             if A.dirtyGroup then A.dirtyGroup = false; A.dirty = true end
+            if A.timeCond then A.dirty = true end
         end
     end)
     self.dirty = true
@@ -1492,6 +1564,7 @@ function A:OnEvent(event, unit)
         end
     elseif event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_USABLE" or event == "BAG_UPDATE" then
         self:UpdateCooldowns()
+        if self.hasCDEntries then self.dirty = true end
     elseif event == "SPELLS_CHANGED" or event == "PLAYER_LEVEL_UP" then
         self:BuildEntries()
         self:BuildCooldowns()
@@ -1649,7 +1722,7 @@ function A:BuildListPage(C, p)
     eb:SetHeight(20)
     eb:SetPoint("TOPLEFT", p, "TOPLEFT", 148, y)
     local addUnit = "player"
-    C:Dropdown(p, 280, y + 12, "", 100, OPT.unit, function() return addUnit end, function(v) addUnit = v end)
+    C:Dropdown(p, 280, y + 12, "", 100, OPT.addUnit, function() return addUnit end, function(v) addUnit = v end)
     local function DoAdd()
         local key = A:AddCustom(eb:GetText(), addUnit)
         if key then
@@ -1741,6 +1814,10 @@ function A:BuildListPage(C, p)
     y = y - 26
     C:Check(p, 0, y, "Avisar si falta en combate", get("warnMissing", false), function(v) set("warnMissing")(v or nil) end,
         "Texto rojo arriba del HUD y alerta al entrar en combate o si se cae.")
+    C:Button(p, 250, y, 140, "Condiciones...", function()
+        if selKey then A.selKey = selKey end
+        C:Select("auracond")
+    end, "Cuándo se muestra: cuando está o cuando falta, stacks mínimos o máximos, poco tiempo, o (en los cooldowns) solo cuando está listo.")
 
     A:PreviewHook(C, p)
     p.onShow = function()
@@ -1764,6 +1841,7 @@ function A:BuildListPage(C, p)
                 r.name:SetText(col .. (e.name or "?") .. ((e.off or other) and "|r" or ""))
                 local gs = DB().groups[e.group or "under"]
                 local info = (UNIT_SHORT[e.unit or "player"] or "") .. " · " .. ((gs and gs.label) or "Debajo del HUD")
+                if e.type == "cd" then info = "Cooldown · " .. ((gs and gs.label) or "Debajo del HUD") end
                 if e.group == "none" then info = "Solo en los marcos de banda" elseif e.band then info = info .. " · banda" end
                 if e.off then info = "|cff808080quitada|r"
                 elseif other then info = "|cff808080solo " .. SpecText(e.spec) .. "|r" end
@@ -1938,6 +2016,56 @@ function A:BuildCooldownPage(C, p)
     end
 end
 
+-- (v1.50) Condiciones de cada aura
+function A:BuildCondPage(C, p)
+    local function Sel()
+        for _, e in ipairs(A.all or {}) do if e.key == A.selKey then return e end end
+    end
+    local function IsCD() local e = Sel(); return e and e.type == "cd" end
+    local function set(field) return function(v) local e = Sel(); if e then A:SetField(e, field, v); Refresh(p) end end end
+    local function get(field, def) return function() local e = Sel(); if e and e[field] ~= nil then return e[field] end return def end end
+    local y = 0
+    C:Header(p, 0, y, "Condiciones de cada aura")
+    y = y - 20
+    C:Text(p, 0, y, "Cuándo se muestra cada aura de tu lista. Por ejemplo: Exponer armadura solo con menos de 5 stacks, " ..
+        "Hacer picadillo solo en sus últimos 5 segundos, un escudo solo cuando falta, o un cooldown solo cuando está listo.")
+    y = y - 50
+    C:Dropdown(p, 0, y, "Aura", 200, function()
+        local out = {}
+        for _, e in ipairs(A.all or {}) do
+            if not e.off and SpecOK(e.spec, A.spec) then out[#out + 1] = { value = e.key, text = (e.name or "?") .. (e.type == "cd" and " (cooldown)" or "") } end
+        end
+        return out
+    end, function() return A.selKey end, function(v) A.selKey = v; Refresh(p) end)
+    C:Button(p, 330, y - 12, 160, "Volver a la lista", function() C:Select("auras") end)
+    y = y - 50
+    C:Dropdown(p, 0, y, "Mostrar", 240,
+        function() return IsCD() and OPT.cdShow or OPT.auraShow end,
+        function() local e = Sel(); if not e then return nil end; if e.type == "cd" then return e.cdShow or "ready" end return e.show or "present" end,
+        function(v) local e = Sel(); if not e then return end; A:SetField(e, e.type == "cd" and "cdShow" or "show", v); Refresh(p) end)
+    y = y - 52
+    C:Slider(p, 0, y, "Stacks mínimos (0 = sin límite)", 0, 20, 1, get("minStacks", 0),
+        function(v) set("minStacks")(v > 0 and v or nil) end, nil, 200, "Solo se muestra con esta cantidad de stacks o más.")
+    C:Slider(p, 250, y, "Stacks máximos (0 = sin límite)", 0, 20, 1, get("maxStacks", 0),
+        function(v) set("maxStacks")(v > 0 and v or nil) end, nil, 200, "Solo se muestra con esta cantidad de stacks o menos (por ejemplo, 4 para ver cuándo falta llegar a 5).")
+    y = y - 52
+    C:Slider(p, 0, y, "Solo si le quedan menos de (s, 0 = siempre)", 0, 60, 1, get("below", 0),
+        function(v) set("below")(v > 0 and v or nil) end, nil, 200, "Se muestra recién cuando le queda poco tiempo.")
+    y = y - 50
+    local note = C:Text(p, 0, y, "")
+    p.onShow = function()
+        A:BuildEntries()
+        local e = Sel()
+        if not e then
+            for _, x in ipairs(A.all or {}) do if not x.off and SpecOK(x.spec, A.spec) then A.selKey = x.key; break end end
+            e = Sel()
+        end
+        if not e then note:SetText("|cff999999Tu lista está vacía.|r")
+        elseif e.type == "cd" then note:SetText("|cffaaaaaaEs un cooldown: los stacks y el tiempo no se usan. Con «Solo cuando está listo» aparece con brillo cuando lo podés usar.|r")
+        else note:SetText("|cffaaaaaaLas condiciones de stacks y tiempo valen mientras el aura está. «Cuando falta» la muestra en gris cuando no la tenés.|r") end
+    end
+end
+
 function A:BuildSpecPage(C, p)
     local function L() return H.db.specLayouts end
     local y = 0
@@ -1995,6 +2123,7 @@ end
 
 function A:ConfigPages()
     return {
+        { key = "auracond", title = "Condiciones de auras", build = function(C, p) A:BuildCondPage(C, p) end },
         { key = "auraspec", title = "Armado por talentos", build = function(C, p) A:BuildSpecPage(C, p) end },
         { key = "auras", title = "Rastreador de auras", build = function(C, p) A:BuildListPage(C, p) end },
         { key = "auragroups", title = "Grupos de auras", build = function(C, p) A:BuildGroupsPage(C, p) end },

@@ -170,7 +170,7 @@ El usuario preguntó "¿qué le falta?" y pidió ordenarlo y empezar. Orden acor
 1. **Vista previa de auras** (v1.47.0, hecho).
 2. **Armado por spec** (v1.48.0, hecho): ubicaciones y grupos propios para cada juego de talentos, que cambian solos.
 3. **Una sola lista** (v1.49.0, hecho): la página Procs de Alertas y los marcos de banda leen del rastreador.
-4. Condiciones por aura (stacks mínimos o máximos, tiempo restante, cooldown "solo cuando está listo").
+4. **Condiciones por aura** (v1.50.0, hecho): stacks mínimos o máximos, tiempo restante, cooldown "solo cuando está listo".
 5. Las otras 8 clases, una por versión.
 6. Debuffs de banda que faltan en el jefe (pantalla nueva: maquetas antes).
 7. Cooldowns internos de abalorios y encantamientos.
@@ -194,6 +194,12 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - Marcos de banda: `ClassAuraDefs()` en `UI/RaidFrames.lua` usa `A:BandDefs()` (auras activas de tu lista con `band`; `any` = no es "solo las mías"); `CLASS_AURAS` queda solo de respaldo. Los nombres se recalculan cuando cambia la lista (`bandVersion`).
 - `HUD/Clases.lua`: campo `band` y grupo especial `none` ("Solo en los marcos de banda": el HUD no la busca ni la muestra). Sacerdote, Paladín y Druida traen por ahora solo sus auras de banda (las mismas de antes); Chamán suma `band` a Escudo de tierra y Mareas vivas.
 - Página del rastreador: casilla "En los marcos de banda" y el grupo "Solo en los marcos de banda".
+
+### Etapa 11, paso 6: condiciones por aura (v1.50.0, 12/12/2026)
+
+- Campos nuevos en cada aura: `show` (`present`, `missing` = en gris cuando falta, `always`), `minStacks`, `maxStacks`, `below` (solo con menos de X s; el motor vuelve a armar los grupos cada 0,5 s si hay alguna) y `type = "cd"` con `cdShow` (`ready` con brillo, `cd` mientras se recarga, `always`). Todo se decide en `A:ItemFor(e, now)`; las de tipo cooldown no se buscan como aura y se rearman con `SPELL_UPDATE_COOLDOWN`.
+- Lo que falta se ve con el ícono gris y transparente (en barras, barra vacía y "(falta)"); el cooldown en recarga, gris con su tiempo.
+- Configuración: página HUD > Condiciones de auras (clave `auracond`) y botón "Condiciones..." en el editor; en "Agregar", la opción "Cooldown (hechizo)".
 
 ## 3. Combate
 

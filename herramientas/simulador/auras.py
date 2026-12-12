@@ -313,3 +313,29 @@ allerr += report(L, g, 'procs')
 L, g = shaman(3)
 print('chamán resto, banda:', [L.eval('select(1, ForeverHUD.Auras:BandDefs())[%d].name' % (i + 1)) for i in range(L.eval('#select(1, ForeverHUD.Auras:BandDefs())'))])
 print('TOTAL errores (con una sola lista):', len(allerr + report(L, g, 'resto banda')))
+
+# ----- Condiciones (v1.50) -----
+L, g = new_world('ROGUE')
+L.execute('''local now = GetTime()
+  for _, n in ipairs({ "Patada", "Evasión", "Sprint", "Ruptura" }) do KNOWN[n] = true end
+  COMBAT = true; UNITS.target = true; HOSTILE.target = true
+  AURAS.player = { { name = "Hacer picadillo", dur = 21, exp = now + 15, caster = "player" } }
+  AURAS.target = { { name = "Exponer armadura", harm = true, count = 5, dur = 30, exp = now + 20, caster = "player" },
+                   { name = "Veneno mortal", harm = true, count = 3, dur = 12, exp = now + 10, caster = "player" } }
+  local A = ForeverHUD.Auras
+  local function E(n) for _, e in ipairs(A.all) do if e.name == n then return e end end end
+  A:SetField(E("Exponer armadura"), "maxStacks", 4)   -- solo si le faltan stacks
+  A:SetField(E("Hacer picadillo"), "below", 5)        -- solo en sus ultimos 5 s
+  A:SetField(E("Ruptura"), "show", "missing")         -- avisar visualmente que falta
+  A:AddCustom("Patada", "cd")                          -- cooldown: solo cuando esta listo
+  Event("SPELLS_CHANGED"); Event("UNIT_AURA", "target"); for i=1,4 do Tick(0.1) end''')
+names = lambda k: [L.eval('ForeverHUD.Auras.groups["%s"].items[%d].name' % (k, i + 1)) + (' (gris)' if L.eval('ForeverHUD.Auras.groups["%s"].items[%d].missing' % (k, i + 1)) else '') for i in range(L.eval('#ForeverHUD.Auras.groups["%s"].items' % k))]
+print('condiciones, barras:', names('under'), '| procs:', names('procs'))
+L.execute('CDS["Patada"] = { GetTime(), 10 }; Event("SPELL_UPDATE_COOLDOWN"); for i=1,3 do Tick(0.1) end')
+print('   patada en cooldown:', names('procs'))
+L.execute('local now = GetTime(); AURAS.player[1].exp = now + 4; AURAS.target[1].count = 3; Event("UNIT_AURA", "player"); for i=1,6 do Tick(0.1) end')
+print('   picadillo con 4 s y exponer con 3 stacks:', names('under'))
+draw(L, g, f'{OUT}/condiciones.png', box=(250, 300, 1100, 760))
+L.execute('ForeverHUD.Config:Build(); ForeverHUD.Auras.selKey = "8647"; ForeverHUD.Config:Open("auracond"); for i=1,2 do Tick(0.1) end')
+draw(L, g, f'{OUT}/config_condiciones.png', box=(330, 30, 1040, 720))
+print('TOTAL errores (con condiciones):', len(allerr + report(L, g, 'condiciones')))
