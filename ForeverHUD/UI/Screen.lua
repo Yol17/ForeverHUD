@@ -540,7 +540,9 @@ local function BuildOverlay(e)
             end
             SyncOverlay(e)
         elseif btn == "RightButton" then
-            handles[e.key]:Reset()
+            H:Select(handles[e.key])
+            H:OpenMoveMenu(handles[e.key])
+            return
         end
         H:RefreshSelection()
     end)
@@ -548,8 +550,8 @@ local function BuildOverlay(e)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(e.label, 0.55, 0.75, 1)
         GameTooltip:AddLine("Arrastrar: mover (con imán a la grilla)", 1, 1, 1)
-        GameTooltip:AddLine("Clic: elegir (flechas, escala, transparencia, ocultar)", 1, 1, 1)
-        GameTooltip:AddLine("Clic derecho: volver a su lugar original", 1, 1, 1)
+        GameTooltip:AddLine("Clic: elegir y ver sus opciones (escala, transparencia, ocultar)", 1, 1, 1)
+        GameTooltip:AddLine("Clic derecho: menú de opciones", 1, 1, 1)
         if e.note then GameTooltip:AddLine(e.note, 0.7, 0.7, 0.7, true) end
         if e.protected then GameTooltip:AddLine("En combate queda bloqueado.", 1, 0.5, 0.5) end
         GameTooltip:Show()
@@ -598,7 +600,8 @@ local function KeepPlace(e, d)
 end
 
 local function MakeHandle(e)
-    local h = { label = e.label, noHide = e.noHide, entry = e }
+    local h = { label = e.label, noHide = e.noHide, entry = e, page = "screen" }
+    function h:GetOverlay() return overlays[e.key] end
     function h:Locked() return Locked(e) end
     function h:IsAvailable() return Active(e) and DB().showBlizz end
     function h:SetSelected() OverlayLook(e) end
@@ -819,4 +822,415 @@ end
 
 function S:ConfigPages()
     return { { key = "screen", title = "Pantalla", build = function(C, p) S:BuildPage(C, p) end } }
+end
+
+---------------------------------------------------------------------------
+-- (v1.46) Modo mover con opciones: ventanita al lado de lo que elegis y
+-- menu con clic derecho (como los de Blizzard). Las opciones de cada
+-- elemento estan en H.MOVER_EXTRAS (o las trae el propio elemento).
+---------------------------------------------------------------------------
+do
+    local floor, abs, format = math.floor, math.abs, string.format
+
+    -- Ayudas para describir opciones
+    local function T(k) return function() return k and H.db[k] or H.db end end
+    local function Num(tbl, key, label, mn, mx, step, kind)
+        return { kind = "slider", label = label, min = mn, max = mx, step = step, fmt = kind,
+            get = function() return tbl()[key] end,
+            set = function(v) tbl()[key] = v; H:ApplyAll() end }
+    end
+    local function Bool(tbl, key, label, setter)
+        return { kind = "check", label = label,
+            get = function() return tbl()[key] end,
+            set = setter or function(v) tbl()[key] = v; H:ApplyAll() end }
+    end
+    local function Cycle(tbl, key, label, values)
+        return { kind = "cycle", label = label, values = values,
+            get = function() return tbl()[key] end,
+            set = function(v) tbl()[key] = v; H:ApplyAll() end }
+    end
+    H.QuickNum, H.QuickBool, H.QuickCycle = Num, Bool, Cycle
+
+    local HPTEXT = { { value = "both", text = "Valor y %" }, { value = "value", text = "Solo el valor" },
+        { value = "pct", text = "Solo el %" }, { value = "none", text = "Nada" } }
+
+    H.MOVER_EXTRAS = {
+        hud = { page = "bars", quick = function() return {
+            Num(T(), "hpHeight", "Alto de la vida", 8, 26, 1),
+            Num(T(), "powerHeight", "Alto del recurso", 6, 30, 1),
+            Num(T(), "powerFont", "Número del recurso", 8, 26, 1),
+            Cycle(T(), "hpText", "Texto de la vida", HPTEXT),
+            Bool(T(), "swing", "Swing timer"),
+            Bool(T(), "hpClassColor", "Vida con el color de tu clase"),
+        } end },
+        threat = { page = "threat",
+            selectable = function() return H.db.threat and H.db.threat.enabled end,
+            detach = function() H.db.threat.detached = true end,
+            quick = function() return {
+                Num(T("threat"), "height", "Alto", 6, 20, 1),
+                Num(T("threat"), "width", "Ancho (separada)", 120, 320, 10),
+                Bool(T("threat"), "detached", "Separada del HUD", function(v)
+                    local f = H.features.threat
+                    if f and f.SetDetached then f:SetDetached(v) else H.db.threat.detached = v; H:ApplyAll() end
+                end),
+            } end },
+        threatList = { page = "threat", quick = function() return { Num(T("threat"), "listRows", "Filas", 3, 10, 1) } end },
+        castTarget = { page = "castbar", quick = function() return {
+            Num(T("castbar"), "tW", "Ancho", 120, 420, 10), Num(T("castbar"), "tH", "Alto", 10, 36, 1),
+            Bool(T("castbar"), "icon", "Ícono"), Bool(T("castbar"), "onlyHostile", "Solo enemigos"),
+        } end },
+        castFocus = { page = "castbar", quick = function() return {
+            Num(T("castbar"), "fW", "Ancho", 120, 420, 10), Num(T("castbar"), "fH", "Alto", 10, 36, 1),
+            Bool(T("castbar"), "focusName", "Nombre de quien castea"),
+        } end },
+        meter = { page = "meter", quick = function() return {
+            Num(T("meter"), "rows", "Filas", 4, 20, 1), Num(T("meter"), "width", "Ancho", 340, 560, 10),
+            Num(T("meter"), "scale", "Escala", 0.6, 1.6, 0.05, "dec"),
+        } end },
+        alerts = { page = "alerts", quick = function() return {
+            Num(T("alerts"), "size", "Tamaño del texto", 16, 48, 1),
+            Num(T("alerts"), "duration", "Duración (segundos)", 0.8, 4, 0.1, "dec1"),
+            Bool(T("alerts"), "flash", "Destello en pantalla"),
+        } end },
+        raidcds = { page = "raidcds", quick = function() return {
+            Num(T("raidcds"), "maxRows", "Filas", 5, 40, 1), Num(T("raidcds"), "width", "Ancho", 150, 320, 5),
+            Num(T("raidcds"), "scale", "Escala", 0.6, 1.6, 0.05, "dec"),
+        } end },
+        raidfight = { page = "raidfight", quick = function() return { Num(T("raidfight"), "scale", "Escala", 0.6, 1.6, 0.05, "dec") } end },
+        bars = { page = "interface", quick = function() return {
+            Num(T("bars"), "size", "Tamaño de los botones", 24, 48, 1), Num(T("bars"), "gap", "Separación", 0, 12, 1),
+        } end },
+        micro = { page = "interface" },
+        bags = { page = "interface" },
+        raid = { page = "raidframes", quick = function() return {
+            Num(T("raidframes"), "nameScale", "Letra del nombre", 0.6, 1.6, 0.05, "dec"),
+            Num(T("raidframes"), "hpScale", "Letra de la vida", 0.6, 1.6, 0.05, "dec"),
+        } end },
+        raidleader = { page = "raidleader", quick = function() return { Num(T("raidleader"), "scale", "Escala", 0.6, 1.6, 0.05, "dec") } end },
+        reminders = { page = "reminders", quick = function() return { Bool(T("reminders"), "alert", "También alerta en el centro") } end },
+        gold = { page = "gold", quick = function() return { Num(T("gold"), "scale", "Escala", 0.6, 1.6, 0.05, "dec") } end },
+    }
+
+    local function Fmt(it, v)
+        v = tonumber(v) or 0
+        if it.fmt == "pct" then return floor(v * 100 + 0.5) .. "%" end
+        if it.fmt == "dec" then return format("%.2f", v) end
+        if it.fmt == "dec1" then return format("%.1f", v) end
+        return tostring(floor(v + 0.5))
+    end
+
+    local function Report(h, err)
+        H:Print("|cffff4040ERROR en las opciones de " .. tostring(h and h.label) .. ":|r " .. tostring(err))
+    end
+
+    -- Opciones de un elemento (las suyas y, en los de Blizzard, escala, transparencia y ocultar)
+    local function ItemsFor(h)
+        local list = {}
+        if h.quick then
+            local ok, r = pcall(h.quick)
+            if not ok then Report(h, r)
+            elseif type(r) == "table" then for _, it in ipairs(r) do list[#list + 1] = it end end
+        end
+        if h.GetScale then
+            list[#list + 1] = { kind = "slider", label = "Escala", min = 0.5, max = 2, step = 0.05, fmt = "dec",
+                get = function() return h:GetScale() end, set = function(v) h:SetScale(v) end }
+            list[#list + 1] = { kind = "slider", label = "Transparencia", min = 0.1, max = 1, step = 0.05, fmt = "pct",
+                get = function() return h:GetAlpha() end, set = function(v) h:SetAlpha(v) end }
+            if not h.noHide then
+                list[#list + 1] = { kind = "check", label = "Ocultar",
+                    get = function() return h:GetHidden() end, set = function(v) h:SetHidden(v) end }
+            end
+        end
+        return list
+    end
+    H.MoveItemsFor = ItemsFor
+
+    local function Run(h, fn, ...)
+        local ok, err = pcall(fn, ...)
+        if not ok then Report(h, err) end
+    end
+
+    local function OpenPage(h)
+        if h.beforePage then Run(h, h.beforePage) end
+        if H.Config then H.Config:Open(h.page or "screen") end
+    end
+
+    local function ResetPlace(h)
+        if h.Reset then Run(h, h.Reset, h) end
+        H:RefreshSelection()
+    end
+
+    -----------------------------------------------------------------------
+    -- Ventanita
+    -----------------------------------------------------------------------
+    local QP, pools, used = nil, { cycle = {}, slider = {}, check = {} }, {}
+    local W = 280
+    local nSl, nCb = 0, 0
+
+    local function NewCycle()
+        local r = CreateFrame("Frame", nil, QP)
+        r:SetWidth(W - 24)
+        r:SetHeight(24)
+        r.label = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        r.label:SetPoint("LEFT", r, "LEFT", 0, 0)
+        r.label:SetWidth(82)
+        r.label:SetJustifyH("LEFT")
+        local function B(txt, x, d)
+            local b = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+            b:SetWidth(22)
+            b:SetHeight(20)
+            b:SetPoint("LEFT", r, "LEFT", x, 0)
+            b:SetText(txt)
+            b:SetScript("OnClick", function()
+                local it = r.item
+                if not it then return end
+                local cur, idx = it.get(), 1
+                for i, v in ipairs(it.values) do if v.value == cur then idx = i end end
+                idx = (idx - 1 + d) % #it.values + 1
+                Run(r.handle, it.set, it.values[idx].value)
+            end)
+            return b
+        end
+        B("<", 84, -1)
+        B(">", W - 24 - 22, 1)
+        r.value = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        r.value:SetPoint("LEFT", r, "LEFT", 108, 0)
+        r.value:SetWidth(W - 24 - 108 - 24)
+        r.value:SetJustifyH("CENTER")
+        return r
+    end
+
+    local function NewSlider()
+        nSl = nSl + 1
+        local name = "ForeverHUDQuickSl" .. nSl
+        local sl = CreateFrame("Slider", name, QP, "OptionsSliderTemplate")
+        sl:SetWidth(W - 40)
+        sl:SetHeight(16)
+        sl.title, sl.low, sl.high = _G[name .. "Text"], _G[name .. "Low"], _G[name .. "High"]
+        sl:SetScript("OnValueChanged", function(self, v)
+            local it = self.item
+            if not it then return end
+            v = floor(v / it.step + 0.5) * it.step
+            v = tonumber(format("%.2f", v))
+            self.title:SetText(it.label .. ": " .. "|cffe6c34c" .. Fmt(it, v) .. "|r")
+            if self.refreshing or v == self.last then return end
+            self.last = v
+            QP.pending, QP.pendingSl = v, self   -- se aplica en el OnUpdate (no en cada pixel)
+        end)
+        return sl
+    end
+
+    local function NewCheck()
+        nCb = nCb + 1
+        local name = "ForeverHUDQuickCb" .. nCb
+        local cb = CreateFrame("CheckButton", name, QP, "UICheckButtonTemplate")
+        cb:SetWidth(22)
+        cb:SetHeight(22)
+        cb.text = _G[name .. "Text"]
+        cb.text:SetFontObject(GameFontHighlightSmall)
+        cb:SetScript("OnClick", function(self)
+            if self.item then Run(self.handle, self.item.set, self:GetChecked() and true or false) end
+        end)
+        return cb
+    end
+
+    local function BuildQP()
+        QP = H:Panel(UIParent, W, 100, 14, true)
+        QP:SetBackdropColor(0.04, 0.04, 0.06, 0.96)
+        QP:SetFrameStrata("FULLSCREEN_DIALOG")
+        QP:SetFrameLevel(30)
+        QP:EnableMouse(true)
+        QP:SetClampedToScreen(true)
+        QP.title = QP:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        QP.title:SetPoint("TOPLEFT", QP, "TOPLEFT", 12, -10)
+        QP.title:SetWidth(W - 44)
+        QP.title:SetJustifyH("LEFT")
+        local x = CreateFrame("Button", nil, QP, "UIPanelCloseButton")
+        x:SetWidth(26)
+        x:SetHeight(26)
+        x:SetPoint("TOPRIGHT", QP, "TOPRIGHT", -2, -2)
+        x:SetScript("OnClick", function() QP:Hide(); QP.closedFor = H.selected end)
+        QP.note = QP:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        QP.note:SetWidth(W - 24)
+        QP.note:SetJustifyH("LEFT")
+        local function Btn(txt, w, pt, xo)
+            local b = CreateFrame("Button", nil, QP, "UIPanelButtonTemplate")
+            b:SetWidth(w)
+            b:SetHeight(22)
+            b:SetPoint(pt, QP, pt, xo, 10)
+            b:SetText(txt)
+            return b
+        end
+        QP.more = Btn("Más opciones...", 120, "BOTTOMLEFT", 10)
+        QP.reset = Btn("Original", 96, "BOTTOMRIGHT", -10)
+        QP.more:SetScript("OnClick", function() if QP.handle then OpenPage(QP.handle) end end)
+        QP.reset:SetScript("OnClick", function() if QP.handle then ResetPlace(QP.handle) end end)
+        local acc = 0
+        QP:SetScript("OnUpdate", function(_, el)
+            acc = acc + el
+            if acc < 0.15 or not QP.pendingSl then return end
+            acc = 0
+            local sl, v = QP.pendingSl, QP.pending
+            QP.pendingSl = nil
+            if sl.item then Run(sl.handle, sl.item.set, v) end
+        end)
+        QP:Hide()
+    end
+
+    function H:HideQuick()
+        if QP then QP:Hide() end
+    end
+
+    local function Take(kind)
+        used[kind] = (used[kind] or 0) + 1
+        local p = pools[kind]
+        local w = p[used[kind]]
+        if not w then
+            w = (kind == "cycle" and NewCycle()) or (kind == "slider" and NewSlider()) or NewCheck()
+            p[used[kind]] = w
+        end
+        w:Show()
+        return w
+    end
+
+    function H:ShowQuick(h)
+        if not self.moveMode then return end
+        if not QP then BuildQP() end
+        if QP.closedFor and QP.closedFor ~= h then QP.closedFor = nil end
+        if QP.closedFor == h then return end
+        local sameH = (QP.handle == h)
+        QP.handle = h
+        if not sameH then QP.pendingSl = nil end
+        for _, p in pairs(pools) do for _, w in ipairs(p) do w:Hide(); w.item = nil end end
+        wipe(used)
+        QP.title:SetText(h.label or "?")
+        local items = ItemsFor(h)
+        local y = -34
+        for _, it in ipairs(items) do
+            if it.kind == "cycle" then
+                local r = Take("cycle")
+                r.item, r.handle = it, h
+                r.label:SetText(it.label)
+                local cur, txt = it.get(), "?"
+                for _, v in ipairs(it.values) do if v.value == cur then txt = v.text end end
+                r.value:SetText(txt)
+                r:ClearAllPoints()
+                r:SetPoint("TOPLEFT", QP, "TOPLEFT", 12, y)
+                y = y - 28
+            elseif it.kind == "slider" then
+                local sl = Take("slider")
+                sl.handle = h
+                sl.refreshing = true
+                sl.item = it
+                sl:SetMinMaxValues(it.min, it.max)
+                sl:SetValueStep(it.step)
+                sl.low:SetText(Fmt(it, it.min))
+                sl.high:SetText(Fmt(it, it.max))
+                local v = tonumber(it.get()) or it.min
+                sl.last = v
+                sl:SetValue(v)
+                sl.title:SetText(it.label .. ": " .. "|cffe6c34c" .. Fmt(it, v) .. "|r")
+                sl.refreshing = false
+                sl:ClearAllPoints()
+                sl:SetPoint("TOPLEFT", QP, "TOPLEFT", 20, y - 14)
+                y = y - 46
+            elseif it.kind == "check" then
+                local cb = Take("check")
+                cb.item, cb.handle = it, h
+                cb.text:SetText(it.label)
+                cb:SetChecked(it.get() and true or false)
+                cb:ClearAllPoints()
+                cb:SetPoint("TOPLEFT", QP, "TOPLEFT", 10, y)
+                y = y - 24
+            end
+        end
+        if #items == 0 then
+            QP.note:SetText("Sus opciones están en su página de la configuración.")
+            QP.note:ClearAllPoints()
+            QP.note:SetPoint("TOPLEFT", QP, "TOPLEFT", 12, y)
+            QP.note:Show()
+            y = y - 30
+        else
+            QP.note:Hide()
+        end
+        if h.Locked and h:Locked() then
+            QP.note:SetText("|cffff6060Bloqueado hasta salir de combate.|r")
+            QP.note:ClearAllPoints()
+            QP.note:SetPoint("TOPLEFT", QP, "TOPLEFT", 12, y)
+            QP.note:Show()
+            y = y - 18
+        end
+        if h.Reset then QP.reset:Show() else QP.reset:Hide() end
+        QP:SetHeight(-y + 40)
+        -- al lado del elemento (a la derecha si entra; si no, a la izquierda)
+        local ov = h.overlay or (h.GetOverlay and h:GetOverlay())
+        QP:ClearAllPoints()
+        if ov and ov:IsShown() and ov:GetRight() then
+            local right = ov:GetRight() + W + 12 < UIParent:GetRight()
+            -- si abajo no entra, se apoya en la parte de abajo del elemento
+            local low = (ov:GetTop() or 0) - (-y + 40) < 10
+            local v = low and "BOTTOM" or "TOP"
+            if right then
+                QP:SetPoint(v .. "LEFT", ov, v .. "RIGHT", 8, 0)
+            else
+                QP:SetPoint(v .. "RIGHT", ov, v .. "LEFT", -8, 0)
+            end
+        else
+            QP:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        end
+        QP:Show()
+    end
+
+    -----------------------------------------------------------------------
+    -- Menu con clic derecho
+    -----------------------------------------------------------------------
+    local menuFrame
+    local function Presets(it)
+        local out, seen = {}, {}
+        for i = 0, 4 do
+            local v = it.min + (it.max - it.min) * i / 4
+            v = tonumber(format("%.2f", floor(v / it.step + 0.5) * it.step))
+            if not seen[v] then seen[v] = true; out[#out + 1] = v end
+        end
+        local cur = tonumber(it.get())
+        if cur and not seen[cur] then out[#out + 1] = cur end
+        table.sort(out)
+        return out, cur
+    end
+
+    function H:OpenMoveMenu(h)
+        if not menuFrame then menuFrame = CreateFrame("Frame", "ForeverHUDMoveMenu", UIParent, "UIDropDownMenuTemplate") end
+        local menu = { { text = h.label or "?", isTitle = 1, notCheckable = 1 } }
+        local locked = h.Locked and h:Locked()
+        for _, it in ipairs(ItemsFor(h)) do
+            if it.kind == "cycle" then
+                local sub, cur = {}, it.get()
+                for _, v in ipairs(it.values) do
+                    local val = v.value
+                    sub[#sub + 1] = { text = v.text, checked = (val == cur),
+                        func = function() Run(h, it.set, val); CloseDropDownMenus() end }
+                end
+                menu[#menu + 1] = { text = it.label, hasArrow = 1, notCheckable = 1, menuList = sub }
+            elseif it.kind == "slider" then
+                local sub = {}
+                local vals, cur = Presets(it)
+                for _, v in ipairs(vals) do
+                    sub[#sub + 1] = { text = Fmt(it, v), checked = (v == cur),
+                        func = function() Run(h, it.set, v); CloseDropDownMenus() end }
+                end
+                menu[#menu + 1] = { text = it.label .. ": " .. Fmt(it, cur), hasArrow = 1, notCheckable = 1, menuList = sub }
+            elseif it.kind == "check" then
+                menu[#menu + 1] = { text = it.label, checked = it.get() and true or false, keepShownOnClick = 1,
+                    func = function() Run(h, it.set, not it.get()) end }
+            end
+        end
+        menu[#menu + 1] = { text = "", disabled = 1, notCheckable = 1 }
+        if h.Reset then
+            menu[#menu + 1] = { text = "Volver a su lugar", notCheckable = 1, disabled = locked and 1 or nil,
+                func = function() ResetPlace(h) end }
+        end
+        menu[#menu + 1] = { text = "Todas las opciones...", notCheckable = 1, func = function() OpenPage(h) end }
+        menu[#menu + 1] = { text = "Cerrar", notCheckable = 1, func = function() CloseDropDownMenus() end }
+        EasyMenu(menu, menuFrame, "cursor", 0, 0, "MENU")
+    end
 end

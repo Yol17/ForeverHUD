@@ -1,4 +1,4 @@
-ForeverHUD v1.45.0 - WotLK 3.3.5a
+ForeverHUD v1.46.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -615,9 +615,20 @@ minimapa: aparece una grilla y cada elemento muestra un recuadro con
 su nombre. Verde = ForeverHUD. Azul = marcos de Blizzard.
 - Arrastrar con clic izquierdo (con iman a la grilla y a los bordes).
 - Clic: elegirlo. Despues se mueve con las flechas de a 1 pixel
-  (Shift + flecha = 10). En la ventana del modo mover se le cambia la
-  escala, la transparencia, se lo oculta o vuelve a su lugar ("Original").
-- Clic derecho: vuelve a su lugar original.
+  (Shift + flecha = 10). Ademas (nuevo en 1.46) aparece al lado una
+  ventanita con sus opciones: por ejemplo, en el HUD el alto de la vida
+  y del recurso, el numero del recurso y el texto de la vida; en los
+  grupos de auras la forma, donde va, hacia donde crece, cuando se ve,
+  tamaños, letra, nombre, tiempo y brillo; en los cooldowns el tamaño y
+  si van separados; en las alertas, la amenaza, los casteos, el medidor,
+  las barras y los paneles de banda, sus tamaños y escalas. En los
+  marcos de Blizzard: escala, transparencia y ocultar. "Mas opciones..."
+  abre su pagina de la configuracion y "Original" lo vuelve a su lugar.
+- Clic derecho: menu como los de Blizzard con las mismas opciones (con
+  submenus), "Volver a su lugar" y "Todas las opciones...".
+- Lo que esta pegado al HUD (grupos de auras, cooldowns, amenaza) tambien
+  se elige y se configura; si lo arrastras, se separa y pasa a moverse
+  solo (en sus opciones se puede volver a pegar).
 - "Restablecer todo" devuelve todo (ForeverHUD y Blizzard) a su lugar.
 Se puede mover: barras de accion (cada una), mascota, posturas/formas,
 totems, menu, bolsas, experiencia, reputacion, jugador, mascota, objetivo,

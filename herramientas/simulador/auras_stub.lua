@@ -127,3 +127,8 @@ GetShapeshiftForm = function() return 0 end
 IsInInstance = function() return nil, "none" end
 GetZoneText = function() return "" end
 UnitInRaid = function() return nil end; UnitInParty = function() return nil end
+EasyMenu = function(menu) LASTMENU = menu end
+CloseDropDownMenus = function() end
+GetCursorPosition = function() return CURX or 0, CURY or 0 end
+IsMouseButtonDown = function() return MOUSEDOWN end
+GameTooltip = GameTooltip or Make("Frame", "GameTooltip", UIParent)

@@ -260,7 +260,15 @@ function A:GroupFrame(key)
     self.nGroups = (self.nGroups or 0) + 1
     H.defaults.pos[mk] = H.defaults.pos[mk] or { "CENTER", "CENTER", 220, 140 - self.nGroups * 30 }
     H:RegisterMover(mk, "Auras: " .. ((DB().groups[key] or {}).label or key), f,
-        function() local s = DB().groups[key]; return s and s.anchor == "free" end, { scaled = true })
+        function() local s = DB().groups[key]; return s and s.anchor == "free" end, {
+            scaled = true,
+            page = "auragroups",
+            beforePage = function() A.cfgGroup = key end,
+            -- pegado al HUD tambien se elige (si se ve) y al arrastrarlo pasa a "Suelto"
+            selectable = function() return DB().groups[key] and f:IsShown() and f:GetWidth() > 2 end,
+            detach = function() DB().groups[key].anchor = "free" end,
+            quick = function() return A:QuickItems(key) end,
+        })
     self.groups[key] = g
     return g
 end
@@ -640,6 +648,19 @@ end
 ---------------------------------------------------------------------------
 -- Dibujo
 ---------------------------------------------------------------------------
+-- El grupo tiene algo para mostrar con tu clase y rama (aunque ahora este vacio)
+function A:GroupUsed(key)
+    local s = DB().groups[key]
+    if not s then return false end
+    local cls = H.AuraClasses and H.AuraClasses[self.class] or {}
+    if s.kind == "totems" then return cls.totems and true or false end
+    if s.kind == "purge" then return cls.purge and true or false end
+    for _, e in ipairs(self.entries or {}) do
+        if (e.group or "under") == key then return true end
+    end
+    return false
+end
+
 function A:RenderGroup(key)
     local s, g = DB().groups[key], self.groups[key]
     if not s or not g then return end
@@ -672,8 +693,15 @@ function A:RenderGroup(key)
         end
     end
     if n == 0 then
-        if H.moveMode and s.anchor == "free" then
-            g.frame:SetWidth(90); g.frame:SetHeight(24); g.frame:Show()
+        if H.moveMode and (s.anchor == "free" or self:GroupUsed(key)) then
+            -- en el modo mover se ve el lugar que ocupa, para poder elegirlo y configurarlo
+            local w, h = 90, 24
+            if form == "bars" then w, h = s.barW + 6, s.barH + 6
+            elseif form == "pips" then w, h = s.barW, s.barH
+            elseif form == "icons" then w, h = max(s.icon * 3 + s.gap * 2, 60), s.icon end
+            g.frame:SetWidth(w); g.frame:SetHeight(max(h, 16)); g.frame:Show()
+            g.visible = true
+            return
         else
             g.frame:SetWidth(1); g.frame:SetHeight(1); g.frame:Hide()
         end
@@ -1181,7 +1209,20 @@ function A:Create()
     cdRow:SetHeight(H.db.cdSize)
     cdRow:EnableMouse(false)
     self.cdRow = cdRow
-    H:RegisterMover("cd", "Cooldowns", cdRow, function() return H.db.cds and H.db.cdDetached end, { scaled = true })
+    H:RegisterMover("cd", "Cooldowns", cdRow, function() return H.db.cds and H.db.cdDetached end, {
+        scaled = true,
+        page = "cooldowns",
+        selectable = function() return H.db.cds and cdRow:IsShown() end,
+        detach = function() H.db.cdDetached = true end,
+        quick = function()
+            local db = function() return H.db end
+            return {
+                H.QuickNum(db, "cdSize", "Tamaño de los íconos", 14, 40, 1),
+                H.QuickBool(db, "cdOneRow", "Una sola fila"),
+                H.QuickBool(db, "cdDetached", "Separados del HUD", function(v) A:SetDetached(v) end),
+            }
+        end,
+    })
 
     self:EnsureGroups()
     self:BuildEntries()
@@ -1275,8 +1316,44 @@ function A:Refresh()
     self:UpdateWarn()
 end
 
-function A:OnMoveMode()
-    if self.built then self:Render() end
+-- Opciones rapidas de un grupo (ventanita y clic derecho del modo mover)
+function A:QuickItems(key)
+    local function S() return DB().groups[key] or {} end
+    local function Set(field) return function(v) local s = DB().groups[key]; if s then s[field] = v; H:ApplyAll() end end end
+    local function Get(field) return function() return S()[field] end end
+    local s = S()
+    local items = {}
+    if not s.kind then items[#items + 1] = { kind = "cycle", label = "Forma", values = OPT.form, get = Get("form"), set = Set("form") } end
+    items[#items + 1] = { kind = "cycle", label = "Dónde va", values = OPT.anchor, get = Get("anchor"), set = Set("anchor") }
+    items[#items + 1] = { kind = "cycle", label = "Crece", values = OPT.grow, get = Get("grow"), set = Set("grow") }
+    items[#items + 1] = { kind = "cycle", label = "Cuándo se ve", values = OPT.show, get = Get("show"), set = Set("show") }
+    if s.form == "bars" and not s.kind then
+        items[#items + 1] = { kind = "slider", label = "Ancho de barra", min = 40, max = 400, step = 2, get = Get("barW"), set = Set("barW") }
+        items[#items + 1] = { kind = "slider", label = "Alto de barra", min = 4, max = 30, step = 1, get = Get("barH"), set = Set("barH") }
+    elseif s.form == "pips" and not s.kind then
+        items[#items + 1] = { kind = "slider", label = "Ancho", min = 40, max = 400, step = 2, get = Get("barW"), set = Set("barW") }
+        items[#items + 1] = { kind = "slider", label = "Alto", min = 4, max = 30, step = 1, get = Get("barH"), set = Set("barH") }
+    end
+    if s.form ~= "pips" or s.kind then
+        items[#items + 1] = { kind = "slider", label = "Ícono", min = 10, max = 64, step = 1, get = Get("icon"), set = Set("icon") }
+    end
+    items[#items + 1] = { kind = "slider", label = "Letra", min = 6, max = 24, step = 1, get = Get("font"), set = Set("font") }
+    items[#items + 1] = { kind = "check", label = "Nombre", get = Get("name"), set = Set("name") }
+    items[#items + 1] = { kind = "check", label = "Tiempo", get = Get("time"), set = Set("time") }
+    items[#items + 1] = { kind = "check", label = "Brillo", get = Get("glow"), set = Set("glow") }
+    return items
+end
+
+function A:OnMoveMode(on)
+    if not self.built then return end
+    self:Render()
+    -- los lugares vacios recien aparecieron: que el modo mover los vea para poder elegirlos
+    if on and not self.mmGuard then
+        self.mmGuard = true
+        local ok, err = pcall(H.SetMoveMode, H, true)
+        self.mmGuard = false
+        if not ok then Report("modo mover", err) end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -1541,6 +1618,7 @@ function A:BuildGroupsPage(C, p)
     C:Check(p, 125, y, "Parpadeo al vencer", get("flash", false), set("flash"))
     local note = C:Text(p, 0, y - 30, "")
     p.onShow = function()
+        if A.cfgGroup then gsel = A.cfgGroup; A.cfgGroup = nil end
         if not DB().groups[gsel] then gsel = "under" end
         local s = S()
         nb:SetText(s and s.label or "")

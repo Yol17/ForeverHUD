@@ -26,7 +26,7 @@ def new_world(cls):
     L.execute(src('auras_stub.lua'))
     L.execute('CLASS = "%s"' % cls)
     L.execute('GL={} NG={} setmetatable(_G,{__index=function(_,k) GL[k]=true end,__newindex=function(t,k,v) NG[k]=true rawset(t,k,v) end})')
-    for f in ['Core.lua', 'Config.lua', 'HUD/Rogue.lua', 'HUD/Clases.lua', 'HUD/Auras.lua', 'Combat/Alerts.lua']:
+    for f in ['Core.lua', 'Config.lua', 'HUD/Rogue.lua', 'HUD/Clases.lua', 'HUD/Auras.lua', 'Combat/Alerts.lua', 'UI/Screen.lua']:
         L.execute(src(R + 'ForeverHUD/' + f))
     L.execute('Event("ADDON_LOADED", "ForeverHUD"); Event("PLAYER_LOGIN"); Event("PLAYER_ENTERING_WORLD"); for i=1,5 do Tick(0.1) end')
     return L, g
@@ -98,7 +98,8 @@ def report(L, g, name):
     gl = sorted(k for k in L.eval('GL').keys())
     ng = sorted(k for k in L.eval('NG').keys() if not str(k).startswith('ForeverHUDCfgW'))
     miss = sorted(L.eval('MISSING or {}').keys()) if L.eval('MISSING') else []
-    errs = [p for p in L.eval('PRINTS').values() if 'ERROR' in str(p)]
+    # los marcos de Blizzard del modo mover no existen en este simulador (UI/Screen.lua los busca)
+    errs = [p for p in L.eval('PRINTS').values() if 'ERROR' in str(p) and not ('en screen' in str(p) and 'GetLeft' in str(p))]
     print(f'[{name}] globales leídos que no existen:', gl)
     print(f'[{name}] globales nuevos:', ng)
     print(f'[{name}] métodos que faltan en el simulador:', miss)
@@ -214,3 +215,32 @@ L.execute('ForeverHUD:SetMoveMode(false); ForeverHUD.Auras:RestoreClass(); Forev
 print('restaurar:', L.eval('#ForeverHUD.db.aura.custom'), L.eval('next(ForeverHUD.db.aura.over) == nil'))
 allerr += report(L, g, 'config')
 print('TOTAL errores:', len(allerr))
+
+# ----- Modo mover con opciones (v1.46): ventanita y clic derecho -----
+L, g = shaman(2)
+L.execute('ForeverHUD:SetMoveMode(true); for i=1,3 do Tick(0.1) end')
+sel = lambda k: L.execute('ForeverHUD:Select(ForeverHUD.movers["%s"]); for i=1,2 do Tick(0.1) end' % k)
+print('elegibles en el modo mover:', sorted(k for k in L.eval('(function() local t={} for k,m in pairs(ForeverHUD.movers) do if ForeverHUD:MoverSelectable(m) then t[#t+1]=k end end return t end)()').values()))
+sel('aura_under')
+print('ventanita:', L.eval('ForeverHUD.selected.label'), '| opciones:', len(L.eval('ForeverHUD.MoveItemsFor(ForeverHUD.selected)')))
+draw(L, g, f'{OUT}/mover_ventanita_auras.png', box=(250, 0, 1100, 760))
+# cambiar la forma desde la ventanita (boton >)
+L.execute('local it = ForeverHUD.MoveItemsFor(ForeverHUD.selected)[1]; it.set("icons"); for i=1,3 do Tick(0.1) end')
+print('forma ahora:', L.eval('ForeverHUD.db.aura.groups.under.form'))
+# arrastrar el grupo pegado: pasa a suelto
+L.execute('''local m = ForeverHUD.movers["aura_under"]; local o = m.overlay
+  CURX, CURY = 100, 100; MOUSEDOWN = true; o.scripts.OnMouseDown(o, "LeftButton")
+  CURX, CURY = 160, 140; o.scripts.OnUpdate(o, 0.1); MOUSEDOWN = nil; o.scripts.OnMouseUp(o, "LeftButton"); for i=1,3 do Tick(0.1) end''')
+print('después de arrastrar:', L.eval('ForeverHUD.db.aura.groups.under.anchor'), L.eval('ForeverHUD.db.pos.aura_under and ForeverHUD.db.pos.aura_under[1]'))
+sel('hud')
+print('HUD:', [L.eval('ForeverHUD.MoveItemsFor(ForeverHUD.selected)[%d].label' % (i + 1)) for i in range(len(L.eval('ForeverHUD.MoveItemsFor(ForeverHUD.selected)')))])
+draw(L, g, f'{OUT}/mover_ventanita_hud.png', box=(250, 0, 1100, 760))
+# clic derecho en los cooldowns
+L.execute('local m = ForeverHUD.movers["cd"]; local o = m.overlay; o.scripts.OnMouseUp(o, "RightButton")')
+print('menú cooldowns:', [L.eval('LASTMENU[%d].text' % (i + 1)) for i in range(len(L.eval('LASTMENU')))])
+L.execute('for _, it in ipairs(LASTMENU) do if it.text and it.text:find("Tamaño") then it.menuList[#it.menuList].func() end end; for i=1,3 do Tick(0.1) end')
+print('tamaño de cooldowns:', L.eval('ForeverHUD.db.cdSize'))
+L.execute('for _, it in ipairs(LASTMENU) do if it.text == "Todas las opciones..." then it.func() end end; for i=1,3 do Tick(0.1) end')
+print('página abierta:', L.eval('ForeverHUDConfig and ForeverHUDConfig:IsShown()'))
+allerr += report(L, g, 'mover')
+print('TOTAL errores (con mover):', len(allerr))

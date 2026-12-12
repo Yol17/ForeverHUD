@@ -154,6 +154,16 @@ Los nombres se leen del cliente por ID de hechizo, así que funcionan en cualqui
 - Simulador: `herramientas/simulador/auras.py`.
 - **Pendiente:** que el usuario lo pruebe; apartado de las otras 8 clases (tabla de arriba); pasar la lista de "HUD > Procs" de Alertas al rastreador; exportar e importar armados (perfiles en texto); usar la lista del rastreador en los marcos de banda (`CLASS_AURAS`).
 
+### Etapa 11, paso 2: configurar desde el modo mover (v1.46.0, 12/12/2026)
+
+**Qué pidió el usuario:** "¿podés hacer que todo sea personalizable desde este modo además del menú?" (con una captura del modo mover). De las maquetas eligió la mezcla: **B** (ventanita al lado del elemento) con el **clic derecho de C** (menú como los de Blizzard).
+
+**Cómo quedó:**
+- `UI/Screen.lua` (bloque nuevo al final): ventanita (`H:ShowQuick`) que sale al lado del recuadro elegido (a la derecha si entra, si no a la izquierda; apoyada abajo si no entra hacia abajo) con filas de tres tipos: ciclo (`<` valor `>`), deslizador (se aplica como mucho cada 0,15 s) y casilla; abajo "Más opciones..." (abre su página) y "Original". El clic derecho (`H:OpenMoveMenu`) arma un menú con `EasyMenu`: los ciclos y deslizadores como submenús (5 valores del rango más el actual), las casillas tildables, "Volver a su lugar", "Todas las opciones..." y "Cerrar". En los marcos de Blizzard: escala, transparencia y ocultar (salieron de la ventana del modo mover, que quedó más chica).
+- Opciones de cada elemento: `H.MOVER_EXTRAS[clave] = { quick, page, selectable, detach, beforePage }` (HUD, amenaza y su lista, casteos, medidor, alertas, cooldowns de banda, pelea, barras de acción, marcos de banda, panel de líder, recordatorios, oro); los grupos de auras y los cooldowns traen las suyas desde `HUD/Auras.lua` (`A:QuickItems`). `H:RegisterMover` acepta esas mismas claves en `opts`.
+- Lo pegado al HUD (grupos de auras, cooldowns, amenaza) es elegible (`H:MoverSelectable`); si se arrastra más de 8 px se separa donde está (`detach`) y se guarda su posición. En el modo mover, los grupos de auras vacíos que tu clase usa muestran su lugar para poder elegirlos.
+- Simulador: `auras.py` prueba elegir, cambiar la forma desde la ventanita, arrastrar un grupo pegado, el menú de los cooldowns y "Todas las opciones...".
+
 ## 3. Combate
 
 ### 3a. Alertas en pantalla (hecho, v1.3.0)
