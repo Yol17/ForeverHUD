@@ -62,9 +62,15 @@ GetNumRaidMembers = function() return 0 end
 GetNumPartyMembers = function() return PARTY or 0 end
 GetActiveTalentGroup = function() return ACTIVEGRP or 1 end
 SPEC = 1
-TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" }, DRUID = { "Equilibrio", "Combate feral", "Restauración" }, WARRIOR = { "Armas", "Furia", "Protección" }, DEATHKNIGHT = { "Sangre", "Escarcha", "Profano" }, HUNTER = { "Bestias", "Puntería", "Supervivencia" } }
+TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" }, DRUID = { "Equilibrio", "Combate feral", "Restauración" }, WARRIOR = { "Armas", "Furia", "Protección" }, DEATHKNIGHT = { "Sangre", "Escarcha", "Profano" }, HUNTER = { "Bestias", "Puntería", "Supervivencia" }, MAGE = { "Arcano", "Fuego", "Escarcha" } }
 GetTalentTabInfo = function(i) return TREES[CLASS][i], "x", (i == SPEC) and 51 or 10 end
 SPELLS = {
+  [41425] = "Hipotermia", [1463] = "Escudo de maná", [36032] = "Explosión Arcana", [44401] = "Andanada de proyectiles", [12536] = "Claridad mental",
+  [12042] = "Poder Arcano", [12043] = "Presencia mental", [48108] = "Racha caliente", [54741] = "Iniciador de incendios", [44457] = "Bomba viviente",
+  [22959] = "Abrasar mejorado", [11129] = "Combustión", [57761] = "¡Bola de Fuego!", [44544] = "Dedos de Escarcha", [12472] = "Venas heladas",
+  [11426] = "Barrera de hielo", [31661] = "Aliento de dragón", [11113] = "Ola explosiva", [31687] = "Invocar elemental de agua", [44572] = "Congelación profunda",
+  [11958] = "Preparación en frío", [2139] = "Contrahechizo", [45438] = "Bloque de hielo", [1953] = "Traslación", [12051] = "Evocación",
+  [55342] = "Reflejo exacto", [66] = "Invisibilidad", [122] = "Nova de Escarcha", [120] = "Cono de frío",
   [1130] = "Marca del cazador", [1978] = "Picadura de serpiente", [136] = "Aliviar mascota", [34074] = "Aspecto de la víbora", [34477] = "Redirección",
   [3045] = "Fuego rápido", [19574] = "Cólera de las bestias", [34471] = "La bestia interior", [34027] = "Orden de matar", [53220] = "Disparo firme mejorado",
   [56453] = "Cerrar y cargar", [53301] = "Disparo explosivo", [3674] = "Flecha negra", [19577] = "Intimidación", [34026] = "Orden de matar",

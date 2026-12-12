@@ -432,5 +432,54 @@ D.HUNTER = {
     },
 }
 
+---------------------------------------------------------------------------
+-- Mago (1 = Arcano, 2 = Fuego, 3 = Escarcha)
+---------------------------------------------------------------------------
+D.MAGE = {
+    purge = true,  -- buffs de magia del enemigo (para Robar hechizo)
+    auras = {
+        -- Todas las ramas
+        { id = 41425, unit = "player", harm = true, group = "buffs" },                                          -- Hipotermia (no hay Bloque de hielo)
+        { id = 1463,  unit = "player", group = "buffs" },                                                       -- Escudo de maná
+        -- Arcano
+        { id = 36032, unit = "player", harm = true, group = "counter", spec = 1, max = 4, color = { 0.80, 0.45, 1.00 } }, -- Explosión arcana (0 a 4)
+        { id = 44401, unit = "player", group = "procs", spec = 1, warn = { proc = true } },                    -- Andanada de proyectiles
+        { id = 12536, unit = "player", group = "procs", spec = 1, warn = { proc = true } },                    -- Claridad (Concentración arcana)
+        { id = 12042, unit = "player", group = "buffs", spec = 1 },                                             -- Poder arcano
+        { id = 12043, unit = "player", group = "buffs", spec = 1 },                                             -- Presencia de ánimo
+        -- Fuego
+        { id = 48108, unit = "player", group = "procs", spec = 2, warn = { proc = true } },                    -- Racha caliente
+        { id = 54741, unit = "player", group = "procs", spec = 2 },                                             -- Iniciador de incendios
+        { id = 44457, unit = "target", harm = true, mine = true, group = "under", color = { 1.00, 0.45, 0.10 }, spec = 2 }, -- Bomba viviente
+        { id = 22959, unit = "target", harm = true, group = "under", color = { 0.95, 0.60, 0.20 }, spec = 2 },  -- Abrasar mejorado (de cualquiera)
+        { id = 11129, unit = "player", group = "buffs", spec = 2 },                                             -- Combustión
+        -- Escarcha
+        { id = 57761, unit = "player", group = "procs", spec = 3, warn = { proc = true } },                    -- Cerebro congelado
+        { id = 44544, unit = "player", group = "procs", spec = 3, warn = { proc = true } },                    -- Dedos de escarcha (cargas)
+        { id = 12472, unit = "player", group = "buffs", spec = 3 },                                             -- Venas heladas
+        { id = 11426, unit = "player", group = "buffs", spec = 3 },                                             -- Barrera de hielo
+    },
+    cooldowns = {
+        { id = 12042, spec = 1 },   -- Poder arcano
+        { id = 12043, spec = 1 },   -- Presencia de ánimo
+        { id = 11129, spec = 2 },   -- Combustión
+        { id = 31661, spec = 2 },   -- Aliento de dragón
+        { id = 11113, spec = 2 },   -- Onda explosiva
+        { id = 12472, spec = 3 },   -- Venas heladas
+        { id = 31687, spec = 3 },   -- Invocar elemental de agua
+        { id = 44572, spec = 3, glow = { id = 44544, unit = "player" } }, -- Ultracongelación (brilla con Dedos de escarcha)
+        { id = 11426, spec = 3 },   -- Barrera de hielo
+        { id = 11958, spec = 3 },   -- Preparación en frío
+        2139,                       -- Contrahechizo
+        45438,                      -- Bloque de hielo
+        1953,                       -- Traslación
+        12051,                      -- Evocación
+        55342,                      -- Imagen reflejada
+        66,                         -- Invisibilidad
+        122,                        -- Nova de escarcha
+        120,                        -- Cono de frío
+    },
+}
+
 -- Las demas clases van a sumar su apartado aca. Mientras tanto el motor
 -- funciona igual: cada uno puede agregar sus auras desde HUD > Auras.

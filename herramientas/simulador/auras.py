@@ -504,3 +504,28 @@ L.execute('''local now = GetTime(); UNITS.pet = true; PETHAPPY = 1; AURAS.pet = 
 print('   con mascota descontenta:', clean(L.eval('ForeverHUD.Auras.warnText') or ''), '| buffs:', items('buffs'))
 draw(L, g, f'{OUT}/cazador_supervivencia.png', box=(250, 300, 1100, 760))
 print('TOTAL errores (con cazador):', len(allerr + report(L, g, 'cazador')))
+
+# ----- Mago (v1.57) -----
+KNOWN_MAGE = ['Escudo de maná', 'Poder Arcano', 'Presencia mental', 'Venas heladas', 'Invocar elemental de agua', 'Congelación profunda', 'Barrera de hielo',
+    'Preparación en frío', 'Contrahechizo', 'Bloque de hielo', 'Traslación', 'Evocación', 'Reflejo exacto', 'Invisibilidad', 'Nova de Escarcha', 'Cono de frío']
+for sp in (1, 3):
+    L, g = new_world('MAGE')
+    L.execute('SPEC=%d' % sp)
+    L.execute('for _, n in ipairs({%s}) do KNOWN[n] = true end' % ','.join('"%s"' % k for k in KNOWN_MAGE))
+    if sp == 1:
+        L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; HOSTILE.target = true
+          AURAS.player = { { name = "Explosión Arcana", harm = true, count = 3, dur = 6, exp = now + 5, caster = "player" }, { name = "Andanada de proyectiles", dur = 15, exp = now + 12, caster = "player" } }
+          AURAS.target = { { name = "Intelecto Arcano", dtype = "Magic", dur = 1800, exp = now + 1000 } }''')
+    else:
+        L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; HOSTILE.target = true
+          AURAS.player = { { name = "Dedos de Escarcha", count = 2, dur = 15, exp = now + 12, caster = "player" }, { name = "Hipotermia", harm = true, dur = 30, exp = now + 20 } }''')
+    ev(L, 'SPELLS_CHANGED'); ev(L, 'PLAYER_TALENT_UPDATE'); ev(L, 'PLAYER_TARGET_CHANGED'); ev(L, 'UNIT_AURA', 'player'); tick(L, 8)
+    nm = {1: 'arcano', 3: 'escarcha'}[sp]
+    items = lambda k: [L.eval('ForeverHUD.Auras.groups["%s"].items[%d].name' % (k, i + 1)) for i in range(L.eval('#ForeverHUD.Auras.groups["%s"].items' % k))]
+    glow = lambda n: L.eval('(function() for _,b in ipairs(ForeverHUD.Auras.activeCDs) do if b.spell=="%s" then return b.glow:IsShown() end end end)()' % n)
+    print(f'----- mago {nm} | contador:', items('counter'), L.eval('ForeverHUD.Auras.groups.counter.items[1] and ForeverHUD.Auras.groups.counter.items[1].count'),
+          '| procs:', items('procs'), '| buffs:', items('buffs'), '| purgar:', items('purge'), '| cooldowns:', L.eval('#ForeverHUD.Auras.activeCDs'),
+          '| Ultracongelación brilla:', glow('Congelación profunda'))
+    draw(L, g, f'{OUT}/mago_{nm}.png', box=(250, 0, 1100, 760))
+    allerr += report(L, g, 'mago ' + nm)
+print('TOTAL errores (con mago):', len(allerr))

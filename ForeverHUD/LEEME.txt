@@ -1,4 +1,4 @@
-ForeverHUD v1.56.0 - WotLK 3.3.5a
+ForeverHUD v1.57.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -303,6 +303,20 @@ auras y HUD > Grupos de auras, sin tocar codigo.
   combate, "¡Mascota muerta!" o "¡Mascota descontenta!".
 - Ahora tambien se puede seguir un aura "En tu mascota" (en "Agregar" y
   en "Donde").
+- Mago (nuevo en 1.57), segun la rama:
+  Arcano: Explosion arcana de 0 a 4 como contador, Andanada de
+  proyectiles y Claridad mental (avisan al entrar), Poder arcano,
+  Presencia mental.
+  Fuego: Racha caliente (avisa), Iniciador de incendios, tu Bomba
+  viviente y Abrasar mejorado en tu objetivo, Combustion; Aliento de
+  dragon, Ola explosiva.
+  Escarcha: Cerebro congelado y Dedos de escarcha (avisan) y
+  Congelacion profunda brilla con Dedos de escarcha; Venas heladas,
+  Barrera de hielo; Elemental de agua, Preparacion en frio.
+  Todas: Hipotermia (no hay Bloque de hielo), Escudo de mana, el grupo
+  Purgar con lo que podes robar con Robar hechizo; Contrahechizo,
+  Bloque de hielo, Traslacion, Evocacion, Reflejo exacto, Invisibilidad,
+  Nova de escarcha, Cono de frio.
 - Las demas clases: el motor ya funciona (agregas tus auras a mano);
   su lista por defecto se va sumando de a una.
 
