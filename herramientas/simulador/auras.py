@@ -483,3 +483,24 @@ print('   debajo:', items('under'), '| procs:', items('procs'), '| buffs:', item
       '| Golpe de Escarcha brilla:', glow('Golpe de Escarcha'), '| Explosión aullante brilla:', glow('Explosión aullante'))
 draw(L, g, f'{OUT}/caballero_escarcha.png', box=(250, 300, 1100, 760))
 print('TOTAL errores (con caballero):', len(allerr + report(L, g, 'caballero')))
+
+# ----- Cazador (v1.56) -----
+KNOWN_HUNTER = ['Marca del cazador', 'Picadura de serpiente', 'Aliviar mascota', 'Disparo explosivo', 'Flecha negra', 'Picadura de dracontino',
+    'Disparo Arcano', 'Disparo mortal', 'Fuego rápido', 'Redirección', 'Separación', 'Fingir muerte', 'Disuasión', 'Disparo de dispersión',
+    'Trampa congelante', 'Trampa de escarcha', 'Trampa de inmolación', 'Trampa explosiva']
+L, g = new_world('HUNTER')
+L.execute('SPEC=3')
+L.execute('for _, n in ipairs({%s}) do KNOWN[n] = true end' % ','.join('"%s"' % k for k in KNOWN_HUNTER))
+L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; HOSTILE.target = true
+  AURAS.player = { { name = "Cerrar y cargar", count = 2, dur = 12, exp = now + 10, caster = "player" } }
+  AURAS.target = { { name = "Picadura de serpiente", harm = true, dur = 15, exp = now + 9, caster = "player" }, { name = "Disparo explosivo", harm = true, dur = 2, exp = now + 1.5, caster = "player" } }''')
+ev(L, 'SPELLS_CHANGED'); ev(L, 'PLAYER_TALENT_UPDATE'); ev(L, 'PLAYER_TARGET_CHANGED'); ev(L, 'UNIT_AURA', 'player'); tick(L, 8)
+items = lambda k: [L.eval('ForeverHUD.Auras.groups["%s"].items[%d].name' % (k, i + 1)) for i in range(L.eval('#ForeverHUD.Auras.groups["%s"].items' % k))]
+glow = lambda n: L.eval('(function() for _,b in ipairs(ForeverHUD.Auras.activeCDs) do if b.spell=="%s" then return b.glow:IsShown() end end end)()' % n)
+print('----- cazador superv. sin mascota | aviso:', clean(L.eval('ForeverHUD.Auras.warnText') or ''))
+print('   debajo:', items('under'), '| procs:', items('procs'), '| cooldowns:', L.eval('#ForeverHUD.Auras.activeCDs'), '| Disparo explosivo brilla:', glow('Disparo explosivo'))
+L.execute('''local now = GetTime(); UNITS.pet = true; PETHAPPY = 1; AURAS.pet = { { name = "Aliviar mascota", dur = 15, exp = now + 8, caster = "player" } }
+  Event("UNIT_PET", "player"); Event("UNIT_AURA", "pet"); for i=1,8 do Tick(0.1) end''')
+print('   con mascota descontenta:', clean(L.eval('ForeverHUD.Auras.warnText') or ''), '| buffs:', items('buffs'))
+draw(L, g, f'{OUT}/cazador_supervivencia.png', box=(250, 300, 1100, 760))
+print('TOTAL errores (con cazador):', len(allerr + report(L, g, 'cazador')))

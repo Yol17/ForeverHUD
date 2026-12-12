@@ -5,7 +5,7 @@
 --
 -- Cada aura:
 --   id      = hechizo (el nombre se lee del juego, sirve en cualquier idioma)
---   unit    = "player" (vos), "target", "focus" o "group" (el primero del grupo que la tenga)
+--   unit    = "player" (vos), "target", "focus", "pet" (tu mascota) o "group" (el primero del grupo que la tenga)
 --   harm    = true si es un debuff
 --   mine    = true: solo la tuya (por ejemplo, tu Choque de llamas y no el de otro chaman)
 --   group   = grupo donde se muestra: "under" (barras debajo del HUD), "buffs" (iconos al costado),
@@ -379,6 +379,56 @@ D.DEATHKNIGHT = {
         42650,                      -- Ejército de muertos
         48743,                      -- Pacto de la Muerte
         61999,                      -- Resucitar a un aliado
+    },
+}
+
+---------------------------------------------------------------------------
+-- Cazador (1 = Bestias, 2 = Puntería, 3 = Supervivencia)
+---------------------------------------------------------------------------
+D.HUNTER = {
+    pet = true,    -- aviso de sin mascota en combate, mascota muerta o descontenta
+    auras = {
+        -- Todas las ramas
+        { id = 1130,  unit = "target", harm = true, group = "under", color = { 0.95, 0.35, 0.25 }, warn = { missing = true } }, -- Marca del cazador (de cualquiera)
+        { id = 1978,  unit = "target", harm = true, mine = true, group = "under", color = { 0.40, 0.80, 0.30 } },  -- Picadura de serpiente
+        { id = 136,   unit = "pet", mine = true, group = "buffs" },                                                 -- Aliviar mascota
+        { id = 34074, unit = "player", group = "buffs" },                                                           -- Aspecto de la víbora (para que lo veas)
+        { id = 34477, unit = "player", group = "buffs" },                                                           -- Redirección
+        { id = 3045,  unit = "player", group = "buffs" },                                                           -- Fuego rápido
+        -- Bestias
+        { id = 19574, unit = "pet", group = "buffs", spec = 1 },                                                    -- Cólera de las bestias (en la mascota)
+        { id = 34471, unit = "player", group = "buffs", spec = 1 },                                                 -- La bestia interior
+        { id = 34027, unit = "player", group = "buffs", spec = 1 },                                                 -- Orden de matar (cargas)
+        -- Puntería
+        { id = 53220, unit = "player", group = "procs", spec = 2, warn = { proc = true } },                        -- Disparo firme mejorado
+        -- Supervivencia
+        { id = 56453, unit = "player", group = "procs", spec = 3, warn = { proc = true } },                        -- Cerrar y cargar
+        { id = 53301, unit = "target", harm = true, mine = true, group = "under", color = { 0.95, 0.55, 0.15 }, spec = 3 }, -- Disparo explosivo
+        { id = 3674,  unit = "target", harm = true, mine = true, group = "under", color = { 0.45, 0.30, 0.60 }, spec = 3 }, -- Flecha negra
+    },
+    cooldowns = {
+        { id = 19574, spec = 1 },   -- Cólera de las bestias
+        { id = 19577, spec = 1 },   -- Intimidación
+        { id = 34026, spec = 1 },   -- Orden de matar
+        { id = 53209, spec = 2 },   -- Disparo de quimera
+        { id = 19434, spec = 2 },   -- Disparo apuntado
+        { id = 34490, spec = 2 },   -- Disparo silenciador
+        { id = 23989, spec = 2 },   -- Preparación
+        { id = 53301, spec = 3, glow = { id = 56453, unit = "player" } }, -- Disparo explosivo (brilla con Cerrar y cargar)
+        { id = 3674,  spec = 3 },   -- Flecha negra
+        { id = 19386, spec = 3 },   -- Picadura de dracontino
+        3044,                       -- Disparo Arcano
+        53351,                      -- Disparo mortal
+        3045,                       -- Fuego rápido
+        34477,                      -- Redirección
+        781,                        -- Separación
+        5384,                       -- Fingir muerte
+        19263,                      -- Disuasión
+        19503,                      -- Disparo de dispersión
+        1499,                       -- Trampa congelante
+        13809,                      -- Trampa de escarcha
+        13795,                      -- Trampa de inmolación
+        13813,                      -- Trampa explosiva
     },
 }
 

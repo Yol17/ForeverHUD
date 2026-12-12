@@ -1,4 +1,4 @@
-ForeverHUD v1.55.0 - WotLK 3.3.5a
+ForeverHUD v1.56.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -287,6 +287,22 @@ auras y HUD > Grupos de auras, sin tocar codigo.
   faltan en tu objetivo), Cuerno del invierno, Caparazon antimagia,
   Entereza ligada al hielo; Helada mental, Estrangular, Atraccion
   mortal, Ejercito de muertos, Muerte y descomposicion y demas.
+- Cazador (nuevo en 1.56), segun la rama:
+  Bestias: Colera de las bestias (en la mascota), La bestia interior,
+  Orden de matar (cargas); Intimidacion.
+  Punteria: Disparo firme mejorado (avisa al entrar); Disparo de quimera,
+  Disparo apuntado, Disparo silenciador, Preparacion.
+  Supervivencia: Cerrar y cargar (avisa) y Disparo explosivo brilla con
+  el; Disparo explosivo y Flecha negra en tu objetivo; Picadura de
+  dracontino.
+  Todas: Marca del cazador (de cualquiera, avisa si falta en tu objetivo),
+  tu Picadura de serpiente, Aliviar mascota (en la mascota), Aspecto de
+  la vibora (para que lo veas), Redireccion, Fuego rapido; Disparo
+  mortal, Disparo Arcano, Separacion, Fingir muerte, Disuasion y trampas.
+  Aviso arriba del HUD (casilla "Aviso de mascota"): "¡Sin mascota!" en
+  combate, "¡Mascota muerta!" o "¡Mascota descontenta!".
+- Ahora tambien se puede seguir un aura "En tu mascota" (en "Agregar" y
+  en "Donde").
 - Las demas clases: el motor ya funciona (agregas tus auras a mano);
   su lista por defecto se va sumando de a una.
 

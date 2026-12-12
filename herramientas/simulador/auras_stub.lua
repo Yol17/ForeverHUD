@@ -62,9 +62,15 @@ GetNumRaidMembers = function() return 0 end
 GetNumPartyMembers = function() return PARTY or 0 end
 GetActiveTalentGroup = function() return ACTIVEGRP or 1 end
 SPEC = 1
-TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" }, DRUID = { "Equilibrio", "Combate feral", "Restauración" }, WARRIOR = { "Armas", "Furia", "Protección" }, DEATHKNIGHT = { "Sangre", "Escarcha", "Profano" } }
+TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" }, DRUID = { "Equilibrio", "Combate feral", "Restauración" }, WARRIOR = { "Armas", "Furia", "Protección" }, DEATHKNIGHT = { "Sangre", "Escarcha", "Profano" }, HUNTER = { "Bestias", "Puntería", "Supervivencia" } }
 GetTalentTabInfo = function(i) return TREES[CLASS][i], "x", (i == SPEC) and 51 or 10 end
 SPELLS = {
+  [1130] = "Marca del cazador", [1978] = "Picadura de serpiente", [136] = "Aliviar mascota", [34074] = "Aspecto de la víbora", [34477] = "Redirección",
+  [3045] = "Fuego rápido", [19574] = "Cólera de las bestias", [34471] = "La bestia interior", [34027] = "Orden de matar", [53220] = "Disparo firme mejorado",
+  [56453] = "Cerrar y cargar", [53301] = "Disparo explosivo", [3674] = "Flecha negra", [19577] = "Intimidación", [34026] = "Orden de matar",
+  [53209] = "Disparo de quimera", [19434] = "Disparo apuntado", [34490] = "Disparo silenciador", [23989] = "Preparación", [19386] = "Picadura de dracontino",
+  [3044] = "Disparo Arcano", [53351] = "Disparo mortal", [781] = "Separación", [5384] = "Fingir muerte", [19263] = "Disuasión",
+  [19503] = "Disparo de dispersión", [1499] = "Trampa congelante", [13809] = "Trampa de escarcha", [13795] = "Trampa de inmolación", [13813] = "Trampa explosiva",
   [55095] = "Fiebre de Escarcha", [55078] = "Peste de sangre", [57330] = "Cuerno del invierno", [48707] = "Caparazón antimagia",
   [48792] = "Entereza ligada al hielo", [55233] = "Sangre vampírica", [51124] = "Máquina de matar", [59052] = "Niebla helada",
   [51271] = "Armadura inquebrantable", [51735] = "Plaga de ébano", [49222] = "Escudo de hueso", [66803] = "Desolación",
@@ -171,3 +177,7 @@ GameTooltip = GameTooltip or Make("Frame", "GameTooltip", UIParent)
 ClearOverrideBindings = function() end; SetOverrideBindingClick = function() end
 
 GetShapeshiftFormID = function() return FORMID end
+
+UnitOnTaxi = function() return nil end
+GetPetHappiness = function() return PETHAPPY or 3 end
+AURAS.pet = {}

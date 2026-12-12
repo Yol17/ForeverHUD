@@ -86,12 +86,13 @@ local OPT = {
     unit = {
         { value = "player", text = "En vos" }, { value = "target", text = "En el objetivo" },
         { value = "focus", text = "En el foco" }, { value = "group", text = "En el grupo" },
+        { value = "pet", text = "En tu mascota" },
     },
 }
 OPT.addUnit = {
     { value = "player", text = "En vos" }, { value = "target", text = "En el objetivo" },
     { value = "focus", text = "En el foco" }, { value = "group", text = "En el grupo" },
-    { value = "cd", text = "Cooldown (hechizo)" },
+    { value = "pet", text = "En tu mascota" }, { value = "cd", text = "Cooldown (hechizo)" },
 }
 OPT.show = OPT.show
 OPT.auraShow = {
@@ -103,7 +104,7 @@ OPT.cdShow = {
     { value = "always", text = "Siempre" },
 }
 A.OPT = OPT
-local UNIT_SHORT = { player = "Vos", target = "Objetivo", focus = "Foco", group = "Grupo" }
+local UNIT_SHORT = { player = "Vos", target = "Objetivo", focus = "Foco", group = "Grupo", pet = "Mascota" }
 
 local function DB() return H.db.aura end
 
@@ -612,6 +613,7 @@ function A:MissingApplies(e)
     if e.unit == "group" then return InGroup() end
     if e.unit == "target" then return UnitExists("target") and UnitCanAttack("player", "target") end
     if e.unit == "focus" then return UnitExists("focus") end
+    if e.unit == "pet" then return UnitExists("pet") end
     return true
 end
 
@@ -1117,6 +1119,16 @@ function A:UpdateWarn()
             check(17, want.oh, hasOH, ohExp, "Secundaria")
         end
     end
+    -- (v1.56) cazador (y quien tenga pet = true): sin mascota en combate o mascota descontenta
+    if cls and cls.pet and not UnitIsDeadOrGhost("player") and not UnitOnTaxi("player") and db.petWarn ~= false then
+        if not UnitExists("pet") then
+            if inCombat then parts[#parts + 1] = "|cffff4030¡Sin mascota!|r" end
+        elseif UnitIsDead("pet") then
+            parts[#parts + 1] = "|cffff4030¡Mascota muerta!|r"
+        elseif GetPetHappiness and GetPetHappiness() == 1 then
+            parts[#parts + 1] = "|cffff9030¡Mascota descontenta!|r"
+        end
+    end
     local txt = table.concat(parts, "    ")
     if txt ~= self.warnText then
         self.warnText = txt
@@ -1543,7 +1555,7 @@ function A:Create()
         "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "SPELLS_CHANGED", "PLAYER_LEVEL_UP",
         "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED",
         "UNIT_INVENTORY_CHANGED", "BAG_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_UNGHOST",
-        "UNIT_COMBO_POINTS", "UPDATE_SHAPESHIFT_FORM",
+        "UNIT_COMBO_POINTS", "UPDATE_SHAPESHIFT_FORM", "UNIT_PET", "UNIT_HAPPINESS",
     }) do
         ev:RegisterEvent(e)
     end
@@ -1573,7 +1585,7 @@ end
 
 function A:OnEvent(event, unit)
     if event == "UNIT_AURA" then
-        if unit == "player" or unit == "target" or unit == "focus" then
+        if unit == "player" or unit == "target" or unit == "focus" or unit == "pet" then
             self.dirty = true
         elseif unit and (unit:find("^party") or unit:find("^raid")) then
             self.dirtyGroup = true   -- el grupo se revisa como mucho cada 0,5 s
@@ -1594,6 +1606,9 @@ function A:OnEvent(event, unit)
         local old = self.spec
         self:DetectSpec()
         if old ~= self.spec then self:Refresh() end
+    elseif event == "UNIT_PET" or event == "UNIT_HAPPINESS" then
+        self.dirty = true
+        self:UpdateWarn()
     elseif event == "UNIT_INVENTORY_CHANGED" then
         if unit == "player" then self:UpdateWarn() end
     elseif event == "PLAYER_REGEN_DISABLED" then
@@ -1723,6 +1738,11 @@ function A:BuildListPage(C, p)
     C:Button(p, 196, y, 120, "Grupos de auras...", function() C:Select("auragroups") end,
         "Forma, lugar, tamaños y textos de cada grupo.")
     local cls = H.AuraClasses and H.AuraClasses[A.class]
+    if cls and cls.pet then
+        C:Check(p, 326, y + 2, "Aviso de mascota",
+            function() return DB().petWarn ~= false end, function(v) DB().petWarn = v; A:UpdateWarn() end,
+            "Avisa arriba del HUD si estás en combate sin mascota, si se murió o si está descontenta.")
+    end
     if cls and cls.weapons then
         C:Check(p, 326, y + 2, "Aviso de arma",
             function() return DB().weaponWarn end, function(v) DB().weaponWarn = v; A:UpdateWarn() end,
