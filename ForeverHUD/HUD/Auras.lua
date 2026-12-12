@@ -1392,6 +1392,7 @@ function A:BuildCooldowns()
     if where ~= "off" then
         for _, slot in ipairs(self.ITEM_SLOTS) do
             local tex = self:UsableSlot(slot)
+            if tex and self:ItemHidden(slot) then tex = nil end
             if tex then self.useSlots[#self.useSlots + 1] = slot end
             if tex and where == "row" then
                 n = n + 1
@@ -1416,6 +1417,13 @@ end
 -- tienen "Uso:" (abalorios de uso e inventos de ingenieria como los Aceleradores
 -- de hipervelocidad, que van en el tooltip del objeto y no siempre en GetItemSpell)
 A.ITEM_SLOTS = { 13, 14, 10, 6, 8, 15, 1 }
+
+-- (v1.61.2) Los que destildaste en la pagina Abalorios y encantamientos (por ID de objeto)
+function A:ItemHidden(slot)
+    local link = GetInventoryItemLink("player", slot)
+    local id = link and tonumber(link:match("item:(%d+)"))
+    return id and H.db.cdItemHidden[id] and true or false
+end
 
 -- (v1.61.1) Donde van: "bars" (barras de Abalorios y encantamientos), "row" (fila de cooldowns) u "off"
 function A:ItemsWhere()
@@ -2304,18 +2312,13 @@ function A:BuildCooldownPage(C, p)
     C:Check(p, 0, y, "Separados del HUD (se mueven aparte en el modo mover)",
         function() return db().cdDetached end, function(v) A:SetDetached(v) end,
         "Separados, no se achican: quedan en una fila del tamaño elegido, donde los pongas.")
-    y = y - 30
-    C:Dropdown(p, 0, y, "Abalorios de uso y de ingeniería (los que dicen «Uso:»)", 230, {
-        { value = "bars", text = "En las barras de Abalorios y encantamientos" },
-        { value = "row", text = "En la fila de cooldowns (íconos)" },
-        { value = "off", text = "No mostrar" },
-    }, function() return A:ItemsWhere() end,
-        function(v) db().cdItemsWhere = v; A:BuildCooldowns(); A:UpdateCooldowns(); A:Anchor(); A.dirty = true; if H.moveMode then H:SetMoveMode(true) end end)
-    y = y - 50
+    y = y - 32
     C:Slider(p, 0, y, "Tamaño de los íconos", 14, 40, 1,
         function() return db().cdSize end, function(v) db().cdSize = v; Apply() end)
     y = y - 58
-    y = A:BuildIcdSection(C, p, y)
+    C:Button(p, 0, y + 6, 230, "Abalorios y encantamientos...", function() C:Select("trinkets") end,
+        "Los abalorios de uso, las cosas de ingeniería y los de cooldown interno tienen su propia página.")
+    y = y - 30
     C:Header(p, 0, y, "Cuáles mostrar")
     y = y - 20
     C:Text(p, 0, y, "En gris los que todavía no aprendiste o son de otra rama: aparecen solos cuando correspondan, si están tildados.")
@@ -2356,7 +2359,100 @@ function A:BuildCooldownPage(C, p)
     end
 end
 
--- (v1.60) Abalorios y encantamientos con cooldown interno (en la pagina de cooldowns)
+-- (v1.61.2) Pagina propia: donde van los de uso, cuales se muestran y los de cooldown interno
+function A:BuildTrinketPage(C, p)
+    local y = 0
+    local function Rebuild()
+        A:BuildCooldowns(); A:UpdateCooldowns(); A:Anchor(); A.dirty = true
+        if H.moveMode then H:SetMoveMode(true) end
+    end
+    C:Header(p, 0, y, "Abalorios de uso y de ingeniería")
+    y = y - 34
+    C:Dropdown(p, 0, y, "Dónde se ven (los que dicen «Uso:»)", 230, {
+        { value = "bars", text = "En las barras de Abalorios y encantamientos" },
+        { value = "row", text = "En la fila de cooldowns (íconos)" },
+        { value = "off", text = "No mostrar" },
+    }, function() return A:ItemsWhere() end, function(v) H.db.cdItemsWhere = v; Rebuild() end)
+    y = y - 50
+    C:Header(p, 0, y, "Qué mostrar")
+    y = y - 20
+    C:Text(p, 0, y, "Tildá los que querés ver. Los de uso salen de tu equipo; los de cooldown interno, de los que ya saltaron alguna vez.")
+    y = y - 38
+    local ROWSN = 9
+    local rows, list = {}, {}
+    for i = 1, ROWSN do
+        local r = {}
+        local cb = C:Check(p, 0, y - (i - 1) * 24, "",
+            function()
+                local d = r.d
+                if not d then return false end
+                if d.kind == "use" then return not H.db.cdItemHidden[d.id] end
+                return not d.e.off
+            end,
+            function(v)
+                local d = r.d
+                if not d then return end
+                if d.kind == "use" then
+                    H.db.cdItemHidden[d.id] = (not v) or nil
+                    Rebuild()
+                else
+                    A:SetField(d.e, "off", (not v) or nil)
+                end
+            end)
+        local ic = p:CreateTexture(nil, "ARTWORK")
+        ic:SetWidth(18)
+        ic:SetHeight(18)
+        ic:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+        ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        cb.label:ClearAllPoints()
+        cb.label:SetPoint("LEFT", ic, "RIGHT", 4, 0)
+        cb.label:SetWidth(220)
+        cb.label:SetJustifyH("LEFT")
+        local info = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        info:SetPoint("TOPLEFT", p, "TOPLEFT", 280, y - (i - 1) * 24 - 6)
+        info:SetWidth(220)
+        info:SetJustifyH("LEFT")
+        r.cb, r.icon, r.info = cb, ic, info
+        rows[i] = r
+    end
+    local empty = C:Text(p, 0, y - 4, "|cff999999Todavía nada: no tenés puesto nada de uso y ningún abalorio con cooldown interno saltó todavía.|r")
+    y = y - ROWSN * 24 - 10
+    local SLOTNAME = { [13] = "abalorio", [14] = "abalorio", [10] = "guantes", [6] = "cinturón", [8] = "botas", [15] = "capa", [1] = "casco" }
+    p.onShow = function()
+        wipe(list)
+        for _, slot in ipairs(A.ITEM_SLOTS) do
+            local link = GetInventoryItemLink("player", slot)
+            local id = link and tonumber(link:match("item:(%d+)"))
+            if id and A:UsableSlot(slot) then
+                list[#list + 1] = { kind = "use", id = id, name = GetItemInfo(link) or link:match("%[(.-)%]") or "?",
+                    icon = GetInventoryItemTexture("player", slot), info = "de uso · " .. SLOTNAME[slot] }
+            end
+        end
+        for _, e in ipairs(A.all or {}) do
+            if e.type == "icd" and not e.stale then
+                local t = e.icd or e.icdLearned
+                list[#list + 1] = { kind = "icd", e = e, name = e.name or "?", icon = e.icon,
+                    info = "cooldown interno · " .. (t and (t .. " s") or "aprendiendo") }
+            end
+        end
+        for i, r in ipairs(rows) do
+            local d = list[i]
+            r.d = d
+            if d then
+                r.cb.label:SetText(d.name)
+                r.icon:SetTexture(d.icon or QMARK)
+                r.info:SetText("|cffaaaaaa" .. d.info .. "|r")
+                r.cb:Show(); r.icon:Show(); r.info:Show()
+            else
+                r.cb:Hide(); r.icon:Hide(); r.info:Hide()
+            end
+        end
+        if #list == 0 then empty:Show() else empty:Hide() end
+    end
+    A:BuildIcdSection(C, p, y)
+end
+
+-- (v1.60) Abalorios y encantamientos con cooldown interno
 function A:BuildIcdSection(C, p, y)
     local sel
     local function List()
@@ -2502,6 +2598,7 @@ function A:ConfigPages()
         { key = "auras", title = "Rastreador de auras", build = function(C, p) A:BuildListPage(C, p) end },
         { key = "auragroups", title = "Grupos de auras", build = function(C, p) A:BuildGroupsPage(C, p) end },
         { key = "cooldowns", title = "Cooldowns", build = function(C, p) A:BuildCooldownPage(C, p) end },
+        { key = "trinkets", title = "Abalorios y encantamientos", build = function(C, p) A:BuildTrinketPage(C, p) end },
     }
 end
 

@@ -5,7 +5,7 @@
 
 ForeverHUD = ForeverHUD or {}
 local H = ForeverHUD
-H.version = "1.61.1"
+H.version = "1.61.2"
 H.modules = {}
 H.features = {}    -- modulos generales (minimapa, barras de accion...), para todas las clases
 H.featureOrder = {}
@@ -63,6 +63,7 @@ H.defaults = {
     cdOneRow = true,
     cdDetached = false,
     cdHidden = {},
+    cdItemHidden = {},  -- (v1.61.2) abalorios y cosas de ingenieria que no se muestran (por ID de objeto)
     cdItems = true,     -- (v1.61) abalorios de uso y de ingenieria (en 1.61.1 lo reemplaza cdItemsWhere)
     auras = true,        -- barras de auras (modulo de clase)
     minimap = { show = true, angle = 200 },

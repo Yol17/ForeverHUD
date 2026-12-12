@@ -277,6 +277,12 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - `/fhud abalorios`: lista cada ranura con su objeto y si tiene "Uso:".
 - Página Cooldowns del HUD: la casilla pasa a desplegable (barras, fila o no mostrar).
 
+### v1.61.2 (12/12/2026): elegir qué abalorios se muestran
+
+**Qué pidió el usuario:** "me gustaría elegir qué aparece y qué no".
+- Página nueva **HUD > Abalorios** (`trinkets`, `A:BuildTrinketPage`; en el menú va después de Cooldowns del HUD): desplegable de dónde van los de uso, lista de 9 filas con casilla, ícono y tipo (los de uso que tenés puestos y los de cooldown interno de tu lista) y abajo la sección de cooldown interno (reconocer solos, grupo y barras, tiempo de cada uno). La página Cooldowns del HUD queda con la fila de hechizos y un botón a esta página.
+- De uso: `cdItemHidden[ID de objeto]` (por objeto, así sigue oculto aunque lo cambies de ranura); `A:ItemHidden(slot)` lo salta en `BuildCooldowns`. Cooldown interno: la casilla cambia `off` de la entrada (el mismo campo que "quitar" en el rastreador, sin anotarlo en `icdIgnore`).
+
 ## 3. Combate
 
 ### 3a. Alertas en pantalla (hecho, v1.3.0)

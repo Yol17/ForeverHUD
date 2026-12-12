@@ -1,4 +1,4 @@
-ForeverHUD v1.61.1 - WotLK 3.3.5a
+ForeverHUD v1.61.2 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -348,7 +348,7 @@ Exponer armadura, por ejemplo).
   enemigos de elite). Escala en la pagina o en el modo mover.
 
 COOLDOWNS INTERNOS DE ABALORIOS Y ENCANTAMIENTOS (nuevo en 1.60,
-HUD > Cooldowns del HUD)
+HUD > Abalorios desde 1.61.2)
 Una barra fina por cada abalorio o encantamiento con cooldown interno,
 en el grupo "Abalorios y encantamientos" (debajo del HUD; se mueve y se
 cambia como cualquier grupo de auras):
@@ -361,7 +361,7 @@ cambia como cualquier grupo de auras):
   otros) aparecen solos la primera vez que saltan.
 - Otro se agrega en el Rastreador de auras con "Cooldown interno
   (abalorio)": el tiempo lo aprende midiendo entre dos procs, o lo
-  pones a mano en HUD > Cooldowns del HUD.
+  pones a mano en HUD > Abalorios.
 - Si quitas uno de la lista, no vuelve solo. Uno que no salta hace una
   semana (te sacaste el abalorio) deja de verse.
 - Por defecto se ve en combate o con un enemigo apuntado.
@@ -375,8 +375,10 @@ de hipervelocidad, cohete de mano, cinturon de fragmentacion,
 propulsores...). Se cambian solos al cambiarte el equipo.
 - Desde 1.61.1 van por defecto a las barras de "Abalorios y
   encantamientos": dorada mientras dura su efecto, gris llenandose
-  mientras se recarga, verde cuando esta listo. En HUD > Cooldowns del
-  HUD se elige: en las barras, en la fila de cooldowns o no mostrar.
+  mientras se recarga, verde cuando esta listo. En HUD > Abalorios
+  se elige: en las barras, en la fila de cooldowns o no mostrar.
+- (1.61.2) En HUD > Abalorios hay una casilla por cada abalorio, cosa
+  de ingenieria o encantamiento: el que destildes no se muestra.
 - Fuera de combate, en las barras se ven los que estan activos o
   recargandose (los listos solo en combate o con un enemigo).
 - /fhud abalorios dice que objetos de uso detecta en cada ranura.

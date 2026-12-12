@@ -667,3 +667,14 @@ draw(L, g, f'{OUT}/cd_objetos_barras.png', box=(330, 300, 1040, 700))
 L.execute('SlashCmdList.FOREVERHUD("abalorios")')
 print('   comando:', [clean(p) for p in list(L.eval('PRINTS').values())[-5:]])
 print('TOTAL errores (con objetos en las barras):', len(allerr + report(L, g, 'objetos en las barras')))
+
+# ----- (v1.61.2) página Abalorios: elegir qué se muestra -----
+L.execute('ForeverHUD.Auras:AddCustom("Furia de ejemplo", "icd"); ForeverHUD.Config:Open("trinkets"); for i=1,3 do Tick(0.11) end')
+draw(L, g, f'{OUT}/abalorios_pagina.png', box=(300, 60, 1065, 800), S=1.3)
+pg = '(function() for _,e in ipairs(ForeverHUD.Config.pages) do if e.key=="trinkets" then return e.page end end end)()'
+print('página abalorios, filas:', [clean(w.label.text) for w in L.eval(pg + '.widgets').values() if w.label and w.IsShown(w) and str(w.label.text) not in ('', 'None')][:6])
+L.execute('ForeverHUD.db.cdItemHidden[47131] = true; ForeverHUD.Auras:BuildCooldowns(); ForeverHUD.Auras.dirty = true; for i=1,3 do Tick(0.11) end')
+print('   sin el Veredicto:', bars())
+L.execute('(function() for _,e in ipairs(ForeverHUD.Auras.all) do if e.name=="Furia de ejemplo" then ForeverHUD.Auras:SetField(e, "off", true) end end end)(); for i=1,3 do Tick(0.11) end')
+print('   sin la Furia:', bars())
+print('TOTAL errores (con la página de abalorios):', len(allerr + report(L, g, 'página abalorios')))
