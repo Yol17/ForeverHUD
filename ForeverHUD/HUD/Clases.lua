@@ -168,11 +168,55 @@ D.PRIEST = {
         6346,                       -- Custodia de miedo
     },
 }
+---------------------------------------------------------------------------
+-- Paladín (1 = Sagrado, 2 = Protección, 3 = Reprensión)
+---------------------------------------------------------------------------
 D.PALADIN = {
     auras = {
-        { id = 53563, unit = "group", mine = true, group = "none", band = true },               -- Señal de la Luz
-        { id = 53601, unit = "group", mine = true, group = "none", band = true },               -- Escudo sagrado
-        { id = 25771, unit = "group", harm = true, group = "none", band = true },               -- Abstención (de cualquiera)
+        -- Todas las ramas
+        { id = 53601, unit = "group", mine = true, group = "under", color = { 0.95, 0.85, 0.45 }, band = true },             -- Escudo sacro (en quién)
+        { id = 25771, unit = "group", harm = true, group = "none", band = true },                                            -- Abstención (marcos, de cualquiera)
+        { id = 25771, key = "25771p", unit = "player", harm = true, group = "buffs" },                                       -- Abstención en vos (no hay burbuja)
+        { id = 20186, unit = "target", harm = true, group = "under", color = { 0.35, 0.55, 0.95 } },                         -- Juicio de sabiduría (de cualquiera)
+        { id = 20185, unit = "target", harm = true, group = "under", color = { 0.95, 0.85, 0.40 } },                         -- Juicio de luz (de cualquiera)
+        { id = 54428, unit = "player", group = "buffs" },                                                                    -- Súplica divina
+        { id = 31884, unit = "player", group = "buffs" },                                                                    -- Ira vengativa
+        -- Sagrado
+        { id = 53563, unit = "group", mine = true, group = "under", color = { 1.00, 0.95, 0.55 }, spec = 1, band = true, warn = { missing = true } }, -- Señal de la Luz
+        { id = 54149, unit = "player", group = "procs", spec = 1, warn = { proc = true } },                                  -- Infusión de luz
+        { id = 31842, unit = "player", group = "buffs", spec = 1 },                                                          -- Iluminación divina
+        { id = 20216, unit = "player", group = "buffs", spec = 1 },                                                          -- Favor divino
+        -- Protección
+        { id = 20925, unit = "player", group = "buffs", spec = 2, warn = { missing = true } },                               -- Escudo sagrado (cargas)
+        { id = 25780, unit = "player", group = "buffs", spec = 2, show = "missing", warn = { missing = true } },             -- Furia recta (se ve solo si falta)
+        { id = 498,   unit = "player", group = "buffs", spec = 2 },                                                          -- Protección divina
+        -- Reprensión
+        { id = 59578, unit = "player", group = "procs", spec = 3, warn = { proc = true } },                                  -- El arte de la guerra
+    },
+    cooldowns = {
+        { id = 20473, spec = 1 },   -- Choque sagrado
+        { id = 20216, spec = 1 },   -- Favor divino
+        { id = 31842, spec = 1 },   -- Iluminación divina
+        { id = 31935, spec = 2 },   -- Escudo del vengador
+        { id = 53595, spec = 2 },   -- Martillo del honrado
+        { id = 20925, spec = 2 },   -- Escudo sagrado
+        { id = 62124, spec = 2 },   -- Mano de reconocimiento
+        { id = 35395, spec = 3 },   -- Golpe de cruzado
+        { id = 53385, spec = 3 },   -- Tormenta divina
+        { id = 879,   spec = 3, glow = { id = 59578, unit = "player" } }, -- Exorcismo (brilla con El arte de la guerra)
+        { id = 24275, spec = { 2, 3 } }, -- Martillo de cólera
+        { id = 20066, spec = 3 },   -- Arrepentimiento
+        20271,                      -- Juicio de luz (los juicios comparten tiempo)
+        26573,                      -- Consagración
+        853,                        -- Martillo de justicia
+        642,                        -- Escudo divino
+        633,                        -- Imposición de manos
+        498,                        -- Protección divina
+        31884,                      -- Ira vengativa
+        54428,                      -- Súplica divina
+        1022,                       -- Mano de protección
+        1044,                       -- Mano de libertad
+        6940,                       -- Mano de sacrificio
     },
 }
 D.DRUID = {

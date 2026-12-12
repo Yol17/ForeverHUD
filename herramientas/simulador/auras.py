@@ -373,3 +373,33 @@ for sp in (1, 3):
     draw(L, g, f'{OUT}/sacerdote_{nm}.png', box=(250, 300, 1100, 760))
     allerr += report(L, g, 'sacerdote ' + nm)
 print('TOTAL errores (con sacerdote):', len(allerr))
+
+# ----- Paladín (v1.52) -----
+KNOWN_PALADIN = ['Escudo sacro', 'Súplica divina', 'Cólera vengativa', 'Señal de la Luz', 'Iluminación divina', 'Favor divino', 'Escudo Sagrado',
+    'Furia recta', 'Protección divina', 'Choque sagrado', 'Escudo de vengador', 'Martillo del honrado', 'Mano de reconocimiento', 'Golpe de cruzado',
+    'Tormenta divina', 'Exorcismo', 'Martillo de cólera', 'Arrepentimiento', 'Sentencia de luz', 'Consagración', 'Martillo de justicia',
+    'Escudo divino', 'Imposición de manos', 'Mano de protección', 'Mano de libertad', 'Mano de sacrificio']
+for sp in (1, 3):
+    L, g = new_world('PALADIN')
+    L.execute('SPEC=%d' % sp)
+    L.execute('for _, n in ipairs({%s}) do KNOWN[n] = true end' % ','.join('"%s"' % k for k in KNOWN_PALADIN))
+    if sp == 3:
+        L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; HOSTILE.target = true
+          AURAS.player = { { name = "El arte de la guerra", dur = 15, exp = now + 12, caster = "player" }, { name = "Abstención", harm = true, dur = 120, exp = now + 80 },
+                           { name = "Escudo sacro", dur = 30, exp = now + 20, caster = "player" } }
+          AURAS.target = { { name = "Juicio de sabiduría", harm = true, dur = 20, exp = now + 14, caster = "otro" } }
+          CDS["Golpe de cruzado"] = { now - 1, 4 }''')
+    else:
+        L.execute('''local now = GetTime(); COMBAT = true; PARTY = 1; UNITS.party1 = true; NAMES = { party1 = "Thorgar" }
+          AURAS.party1 = { { name = "Señal de la Luz", dur = 60, exp = now + 41, caster = "player" }, { name = "Escudo sacro", dur = 30, exp = now + 25, caster = "player" } }
+          AURAS.player = { { name = "Infusión de Luz", dur = 15, exp = now + 9, caster = "player" } }''')
+    ev(L, 'SPELLS_CHANGED'); ev(L, 'PLAYER_TALENT_UPDATE'); ev(L, 'PLAYER_TARGET_CHANGED'); ev(L, 'UNIT_AURA', 'player'); tick(L, 8)
+    nm = {1: 'sagrado', 3: 'reprension'}[sp]
+    items = lambda k: [L.eval('ForeverHUD.Auras.groups["%s"].items[%d].name' % (k, i + 1)) for i in range(L.eval('#ForeverHUD.Auras.groups["%s"].items' % k))]
+    print(f'----- paladín {nm} | rama:', L.eval('ForeverHUD.Auras.specName'), '| aviso:', clean(L.eval('ForeverHUD.Auras.warnText') or ''))
+    print('   debajo:', items('under'), '| buffs:', items('buffs'), '| procs:', items('procs'))
+    print('   cooldowns:', L.eval('#ForeverHUD.Auras.activeCDs'), '| Exorcismo brilla:', L.eval('(function() for _,b in ipairs(ForeverHUD.Auras.activeCDs) do if b.spell=="Exorcismo" then return b.glow:IsShown() end end end)()'),
+          '| banda:', [L.eval('select(1, ForeverHUD.Auras:BandDefs())[%d].name' % (i + 1)) for i in range(L.eval('#select(1, ForeverHUD.Auras:BandDefs())'))])
+    draw(L, g, f'{OUT}/paladin_{nm}.png', box=(250, 300, 1100, 760))
+    allerr += report(L, g, 'paladín ' + nm)
+print('TOTAL errores (con paladín):', len(allerr))

@@ -62,9 +62,16 @@ GetNumRaidMembers = function() return 0 end
 GetNumPartyMembers = function() return PARTY or 0 end
 GetActiveTalentGroup = function() return ACTIVEGRP or 1 end
 SPEC = 1
-TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" } }
+TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" } }
 GetTalentTabInfo = function(i) return TREES[CLASS][i], "x", (i == SPEC) and 51 or 10 end
 SPELLS = {
+  [53601] = "Escudo sacro", [25771] = "Abstención", [20186] = "Juicio de sabiduría", [20185] = "Juicio de luz", [54428] = "Súplica divina",
+  [31884] = "Cólera vengativa", [53563] = "Señal de la Luz", [54149] = "Infusión de Luz", [31842] = "Iluminación divina", [20216] = "Favor divino",
+  [20925] = "Escudo Sagrado", [25780] = "Furia recta", [498] = "Protección divina", [59578] = "El arte de la guerra", [20473] = "Choque sagrado",
+  [31935] = "Escudo de vengador", [53595] = "Martillo del honrado", [62124] = "Mano de reconocimiento", [35395] = "Golpe de cruzado",
+  [53385] = "Tormenta divina", [879] = "Exorcismo", [24275] = "Martillo de cólera", [20066] = "Arrepentimiento", [20271] = "Sentencia de luz",
+  [26573] = "Consagración", [853] = "Martillo de justicia", [642] = "Escudo divino", [633] = "Imposición de manos", [1022] = "Mano de protección",
+  [1044] = "Mano de libertad", [6940] = "Mano de sacrificio",
   [588] = "Fuego interno", [47930] = "Gracia", [59889] = "Tiempo prestado", [33151] = "Oleada de luz", [63737] = "Serendipia",
   [34754] = "Concentración sagrada", [15258] = "Tejido de las sombras", [589] = "Palabra de las sombras: dolor", [34914] = "Toque vampírico",
   [2944] = "Plaga devoradora", [15473] = "Forma de las Sombras", [47585] = "Dispersión", [33206] = "Supresión de dolor", [10060] = "Infusión de poder",

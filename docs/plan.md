@@ -171,7 +171,7 @@ El usuario preguntó "¿qué le falta?" y pidió ordenarlo y empezar. Orden acor
 2. **Armado por spec** (v1.48.0, hecho): ubicaciones y grupos propios para cada juego de talentos, que cambian solos.
 3. **Una sola lista** (v1.49.0, hecho): la página Procs de Alertas y los marcos de banda leen del rastreador.
 4. **Condiciones por aura** (v1.50.0, hecho): stacks mínimos o máximos, tiempo restante, cooldown "solo cuando está listo".
-5. Las otras 8 clases, una por versión, en este orden: Sacerdote (v1.51.0, hecho), Paladín, Druida, Guerrero, Caballero de la Muerte, Cazador, Mago, Brujo.
+5. Las otras 8 clases, una por versión, en este orden: Sacerdote (v1.51.0, hecho), Paladín (v1.52.0, hecho), Druida, Guerrero, Caballero de la Muerte, Cazador, Mago, Brujo.
 6. Debuffs de banda que faltan en el jefe (pantalla nueva: maquetas antes).
 7. Cooldowns internos de abalorios y encantamientos.
 8. Exportar e importar el armado como texto.
@@ -205,6 +205,11 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 
 - `HUD/Clases.lua`, `D.PRIEST`: Disciplina (Escudo `17t` y Gracia en el objetivo, Tiempo prestado, Oleada de luz), Sagrado (Renovar `139t` en el objetivo, Serendipia, Concentración sagrada), Sombras (sus tres DoTs solo propios, Tejido de las sombras en el contador, Forma de las Sombras con `show = "missing"` y aviso, Dispersión) y en todas Fuego interno con aviso y Rezo de alivio en el grupo (quién y cargas, también en los marcos). Siguen las auras de banda de antes (Alma debilitada de cualquiera, Escudo, Renovar). 17 cooldowns por rama.
 - Simulador: Disciplina y Sombras en `auras.py` (el Dolor de otro sacerdote no aparece).
+
+### Etapa 11, paso 8: Paladín (v1.52.0, 12/12/2026)
+
+- `HUD/Clases.lua`, `D.PALADIN`: Sagrado (Señal de la Luz en el grupo con aviso si falta y en los marcos, Infusión de Luz, Iluminación divina, Favor divino), Protección (Escudo Sagrado con aviso, Furia recta con `show = "missing"`, Protección divina), Reprensión (El arte de la guerra con aviso; Exorcismo brilla con `glow = { id = 59578, unit = "player" }`) y en todas Escudo sacro en el grupo, juicios en el objetivo (de cualquiera), Abstención en vos (`25771p`) y en los marcos, Súplica divina y Cólera vengativa. 23 cooldowns por rama.
+- No se agregó el sello activo: son seis buffs distintos y el motor avisa de a una aura; queda para los recordatorios.
 
 ## 3. Combate
 

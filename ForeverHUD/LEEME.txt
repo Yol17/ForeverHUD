@@ -1,4 +1,4 @@
-ForeverHUD v1.51.0 - WotLK 3.3.5a
+ForeverHUD v1.52.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -231,6 +231,21 @@ auras y HUD > Grupos de auras, sin tocar codigo.
   tiene y sus cargas, y en los marcos de banda Alma debilitada, Escudo,
   Renovar y Rezo de alivio; cooldowns Maligno de las sombras, himnos,
   Grito psiquico, Desvanecerse y Custodia de miedo.
+- Paladin (nuevo en 1.52), segun la rama:
+  Sagrado: Señal de la Luz en quien la tenga, con su tiempo (avisa si
+  falta), Infusion de Luz (avisa al entrar), Iluminacion divina, Favor
+  divino; cooldowns Choque sagrado, Favor divino, Iluminacion divina.
+  Proteccion: Escudo Sagrado con sus cargas (avisa si falta), Furia recta
+  (en gris y avisa si falta), Proteccion divina; Escudo de vengador,
+  Martillo del honrado, Mano de reconocimiento.
+  Reprension: El arte de la guerra (avisa al entrar) y Exorcismo brilla
+  cuando lo tenes; Golpe de cruzado, Tormenta divina, Martillo de
+  colera, Arrepentimiento.
+  Todas: Escudo sacro en quien lo tenga, Juicio de sabiduria o de luz en
+  tu objetivo (de cualquier paladin), Abstencion en vos (no hay burbuja)
+  y en los marcos de banda, Suplica divina, Colera vengativa; cooldowns
+  Juicio, Consagracion, Martillo de justicia, Escudo divino, Imposicion
+  de manos, Proteccion divina y las manos.
 - Las demas clases: el motor ya funciona (agregas tus auras a mano);
   su lista por defecto se va sumando de a una.
 
