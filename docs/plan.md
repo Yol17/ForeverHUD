@@ -172,7 +172,7 @@ El usuario preguntó "¿qué le falta?" y pidió ordenarlo y empezar. Orden acor
 3. **Una sola lista** (v1.49.0, hecho): la página Procs de Alertas y los marcos de banda leen del rastreador.
 4. **Condiciones por aura** (v1.50.0, hecho): stacks mínimos o máximos, tiempo restante, cooldown "solo cuando está listo".
 5. Las otras 8 clases, una por versión, en este orden: Sacerdote (v1.51.0, hecho), Paladín (v1.52.0, hecho), Druida (v1.53.0, hecho), Guerrero (v1.54.0, hecho), Caballero de la Muerte (v1.55.0, hecho), Cazador (v1.56.0, hecho), Mago (v1.57.0, hecho), Brujo (v1.58.0, hecho). **Las 10 clases listas.**
-6. Debuffs de banda que faltan en el jefe (pantalla nueva: maquetas antes).
+6. **Debuffs de banda en el jefe** (v1.59.0, hecho; maqueta A con modos).
 7. Cooldowns internos de abalorios y encantamientos.
 8. Exportar e importar el armado como texto.
 Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
@@ -239,6 +239,13 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - Motor: tipo nuevo `type = "item"` con `item = ID`: cuántos objetos tenés (`GetItemCount`), con el número siempre visible y borde rojo en 0; se rearma con `BAG_UPDATE`.
 - `HUD/Clases.lua`, `D.WARLOCK` (con `pet = true`): Fragmentos de alma (6265), Corrupción propia, Maldición de los elementos de cualquiera, Inmolar propio (Demonología y Destrucción); Aflicción (Agonía, Aflicción inestable, Embrujo, Trance de las Sombras con aviso, Erradicación), Demonología (Perdición, Diezmar y Núcleo fundido con aviso, Metamorfosis), Destrucción (Contragolpe e Imp potenciado con aviso, Contracorriente). 15 cooldowns.
 - Siguen en el orden de la etapa: debuffs de banda que faltan en el jefe (con maquetas antes), cooldowns internos de abalorios y encantamientos, exportar e importar el armado.
+
+### Etapa 11, paso 15: debuffs de banda en el jefe (v1.59.0, 12/12/2026)
+
+**Qué pidió el usuario:** de las maquetas eligió "la A pero por default que salga solo lo que el boss tiene y una opción para que salga también lo que no tiene o solo lo que no tiene".
+
+- `HUD/Auras.lua`, feature nueva `raiddebuffs` (`H.RaidDebuffs`, bloque al final): panel (`H:Panel`, estrato MEDIUM, mover `raiddebuffs`) con 11 tipos (`CATS`: cada uno con los debuffs que lo cumplen y la clase que los pone). Busca cada debuff por nombre en el objetivo (`UnitDebuff`, de cualquiera); "falta" si alguna clase de tu grupo o banda lo puede poner, "nadie" si no. Modos `present` (por defecto), `all`, `missing`. Marcas con las texturas del chequeo de banda (`ReadyCheck-Ready/NotReady/Waiting`). Sale con jefes (`worldboss` o nivel -1) u, opcional, élites; en el modo mover se ve con datos de ejemplo. Página Banda > Debuffs en el jefe y opciones rápidas en el modo mover.
+- Aproximación: "Golpe de hechizos +3%" cuenta Desgracia y también Fuego feérico (con el talento Fuego feérico mejorado da el golpe, y el juego no deja distinguirlo).
 
 ## 3. Combate
 

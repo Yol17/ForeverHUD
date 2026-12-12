@@ -440,6 +440,7 @@ local PAGE_MAP = {
     raidframes = { "raid", "Marcos de banda", 1 }, raidstyle = { "raid", "Estilo", 2 },
     clicks = { "raid", "Clics y alcance", 3 },     raidcds = { "raid", "Cooldowns de banda", 4 },
     raidfight = { "raid", "Pelea", 5 },            raidleader = { "raid", "Panel de líder", 6 },
+    raiddebuffs = { "raid", "Debuffs en el jefe", 7 },
     dungeons = { "maps", "Mapas", 1 },             gear = { "maps", "Equipo y GearScore", 2 },
     bis = { "maps", "BiS", 3 },
     vendor = { "qol", "Vendedor", 1 },             reminders = { "qol", "Recordatorios", 2 },

@@ -1,4 +1,4 @@
-ForeverHUD v1.58.0 - WotLK 3.3.5a
+ForeverHUD v1.59.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -332,6 +332,20 @@ auras y HUD > Grupos de auras, sin tocar codigo.
   Inferno y Ritual de perdicion.
 - Con el Brujo, las 10 clases traen su lista por rama. Todo se puede
   cambiar o ampliar desde HUD > Rastreador de auras.
+
+DEBUFFS DE BANDA EN EL JEFE (nuevo en 1.59, Banda > Debuffs en el jefe)
+Un panel al lado del objetivo (se ubica con el modo mover) con cada tipo
+de debuff de banda: armadura -20% y -5%, daño fisico +4%, critico de
+hechizos +5%, daño de hechizos +13%, golpe de hechizos +3%, sangrado
++30%, critico +3%, menos poder de ataque, menos velocidad de ataque y
+curacion -50%. Cuenta el tipo, venga de quien venga (Hender armadura o
+Exponer armadura, por ejemplo).
+- Por defecto muestra solo lo que el jefe tiene. Opcion "Mostrar":
+  "Todo" (lo que tiene y lo que falta) o "Solo lo que falta".
+- Lo que falta dice quien de tu banda lo puede poner; en gris lo que
+  nadie tiene. Arriba: cuantos tiene de los que tu banda puede poner.
+- Sale con jefes (opcion "Solo con jefes"; destildada, tambien con
+  enemigos de elite). Escala en la pagina o en el modo mover.
 
 ALERTAS EN PANTALLA
 Texto grande en el centro, destello en los bordes y sonido del juego.

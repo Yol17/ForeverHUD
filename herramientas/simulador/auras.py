@@ -549,3 +549,25 @@ L.execute('ANKH = 0; Event("BAG_UPDATE"); for i=1,4 do Tick(0.1) end')
 print('   sin fragmentos:', items('buffs'), '| borde rojo:', L.eval('ForeverHUD.Auras.groups.buffs.items[1].warn'))
 draw(L, g, f'{OUT}/brujo_afliccion.png', box=(250, 300, 1100, 760))
 print('TOTAL errores (con brujo):', len(allerr + report(L, g, 'brujo')))
+
+# ----- Debuffs de banda en el jefe (v1.59) -----
+L, g = new_world('WARRIOR')
+L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; HOSTILE.target = true; BOSS = true
+  PARTY = 4; for i = 1, 4 do UNITS["party" .. i] = true end
+  CLASSES = { party1 = "ROGUE", party2 = "MAGE", party3 = "DRUID", party4 = "WARLOCK" }
+  AURAS.target = { { name = "Hender armadura", harm = true, count = 5, dur = 30, exp = now + 25, caster = "player" },
+                   { name = "Fuego feérico", harm = true, dur = 300, exp = now + 200, caster = "otro" },
+                   { name = "Abrasar mejorado", harm = true, count = 5, dur = 30, exp = now + 20, caster = "otro" },
+                   { name = "Grito desmoralizador", harm = true, dur = 30, exp = now + 20, caster = "player" } }
+  Event("PLAYER_TARGET_CHANGED"); for i=1,3 do Tick(0.1) end''')
+RD = 'ForeverHUD.RaidDebuffs'
+rows = lambda: [clean(L.eval('%s.rows[%d].label.text' % (RD, i + 1))) + ' / ' + clean(L.eval('%s.rows[%d].sub.text' % (RD, i + 1))) for i in range(L.eval('#%s.rows' % RD)) if L.eval('%s.rows[%d]:IsShown()' % (RD, i + 1))]
+print('debuffs (solo lo que tiene):', clean(L.eval('%s.frame.title.text' % RD)), rows())
+L.execute('ForeverHUD.db.raiddebuffs.mode = "missing"; %s:Refresh()' % RD)
+print('   solo lo que falta:', rows())
+L.execute('ForeverHUD.db.raiddebuffs.mode = "all"; %s:Refresh()' % RD)
+print('   todo:', len(rows()), 'filas')
+draw(L, g, f'{OUT}/debuffs_jefe.png', box=(250, 0, 1100, 500))
+L.execute('BOSS = nil; Event("PLAYER_TARGET_CHANGED")')
+print('   con un enemigo común:', L.eval('%s.frame:IsShown()' % RD))
+print('TOTAL errores (con debuffs del jefe):', len(allerr + report(L, g, 'debuffs')))

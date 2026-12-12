@@ -2174,3 +2174,244 @@ function A:ConfigPages()
         { key = "cooldowns", title = "Cooldowns", build = function(C, p) A:BuildCooldownPage(C, p) end },
     }
 end
+
+---------------------------------------------------------------------------
+-- (v1.59) Debuffs de banda en el jefe: un panel al lado del objetivo con
+-- cada tipo de debuff (armadura, daño de hechizos, crítico...). Por defecto
+-- muestra solo lo que el jefe tiene; con opciones, tambien lo que falta
+-- (y quien de tu banda lo puede poner) o solo lo que falta.
+---------------------------------------------------------------------------
+do
+    local RD = {}
+    H:RegisterFeature("raiddebuffs", RD)
+    H.RaidDebuffs = RD
+    H.defaults.raiddebuffs = {
+        enabled = true,
+        mode = "present",   -- present (lo que tiene) | all (todo) | missing (solo lo que falta)
+        onlyBoss = true,    -- solo con jefes (si no, cualquier enemigo de elite)
+        scale = 1,
+    }
+    H.defaults.pos.raiddebuffs = { "TOPLEFT", "TOPLEFT", 500, -24 }
+    local function DB() return H.db.raiddebuffs end
+
+    -- Cada tipo: los debuffs que lo cumplen (cualquiera de ellos) y que clase lo pone
+    local CATS = {
+        { label = "Armadura −20%",            spells = { { 7386, "WARRIOR" }, { 8647, "ROGUE" }, { 55754, "HUNTER" } } },
+        { label = "Armadura −5%",             spells = { { 770, "DRUID" }, { 16857, "DRUID" }, { 702, "WARLOCK" }, { 3043, "HUNTER" } } },
+        { label = "Daño físico +4%",          spells = { { 29859, "WARRIOR" }, { 58413, "ROGUE" } } },
+        { label = "Crítico de hechizos +5%",  spells = { { 22959, "MAGE" }, { 12579, "MAGE" }, { 17800, "WARLOCK" } } },
+        { label = "Daño de hechizos +13%",    spells = { { 1490, "WARLOCK" }, { 51735, "DEATHKNIGHT" }, { 60433, "DRUID" } } },
+        { label = "Golpe de hechizos +3%",    spells = { { 33198, "PRIEST" }, { 770, "DRUID" } } },
+        { label = "Sangrado +30%",            spells = { { 33876, "DRUID" }, { 33878, "DRUID" }, { 46856, "WARRIOR" } } },
+        { label = "Crítico +3%",              spells = { { 21183, "PALADIN" }, { 58410, "ROGUE" }, { 30708, "SHAMAN" } } },
+        { label = "Menos poder de ataque",    spells = { { 1160, "WARRIOR" }, { 99, "DRUID" }, { 702, "WARLOCK" }, { 26017, "PALADIN" } } },
+        { label = "Menos velocidad de ataque", spells = { { 6343, "WARRIOR" }, { 55095, "DEATHKNIGHT" }, { 58179, "DRUID" }, { 68055, "PALADIN" } } },
+        { label = "Curación −50%",            spells = { { 12294, "WARRIOR" }, { 13218, "ROGUE" }, { 19434, "HUNTER" } } },
+    }
+    RD.CATS = CATS
+    local CLASS_ES = { WARRIOR = "Guerrero", ROGUE = "Pícaro", HUNTER = "Cazador", DRUID = "Druida", WARLOCK = "Brujo", MAGE = "Mago",
+        DEATHKNIGHT = "Caballero de la Muerte", PRIEST = "Sacerdote", PALADIN = "Paladín", SHAMAN = "Chamán" }
+    local MODES = { { value = "present", text = "Solo lo que tiene" }, { value = "all", text = "Todo (lo que tiene y lo que falta)" },
+        { value = "missing", text = "Solo lo que falta" } }
+    RD.MODES = MODES
+    local TEX_OK, TEX_NO, TEX_NONE = "Interface\\RaidFrame\\ReadyCheck-Ready", "Interface\\RaidFrame\\ReadyCheck-NotReady", "Interface\\RaidFrame\\ReadyCheck-Waiting"
+    local ROW_H, W = 30, 290
+
+    local function Classes()
+        local t = {}
+        local _, me = UnitClass("player")
+        t[me or ""] = true
+        local n = GetNumRaidMembers and GetNumRaidMembers() or 0
+        if n > 0 then
+            for i = 1, n do local _, c = UnitClass("raid" .. i); if c then t[c] = true end end
+        else
+            for i = 1, (GetNumPartyMembers and GetNumPartyMembers() or 0) do local _, c = UnitClass("party" .. i); if c then t[c] = true end end
+        end
+        return t
+    end
+
+    local function Wanted()
+        if not DB().enabled then return false end
+        if H.moveMode then return true end
+        if not UnitExists("target") or not UnitCanAttack("player", "target") or UnitIsDead("target") then return false end
+        if DB().onlyBoss then
+            local cl = UnitClassification("target")
+            return cl == "worldboss" or UnitLevel("target") == -1
+        end
+        local cl = UnitClassification("target")
+        return cl == "worldboss" or cl == "elite" or cl == "rareelite" or UnitLevel("target") == -1
+    end
+
+    -- Estado de cada tipo: ok (con el debuff que hay), miss (falta y alguien lo puede poner) o none (nadie lo tiene)
+    function RD:State()
+        local out = {}
+        local cls = Classes()
+        local sample = H.moveMode and not (UnitExists("target") and UnitCanAttack("player", "target"))
+        for i, c in ipairs(CATS) do
+            local st = { cat = c, i = i }
+            for _, s in ipairs(c.spells) do
+                local nm, _, ic = GetSpellInfo(s[1])
+                st.icon = st.icon or ic
+                if nm and not st.found then
+                    local name, _, icon, count = UnitDebuff("target", nm)
+                    if name then st.found, st.icon, st.count = name, icon, count end
+                end
+            end
+            if sample then
+                -- vista de ejemplo en el modo mover
+                if i % 3 ~= 0 then st.found = GetSpellInfo(c.spells[1][1]) end
+            end
+            local who, seen = {}, {}
+            for _, s in ipairs(c.spells) do
+                if cls[s[2]] and not seen[s[2]] then seen[s[2]] = true; who[#who + 1] = CLASS_ES[s[2]] or s[2] end
+            end
+            st.who = who
+            st.state = st.found and "ok" or ((#who > 0 or sample) and "miss" or "none")
+            out[#out + 1] = st
+        end
+        return out
+    end
+
+    function RD:Row(i)
+        local r = self.rows[i]
+        if r then return r end
+        r = CreateFrame("Frame", nil, self.frame)
+        r:SetWidth(W - 16)
+        r:SetHeight(ROW_H)
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetWidth(22)
+        r.icon:SetHeight(22)
+        r.icon:SetPoint("LEFT", r, "LEFT", 0, 0)
+        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        r.label = r:CreateFontString(nil, "OVERLAY")
+        r.label:SetFont(H.FONT, 11, "OUTLINE")
+        r.label:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, 1)
+        r.label:SetWidth(W - 70)
+        r.label:SetJustifyH("LEFT")
+        r.sub = r:CreateFontString(nil, "OVERLAY")
+        r.sub:SetFont(H.FONT, 9, "OUTLINE")
+        r.sub:SetPoint("TOPLEFT", r.label, "BOTTOMLEFT", 0, -2)
+        r.sub:SetWidth(W - 70)
+        r.sub:SetJustifyH("LEFT")
+        r.mark = r:CreateTexture(nil, "OVERLAY")
+        r.mark:SetWidth(16)
+        r.mark:SetHeight(16)
+        r.mark:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+        self.rows[i] = r
+        return r
+    end
+
+    function RD:Update()
+        local f = self.frame
+        if not f then return end
+        if not Wanted() then f:Hide(); return end
+        local mode = DB().mode or "present"
+        local list = self:State()
+        local n, okN, avail = 0, 0, 0
+        for _, st in ipairs(list) do
+            if st.state ~= "none" then avail = avail + 1 end
+            if st.state == "ok" then okN = okN + 1 end
+            local show = (mode == "all") or (mode == "present" and st.state == "ok") or (mode == "missing" and st.state == "miss")
+            if show then
+                n = n + 1
+                local r = self:Row(n)
+                r:ClearAllPoints()
+                r:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -26 - (n - 1) * ROW_H)
+                r.icon:SetTexture(st.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+                if st.state == "ok" then
+                    r.icon:SetDesaturated(false); r.icon:SetAlpha(1)
+                    r.label:SetTextColor(0.92, 0.88, 0.78)
+                    r.sub:SetText("|cffa89c84" .. st.found .. ((st.count and st.count > 1) and (" x" .. st.count) or "") .. "|r")
+                    r.mark:SetTexture(TEX_OK)
+                elseif st.state == "miss" then
+                    r.icon:SetDesaturated(true); r.icon:SetAlpha(0.6)
+                    r.label:SetTextColor(1, 0.69, 0.63)
+                    r.sub:SetText("|cffff7060FALTA|r |cffa89c84· " .. (#st.who > 0 and table.concat(st.who, ", ") or "ejemplo") .. "|r")
+                    r.mark:SetTexture(TEX_NO)
+                else
+                    r.icon:SetDesaturated(true); r.icon:SetAlpha(0.3)
+                    r.label:SetTextColor(0.5, 0.5, 0.5)
+                    r.sub:SetText("|cff777777nadie de la banda lo puede poner|r")
+                    r.mark:SetTexture(TEX_NONE)
+                end
+                r.label:SetText(st.cat.label)
+                r:Show()
+            end
+        end
+        for i = n + 1, #self.rows do self.rows[i]:Hide() end
+        f.title:SetText("Debuffs en el jefe · " .. okN .. " de " .. avail)
+        if n == 0 then
+            f.empty:SetText(mode == "missing" and "|cff60e060No falta nada.|r" or "|cff999999Ningún debuff de banda todavía.|r")
+            f.empty:Show()
+        else
+            f.empty:Hide()
+        end
+        f:SetHeight(32 + max(n, 1) * ROW_H)
+        f:Show()
+    end
+
+    function RD:Create()
+        local f = H:Panel(UIParent, W, 60, 12)
+        f:SetFrameStrata("MEDIUM")
+        f:EnableMouse(false)
+        f.title = f:CreateFontString(nil, "OVERLAY")
+        f.title:SetFont(H.FONT, 12, "OUTLINE")
+        f.title:SetTextColor(1, 0.82, 0)
+        f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -8)
+        f.empty = f:CreateFontString(nil, "OVERLAY")
+        f.empty:SetFont(H.FONT, 10, "OUTLINE")
+        f.empty:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -30)
+        f:Hide()
+        self.frame, self.rows = f, {}
+        H:RegisterMover("raiddebuffs", "Debuffs en el jefe", f, function() return DB().enabled end, {
+            page = "raiddebuffs",
+            quick = function()
+                local T = function() return DB() end
+                return {
+                    H.QuickCycle(T, "mode", "Mostrar", MODES),
+                    H.QuickBool(T, "onlyBoss", "Solo con jefes"),
+                    H.QuickNum(T, "scale", "Escala", 0.6, 1.6, 0.05, "dec"),
+                }
+            end,
+        })
+        local ev = CreateFrame("Frame")
+        for _, e in ipairs({ "PLAYER_TARGET_CHANGED", "UNIT_AURA", "PARTY_MEMBERS_CHANGED", "RAID_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD" }) do
+            ev:RegisterEvent(e)
+        end
+        ev:SetScript("OnEvent", function(_, event, unit)
+            if event == "UNIT_AURA" and unit ~= "target" then return end
+            Safe("debuffs del jefe", RD.Update, RD)
+        end)
+    end
+
+    function RD:Refresh()
+        if not self.frame then return end
+        self.frame:SetScale(DB().scale or 1)
+        H:ApplyMoverPosition("raiddebuffs")
+        Safe("debuffs del jefe", RD.Update, RD)
+    end
+
+    function RD:OnMoveMode()
+        Safe("debuffs del jefe", RD.Update, RD)
+    end
+
+    function RD:ConfigPages()
+        return { { key = "raiddebuffs", title = "Debuffs en el jefe", build = function(C, p)
+            local y = 0
+            C:Header(p, 0, y, "Debuffs de banda en el jefe")
+            y = y - 20
+            C:Text(p, 0, y, "Un panel al lado del objetivo con cada tipo de debuff de banda (armadura, daño de hechizos, crítico, " ..
+                "velocidad de ataque, curación...). Cuenta el tipo, venga de quien venga. Se ubica con el modo mover.")
+            y = y - 46
+            C:Check(p, 0, y, "Mostrar el panel", function() return DB().enabled end, function(v) DB().enabled = v; RD:Refresh(); if H.moveMode then H:SetMoveMode(true) end end)
+            C:Check(p, 250, y, "Solo con jefes", function() return DB().onlyBoss end, function(v) DB().onlyBoss = v; RD:Refresh() end,
+                "Destildado: también con enemigos de élite.")
+            y = y - 36
+            C:Dropdown(p, 0, y, "Mostrar", 250, MODES, function() return DB().mode end, function(v) DB().mode = v; RD:Refresh() end)
+            y = y - 50
+            C:Slider(p, 0, y, "Escala", 0.6, 1.6, 0.05, function() return DB().scale end, function(v) DB().scale = v; RD:Refresh() end, nil, 200)
+            y = y - 50
+            C:Text(p, 0, y, "«Todo» y «Solo lo que falta» dicen quién de tu banda lo puede poner; en gris lo que nadie tiene.")
+        end } }
+    end
+end

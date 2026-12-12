@@ -38,9 +38,9 @@ UISpecialFrames, StaticPopupDialogs, SlashCmdList = {}, {}, {}
 StaticPopup_Show = function(_, _, _, fn) if fn then CONFIRM = fn end end
 PlaySound = function() SOUNDS = (SOUNDS or 0) + 1 end; PlaySoundFile = PlaySound
 InCombatLockdown = function() return COMBAT end
-UnitClass = function() return "Clase", CLASS end
+UnitClass = function(u) return "Clase", (CLASSES and CLASSES[u]) or CLASS end
 UnitName = function(u) return NAMES and NAMES[u] or "Yoel" end
-UnitLevel = function() return 80 end
+UnitLevel = function(u) return (u == "target" and BOSS) and -1 or 80 end
 UnitHealth = function() return 17600 end; UnitHealthMax = function() return 21400 end
 UnitPower = function() return CLASS == "ROGUE" and 120 or 15000 end
 UnitPowerMax = function() return CLASS == "ROGUE" and 120 or 24000 end
@@ -65,6 +65,10 @@ SPEC = 1
 TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" }, DRUID = { "Equilibrio", "Combate feral", "Restauración" }, WARRIOR = { "Armas", "Furia", "Protección" }, DEATHKNIGHT = { "Sangre", "Escarcha", "Profano" }, HUNTER = { "Bestias", "Puntería", "Supervivencia" }, MAGE = { "Arcano", "Fuego", "Escarcha" }, WARLOCK = { "Aflicción", "Demonología", "Destrucción" } }
 GetTalentTabInfo = function(i) return TREES[CLASS][i], "x", (i == SPEC) and 51 or 10 end
 SPELLS = {
+  [55754] = "Escupir ácido", [702] = "Maldición de debilidad", [3043] = "Picadura de escórpido", [29859] = "Frenesí sangriento", [58413] = "Combate salvaje",
+  [12579] = "Llamas invernales", [17800] = "Vulnerabilidad a las Sombras", [60433] = "Tierra y luna", [33198] = "Desgracia", [46856] = "Trauma",
+  [21183] = "Corazón del cruzado", [58410] = "Maestro envenenador", [30708] = "Tótem de cólera", [99] = "Rugido desmoralizador", [26017] = "Vindicación",
+  [58179] = "Heridas infectadas", [68055] = "Juicios del justo", [13218] = "Veneno hiriente",
   [172] = "Corrupción", [1490] = "Maldición de los elementos", [348] = "Inmolar", [980] = "Maldición de agonía", [30108] = "Aflicción inestable",
   [48181] = "Embrujo", [17941] = "Trance de las Sombras", [64371] = "Erradicación", [603] = "Maldición de perdición", [63167] = "Diezmar",
   [71165] = "Núcleo fundido", [47241] = "Metamorfosis", [34936] = "Contragolpe", [47283] = "Imp potenciado", [54277] = "Contracorriente",
@@ -159,7 +163,7 @@ local function nth(unit, i, harm)
     return a.name, "", a.icon or ("Interface\\Icons\\" .. a.name), a.count or 0, a.dtype, a.dur or 0, a.exp or 0, a.caster end end end
 end
 UnitBuff = function(u, i) return nth(u, i, false) end
-UnitDebuff = function(u, i) return nth(u, i, true) end
+UnitDebuff = function(u, i) if type(i) == "string" then return UnitAura(u, i, nil, "HARMFUL") end return nth(u, i, true) end
 TOTEMS = {}
 GetTotemInfo = function(s) local t = TOTEMS[s]; if t then return true, t[1], t[2], t[3], "Interface\\Icons\\totem" .. s end return false, "", 0, 0, "" end
 WEAPON = { true, 1800000, 0, true, 1800000, 0 }
@@ -197,3 +201,5 @@ AURAS.pet = {}
 
 GetItemInfo = function(id) if id == 6265 then return "Fragmento de alma", "", 1, 1, 1, "", "", 32, "", "Interface\\Icons\\INV_Misc_Gem_Amethyst_02" end end
 GetItemIcon = function() return "Interface\\Icons\\INV_Misc_Gem_Amethyst_02" end
+
+UnitClassification = function(u) return (u == "target" and BOSS) and "worldboss" or "normal" end
