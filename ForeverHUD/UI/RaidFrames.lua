@@ -1700,14 +1700,14 @@ local BuildClicks
 
 local function AuraTip()
     local defs = ClassAuraDefs()
-    if not defs or #defs == 0 then return "No hay auras con «En los marcos de banda» en tu lista (Mi personaje > Auras: qué vigilar)." end
+    if not defs or #defs == 0 then return "No hay auras con «En los marcos de banda» en tu lista (Mi personaje > Auras y efectos)." end
     local t = {}
     for _, d in ipairs(defs) do
         local n = d.name or GetSpellInfo(d.id)
         if n then t[#t + 1] = n .. (d.any and " (de cualquiera)" or "") end
     end
     return "Arriba a la derecha de cada integrante, con su tiempo: " .. table.concat(t, ", ") ..
-        ". Las que impiden volver a lanzar algo llevan borde rojo. Se eligen en Mi personaje > Auras: qué vigilar (\"En los marcos de banda\")."
+        ". Las que impiden volver a lanzar algo llevan borde rojo. Se eligen en Mi personaje > Auras y efectos (\"En los marcos de banda\")."
 end
 
 -- Hechizos de tu libro, por pestaña: { { name = "Sagrado", spells = { {id, name, icon} } } }
@@ -2034,7 +2034,7 @@ function F:ConfigPages()
         C:Check(p, 260, y - 12, "Números sobre la barra de maná", function() return db().powerText end, Set("powerText"),
             "En grupo, valor y % (8,2k 82%); en banda, solo el %.")
         y = y - 50
-        C:Text(p, 0, y, "|cff999999Textos, colores e íconos: Grupo y banda > Estilo de los marcos. Clics, rango y flecha: " ..
+        C:Text(p, 0, y, "|cff999999Textos, colores e íconos: la pestaña Estilo de esta página. Clics, rango y flecha: " ..
             "Grupo y banda > Curar con clics. En combate el juego no deja cambiar tamaños: se aplican al salir.|r")
     end }, { key = "raidstyle", title = "Banda: estilo", build = function(C, p)
         local db = DB

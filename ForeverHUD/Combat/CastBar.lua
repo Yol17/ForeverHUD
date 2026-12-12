@@ -491,7 +491,7 @@ function F:Test()
     local b = bars.target
     if not b then return end
     if not Shown(b) then
-        H:Print("la barra del objetivo está apagada (Combate > Casteo del enemigo).")
+        H:Print("la barra del objetivo está apagada (Combate > Casteo e interrupción).")
         return
     end
     local name, _, icon = GetSpellInfo(133) -- Bola de Fuego

@@ -579,7 +579,7 @@ function F:BuildPage(C, p)
         "Venenos, comida, frasco y buffs a los que les queda poco aparecen en amarillo.")
     y = y - 44
     C:Text(p, 0, y, "|cff999999Para un buff que no esté acá (un abalorio, una runa, otro consumible), " ..
-        "agregalo en Mi personaje > Auras: qué vigilar con el modo \"Si falta al pelear\".|r")
+        "agregalo en Mi personaje > Auras y efectos con el modo \"Si falta al pelear\".|r")
 end
 
 function F:ConfigPages()

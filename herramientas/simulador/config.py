@@ -31,6 +31,8 @@ def world(cls):
       IsAddOnLoaded = IsAddOnLoaded or function() return false end
       LoadAddOn = LoadAddOn or function() return false end
       SetRaidTargetIconTexture = SetRaidTargetIconTexture or function() end
+      GetContainerNumSlots = GetContainerNumSlots or function() return 0 end
+      LOADQ = LOADQ or function() end
       ChatFrame_AddMessageEventFilter = ChatFrame_AddMessageEventFilter or function() end
       local T = Tick; Tick = function(...) local ok, e = pcall(T, ...); if not ok then TICKERR = TICKERR or {}; TICKERR[tostring(e)] = true end end
     ''')
@@ -46,11 +48,16 @@ local C = ForeverHUD.Config
 local out = {}
 local win = ForeverHUDConfig
 local wl, wt, wr, wb = win:Rect()
+local KEYS = {}
 for _, e in ipairs(C.pages) do
-    local okSel, errSel = pcall(C.Select, C, e.key)
-    if not okSel then SELERR = SELERR or {}; SELERR[e.key] = tostring(errSel) end
+    if e.subs then for _, sb in ipairs(e.subs) do KEYS[#KEYS + 1] = { e, sb.key } end else KEYS[#KEYS + 1] = { e, e.key } end
+end
+for _, ek in ipairs(KEYS) do
+    local e, key = ek[1], ek[2]
+    local okSel, errSel = pcall(C.Select, C, key)
+    if not okSel then out[#out + 1] = "ERROR al abrir " .. key .. ": " .. tostring(errSel) end
+    if C.current ~= e.key or (e.subs and C.currentSub ~= key) then out[#out + 1] = "NO ABRE: " .. key end
     for i = 1, 2 do Tick(0.05) end
-    local pl, pt, pr, pb = e.page:Rect()
     for _, r in ipairs(ALL) do
         local p, inPage = r.parent, false
         while p do if p == e.page then inPage = true break end p = p.parent end
@@ -58,10 +65,12 @@ for _, e in ipairs(C.pages) do
         if inPage and r:IsVisible() and not (r.parent and r.parent.kind == "Slider") then
             local a, b, c, d = r:Rect()
             if a and (c > wr - 6 or d > wb - 6) then
-                out[#out + 1] = e.key .. " :: " .. tostring(r.text or r.name or r.kind) .. string.format(" (%d,%d)-(%d,%d) ventana hasta (%d,%d)", a, b, c, d, wr, wb)
+                out[#out + 1] = key .. " :: " .. tostring(r.text or r.name or r.kind) .. string.format(" (%d,%d)-(%d,%d) ventana hasta (%d,%d)", a, b, c, d, wr, wb)
             end
         end
     end
+end
+for _, e in ipairs(C.pages) do
     local tw = e.btn.text:GetStringWidth()
     local avail = (e.btn:GetWidth() - 32)
     if tw > avail then out[#out + 1] = "NOMBRE LARGO: " .. e.short .. string.format(" (%d de %d)", tw, avail) end
@@ -77,6 +86,10 @@ for cls in CLASSES_:
     draw(L, g, f'{OUT}/{cls}_inicio.png', box=(300, 40, 1070, 740))
     L.execute('ForeverHUD.Config:Select("auras"); for i=1,3 do Tick(0.1) end')
     draw(L, g, f'{OUT}/{cls}_arbol_mi_personaje.png', box=(300, 40, 1070, 740))
+    L.execute('ForeverHUD.Config:Select("auragroups"); for i=1,3 do Tick(0.1) end')
+    draw(L, g, f'{OUT}/{cls}_auras_como_se_ven.png', box=(300, 40, 1070, 740))
+    L.execute('ForeverHUD.Config:Select("procs"); for i=1,3 do Tick(0.1) end')
+    print(f'[{cls}] Select("procs") abre:', L.eval('ForeverHUD.Config.current'), L.eval('ForeverHUD.Config.currentSub'))
     L.execute('ForeverHUD.Config:Select("raidframes"); for i=1,3 do Tick(0.1) end')
     draw(L, g, f'{OUT}/{cls}_arbol_banda.png', box=(300, 40, 1070, 740))
     L.execute('ForeverHUDConfigSearch:SetText("aggro"); local f = ForeverHUDConfigSearch:GetScript("OnTextChanged"); if f then f(ForeverHUDConfigSearch) end; for i=1,2 do Tick(0.1) end')
@@ -90,5 +103,5 @@ for cls in CLASSES_:
     L.execute('ForeverHUD.Config:Select("home"); for i=1,2 do Tick(0.1) end')
     errs = [p for p in L.eval('PRINTS').values() if 'ERROR' in str(p) and not ('en screen' in str(p) and 'GetLeft' in str(p))]
     for e in errs: print(f'[{cls}] CHAT: {e}')
-    total += len(errs) + len([p for p in probs if p.startswith('NOMBRE')])
+    total += len(errs) + len([p for p in probs if p.startswith('NOMBRE') or p.startswith('NO ABRE') or p.startswith('ERROR') or '::' in p])
 print('TOTAL problemas:', total, '| PNG en', OUT)

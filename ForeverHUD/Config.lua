@@ -534,7 +534,7 @@ local function BuildMyClass(_, p)
         "por cada rama de talentos (las tres formas de jugar la clase).", nil, "GameFontHighlight")
     y = y - 50
     C:Text(p, 0, y, "Los efectos de tu clase (por ejemplo, tus escudos, tus procs o lo que le ponés al enemigo) " ..
-        "se eligen en Auras: qué vigilar. Tus habilidades con espera se ven en Cooldowns (recargas).")
+        "se eligen en Auras y efectos. Tus habilidades con espera se ven en Cooldowns y abalorios.")
     y = y - 40
     C:Button(p, 0, y, 200, "Ver los efectos de mi clase", function() C:Select("auras") end)
     C:Button(p, 210, y, 160, "Ver mis cooldowns", function() C:Select("cooldowns") end)
@@ -561,22 +561,20 @@ local SECTIONS = {
 local PAGE_MAP = {
     home = { "home", "Bienvenida", 1 },
     bars = { "me", "Vida y recurso", 1 },             rogue = { "me", "Mi clase", 2 },
-    myclass = { "me", "Mi clase", 2 },                auras = { "me", "Auras: qué vigilar", 3 },
-    auragroups = { "me", "Auras: cómo se ven", 4 },   auracond = { "me", "Auras: cuándo aparecen", 5 },
-    procs = { "me", "Procs (lista vieja)", 6 },       cooldowns = { "me", "Cooldowns (recargas)", 7 },
-    trinkets = { "me", "Abalorios e ingeniería", 8 }, alerts = { "me", "Avisos en pantalla", 9 },
-    castbar = { "combat", "Casteo del enemigo", 1 },  castlist = { "combat", "Casteos a interrumpir", 2 },
+    myclass = { "me", "Mi clase", 2 },                aurafx = { "me", "Auras y efectos", 3 },
+    cdtrinkets = { "me", "Cooldowns y abalorios", 4 }, alerts = { "me", "Avisos en pantalla", 5 },
+    casting = { "combat", "Casteo e interrupción", 1 },
     threat = { "combat", "Amenaza (aggro)", 3 },      meter = { "combat", "Medidor de daño", 4 },
-    raidframes = { "raid", "Marcos de grupo", 1 }, raidstyle = { "raid", "Estilo de los marcos", 2 },
+    raidframesall = { "raid", "Marcos de grupo", 1 },
     clicks = { "raid", "Curar con clics", 3 },        raidcds = { "raid", "Cooldowns de la banda", 4 },
     raidfight = { "raid", "Ventana de pelea", 5 },    raidleader = { "raid", "Panel de líder", 6 },
     raiddebuffs = { "raid", "Debuffs en el jefe", 7 },
-    unitframes = { "screen", "Jugador y objetivo", 1 }, interface = { "screen", "Barras de acción", 2 },
-    buttons = { "screen", "Aspecto de los botones", 3 }, nameplates = { "screen", "Placas de nombre", 4 },
+    unitframes = { "screen", "Jugador y objetivo", 1 }, actionbars = { "screen", "Barras y botones", 2 },
+    nameplates = { "screen", "Placas de nombre", 4 },
     tooltips = { "screen", "Cuadros de información", 5 }, minimapskin = { "screen", "Minimapa", 6 },
     chat = { "screen", "Chat", 7 },
     skins = { "windows", "Aspecto de ventanas", 1 }, charpanel = { "windows", "Panel de personaje", 2 },
-    talents = { "windows", "Talentos", 3 },           talentside = { "windows", "Talentos: columna", 4 },
+    talentsall = { "windows", "Talentos", 3 },
     tradeskill = { "windows", "Profesiones", 5 },     bags = { "windows", "Bolsas y banco", 6 },
     worldmap = { "maps", "Mapa del mundo", 1 },       quests = { "maps", "Misiones en el mapa", 2 },
     questhelp = { "maps", "Ayudas para misiones", 3 }, questguide = { "maps", "Registro de misiones", 4 },
@@ -591,6 +589,31 @@ local PAGE_MAP = {
 local SECTION_NAME = {}
 for _, sc in ipairs(SECTIONS) do SECTION_NAME[sc.key] = sc.name end
 
+-- (v1.64) Paginas que se juntan en una sola, con pestañas adentro. Cada pestaña
+-- es la pagina de antes (misma clave y mismo armado), asi C:Select("auragroups")
+-- sigue andando: abre "Auras y efectos" en la pestaña "Cómo se ven".
+local MERGE = {
+    aurafx = { title = "Auras y efectos", subs = {
+        { "auras", "Qué vigilar" }, { "auragroups", "Cómo se ven" }, { "auracond", "Cuándo aparecen" } } },
+    cdtrinkets = { title = "Cooldowns y abalorios", subs = {
+        { "cooldowns", "Mis habilidades" }, { "trinkets", "Abalorios e ingeniería" } } },
+    casting = { title = "Casteo del enemigo e interrupción", subs = {
+        { "castbar", "Barra de casteo" }, { "castlist", "Qué interrumpir" } } },
+    raidframesall = { title = "Marcos de grupo y banda", subs = {
+        { "raidframes", "Marcos" }, { "raidstyle", "Estilo" } } },
+    actionbars = { title = "Barras de acción y botones", subs = {
+        { "interface", "Barras y minimapa" }, { "buttons", "Aspecto de los botones" } } },
+    talentsall = { title = "Talentos", subs = {
+        { "talents", "Ventana de talentos" }, { "talentside", "Columna lateral" } } },
+}
+local SUB_OF = {}
+for pk, m in pairs(MERGE) do
+    for i, sb in ipairs(m.subs) do SUB_OF[sb[1]] = { parent = pk, label = sb[2], order = i } end
+end
+-- Paginas que ya no van: (v1.64) Procs, que desde la v1.49 solo mandaba al rastreador
+local GONE = { procs = "auras" }
+local TAB_H = 32 -- alto de la fila de pestañas de una pagina fusionada
+
 -- Para buscar: minusculas, sin tildes, sin colores
 local ACC = { ["á"] = "a", ["é"] = "e", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["ü"] = "u", ["ñ"] = "n",
     ["Á"] = "a", ["É"] = "e", ["Í"] = "i", ["Ó"] = "o", ["Ú"] = "u", ["Ü"] = "u", ["Ñ"] = "n" }
@@ -602,7 +625,24 @@ end
 
 local HILITE = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
 
+-- (v1.64) Una pestaña de una pagina fusionada
+function C:AddSub(key, title, build)
+    local info = SUB_OF[key]
+    local parent = self.byKey[info.parent]
+    if not parent or parent.key ~= info.parent then
+        local m = MERGE[info.parent]
+        self:AddPage(info.parent, m.title, nil)
+        parent = self.byKey[info.parent]
+        parent.merged, parent.subs = true, {}
+    end
+    parent.subs[#parent.subs + 1] = { key = key, title = title, label = info.label, order = info.order, build = build }
+    table.sort(parent.subs, function(a, b) return a.order < b.order end)
+    self.byKey[key] = parent
+end
+
 function C:AddPage(key, title, build, section, short)
+    if GONE[key] then return end
+    if SUB_OF[key] then return self:AddSub(key, title, build) end
     local i = #self.pages + 1
     local map = PAGE_MAP[key]
     -- (v1.63) Manda el mapa de arriba; lo que diga la pagina queda para paginas nuevas
@@ -631,7 +671,11 @@ function C:AddPage(key, title, build, section, short)
     t:SetJustifyH("LEFT")
     t:SetText(short)
     btn.text = t
-    btn:SetScript("OnClick", function() H:Sound("igMainMenuOptionCheckBoxOn"); C:Select(key) end)
+    btn:SetScript("OnClick", function()
+        H:Sound("igMainMenuOptionCheckBoxOn")
+        local e = C.byKey[key]
+        C:Select((C.searching and e and e.matchSub) or key)
+    end)
     btn:SetScript("OnEnter", function(self)
         if not C.searching then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -655,12 +699,93 @@ function C:AddPage(key, title, build, section, short)
     self.byKey[key] = entry
 end
 
-local function RefreshPage(entry)
-    if not entry.built then return end
-    if entry.page.onShow then entry.page.onShow() end
-    for _, w in ipairs(entry.page.widgets) do
+local function RefreshOne(page)
+    if page.onShow then page.onShow() end
+    for _, w in ipairs(page.widgets) do
         if w.Refresh then w:Refresh() end
     end
+end
+
+local function RefreshPage(entry)
+    if not entry.built then return end
+    RefreshOne(entry.page)
+    for _, sb in ipairs(entry.subs or {}) do
+        if sb.built then RefreshOne(sb.page) end
+    end
+end
+
+-- (v1.64) Pagina fusionada: titulo y pestañas arriba; cada pestaña es la pagina de antes
+local function TabLook(tb, on)
+    tb:SetBackdropColor(on and 0.30 or 0.10, on and 0.22 or 0.10, on and 0.06 or 0.12, 0.95)
+    tb:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], on and 1 or 0.35)
+    tb.text:SetTextColor(on and 1 or 0.85, on and 0.85 or 0.85, on and 0.3 or 0.85)
+end
+
+local function BuildMerged(entry)
+    local p = entry.page
+    local x = 0
+    entry.tabs = {}
+    for _, sb in ipairs(entry.subs) do
+        local tb = CreateFrame("Button", nil, p)
+        tb:SetHeight(22)
+        tb:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10,
+            insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+        local t = tb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        t:SetPoint("CENTER", tb, "CENTER", 0, 0)
+        t:SetText(sb.label)
+        tb.text = t
+        tb:SetWidth(floor(t:GetStringWidth() + 24))
+        tb:SetPoint("TOPLEFT", p, "TOPLEFT", x, 0)
+        x = x + tb:GetWidth() + 4
+        tb:SetScript("OnClick", function() H:Sound("igMainMenuOptionCheckBoxOn"); C:Select(sb.key) end)
+        tb.key = sb.key
+        entry.tabs[#entry.tabs + 1] = tb
+        p.kw[#p.kw + 1] = sb.label
+    end
+    local line = p:CreateTexture(nil, "ARTWORK")
+    line:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.6)
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -23)
+    line:SetWidth(CONTENT_W)
+end
+
+local function BuildSub(entry, sb)
+    if sb.built then return end
+    local sp = CreateFrame("Frame", nil, entry.page)
+    sp:SetPoint("TOPLEFT", entry.page, "TOPLEFT", 0, -TAB_H)
+    sp:SetWidth(CONTENT_W)
+    sp:SetHeight(entry.page:GetHeight() - TAB_H)
+    sp:Hide()
+    sp.widgets = {}
+    sp.kw = { sb.title, sb.label }
+    sb.page = sp
+    local ok, err = pcall(sb.build, C, sp)
+    if not ok then H:Print("|cffff4040ERROR en la página " .. entry.title .. " > " .. sb.label .. ":|r " .. tostring(err)) end
+    sb.built = true
+end
+
+local function ShowSub(entry, key)
+    local cur
+    for _, sb in ipairs(entry.subs) do if sb.key == key then cur = sb end end
+    cur = cur or entry.subs[1]
+    if not cur then return end
+    BuildSub(entry, cur)
+    for _, sb in ipairs(entry.subs) do
+        if sb.page then if sb == cur then sb.page:Show() else sb.page:Hide() end end
+    end
+    for _, tb in ipairs(entry.tabs or {}) do TabLook(tb, tb.key == cur.key) end
+    entry.curSub = cur.key
+    C.currentSub = cur.key
+    RefreshOne(cur.page)
+end
+
+-- Arma la pagina (y, si es fusionada, su fila de pestañas)
+local function BuildEntry(entry)
+    if entry.built then return end
+    local ok, err
+    if entry.merged then ok, err = pcall(BuildMerged, entry) else ok, err = pcall(entry.build, C, entry.page) end
+    if not ok then H:Print("|cffff4040ERROR en la página " .. entry.title .. ":|r " .. tostring(err)) end
+    entry.built = true
 end
 
 -- Paginas de una seccion, en orden
@@ -755,26 +880,37 @@ function C:Search(text)
     end
     self.searching = true
     -- Las paginas se arman la primera vez que se busca, para conocer sus textos
+    local function Hay(page)
+        if not page.hay or page.hayN ~= #page.kw then
+            local t = {}
+            for _, k in ipairs(page.kw) do t[#t + 1] = Norm(k) end
+            page.hay, page.hayN = table.concat(t, " | "), #page.kw
+        end
+        return page.hay
+    end
     for _, e in ipairs(self.pages) do
         if not e.built then
-            local ok, err = pcall(e.build, C, e.page)
-            if not ok then H:Print("|cffff4040ERROR en la página " .. e.title .. ":|r " .. tostring(err)) end
-            e.built = true
+            BuildEntry(e)
             if e.key ~= self.current then e.page:Hide() end
         end
-        local hay = e.hay
-        if not hay or e.hayN ~= #e.page.kw then
-            local t = {}
-            for _, k in ipairs(e.page.kw) do t[#t + 1] = Norm(k) end
-            hay = table.concat(t, " | ")
-            e.hay, e.hayN = hay, #e.page.kw
+        e.match = Hay(e.page):find(q, 1, true) and true or false
+        e.matchSub = nil
+        for _, sb in ipairs(e.subs or {}) do
+            if not sb.built then
+                BuildSub(e, sb)
+                if not (e.key == self.current and e.curSub == sb.key) then sb.page:Hide() end
+            end
+            if Hay(sb.page):find(q, 1, true) then
+                e.match = true
+                e.matchSub = e.matchSub or sb.key
+            end
         end
-        e.match = hay:find(q, 1, true) and true or false
     end
     self:LayoutNav()
 end
 
 function C:Select(key)
+    key = GONE[key] or key
     local entry = self.byKey[key] or self.pages[1]
     if not self.searching and (entry.section ~= self.section or self.collapsed) then
         self.section = entry.section
@@ -789,13 +925,15 @@ function C:Select(key)
     end
     entry.btn.sel:Show()
     entry.btn.text:SetTextColor(1, 0.82, 0)
-    if not entry.built then
-        local ok, err = pcall(entry.build, C, entry.page)
-        if not ok then H:Print("|cffff4040ERROR en la página " .. entry.title .. ":|r " .. tostring(err)) end
-        entry.built = true
-    end
+    BuildEntry(entry)
     entry.page:Show()
-    RefreshPage(entry)
+    self.currentSub = nil
+    if entry.merged then
+        RefreshOne(entry.page)
+        ShowSub(entry, (key ~= entry.key and key) or entry.curSub)
+    else
+        RefreshPage(entry)
+    end
     self.current = entry.key
     if not self.searching then self:LayoutNav() end
 end
@@ -868,7 +1006,7 @@ function C:Build()
     sb:SetScript("OnEnterPressed", function(self)
         self:ClearFocus()
         local list = C:LayoutNav()
-        if list[1] then C:Select(list[1].key) end
+        if list[1] then C:Select(list[1].matchSub or list[1].key) end
     end)
     self.search = sb
     self.noResults = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")

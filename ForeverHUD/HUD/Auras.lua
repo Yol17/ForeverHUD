@@ -1772,7 +1772,7 @@ function A:MigrateAlertsList()
     end
     al.listOld = al.list   -- copia por las dudas
     al.list = {}
-    if n > 0 then H:Print(n .. " auras de tu lista de Procs pasaron al Rastreador de auras (Mi personaje > Auras: qué vigilar).") end
+    if n > 0 then H:Print(n .. " auras de tu lista de Procs pasaron al Rastreador de auras (Mi personaje > Auras y efectos).") end
 end
 
 -- Esta en tu lista (para los "vistos en esta sesion" de la pagina Procs)

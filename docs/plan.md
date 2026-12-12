@@ -294,7 +294,7 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 
 **Qué pidió el usuario:** reformar la ventana de configuración para que la entienda alguien que nunca jugó WoW, sin cambiar qué hace cada opción (solo dónde está, cómo se llama y cómo se explica). Vio maquetas y, a pedido suyo, se siguió la recomendación: **menú B** (árbol lateral como las Opciones de interfaz de Blizzard, con la Inicio de 3 pasos y la explicación de cada rol de la C), **Auras 1** (pestañas internas Qué vigilar / Cómo se ven / Cuándo aparecen, con la tira "Así se ve ahora" de la 2) y **avanzadas forma 1** (un solo interruptor que agrega un bloque "AVANZADO" al final de cada página). Por partes, una versión por parte:
 1. **Estructura y nombres** (v1.63.0, hecho).
-2. **Fusiones:** Auras y efectos (rastreador, grupos y condiciones; se va Procs), Cooldowns y abalorios, Casteo del enemigo e interrupción, Marcos de grupo y banda (marcos y estilo), Barras de acción y botones.
+2. **Fusiones** (v1.64.0, hecho): Auras y efectos (rastreador, grupos y condiciones; se va Procs), Cooldowns y abalorios, Casteo del enemigo e interrupción, Marcos de grupo y banda (marcos y estilo), Barras de acción y botones.
 3. **Textos y glosario:** una línea de "para qué sirve" en cada página, términos explicados la primera vez, tooltips de "qué hace" y "cuándo conviene", sinónimos en el buscador (aggro, amenaza, threat, cd, recarga).
 4. **Avanzadas y recomendados:** interruptor "Opciones avanzadas" (apagado por defecto) y "Volver a lo recomendado" con confirmación en cada página.
 
@@ -307,6 +307,15 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - Cooldowns de la banda: los nombres largos de la tercera columna ("Instintos de supervivencia") se cortan a 132 de ancho para no salirse de la página.
 - Los textos que nombraban rutas viejas ("HUD > Alertas", "Banda > Estilo"…) dicen las nuevas.
 - `herramientas/simulador/config.py` nuevo: carga todo el `.toc`, abre cada página, avisa si algo pasa el borde de la ventana o si un nombre del árbol no entra, y dibuja Inicio, el árbol y el buscador.
+
+**v1.64.0 (parte 2, fusiones):**
+- `Config.lua`: tabla `MERGE` (página nueva → sus pestañas, cada una con la clave de la página de antes) y `SUB_OF`. `C:AddPage` manda esas claves a `C:AddSub`, que crea la página nueva la primera vez y suma la pestaña; `C.byKey[clave vieja]` apunta a la página nueva, así `C:Select("auragroups")` abre Auras y efectos en "Cómo se ven". Por eso los botones internos y el "Más opciones…" del modo mover no se tocaron.
+- Páginas nuevas: `aurafx` (auras, auragroups, auracond), `cdtrinkets` (cooldowns, trinkets), `casting` (castbar, castlist), `raidframesall` (raidframes, raidstyle), `actionbars` (interface, buttons) y `talentsall` (talents, talentside).
+- Página fusionada: fila de pestañas arriba (`BuildMerged`, alto `TAB_H` = 32) y cada pestaña se arma la primera vez que se abre (`BuildSub`, con `pcall` y error al chat). `C.currentSub` dice cuál está abierta. Las páginas ganaron 32 de alto en la v1.63, así que con la fila de pestañas nada se sale (probado con `config.py`, que ahora abre cada pestaña).
+- Buscador: busca también dentro de cada pestaña y, al elegir el resultado, abre la pestaña donde está la palabra (`matchSub`).
+- `GONE = { procs = "auras" }`: la página Procs ya no se agrega y `C:Select("procs")` lleva a Auras y efectos.
+- La tira "Así se ve ahora" de la maqueta 2 no hizo falta: con las pestañas de auras abiertas, los grupos de verdad ya se llenan con auras de ejemplo en la pantalla (vista previa de la v1.47), que muestra mejor cómo queda.
+- Textos con rutas viejas actualizados ("Mi personaje > Auras y efectos", "Cooldowns y abalorios", "Casteo e interrupción", "la pestaña Estilo de esta página").
 
 ## 3. Combate
 
