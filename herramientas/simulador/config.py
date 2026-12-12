@@ -64,7 +64,7 @@ for _, ek in ipairs(KEYS) do
         -- (el titulo de los deslizadores en el simulador queda anclado a la izquierda; en el juego va centrado)
         if inPage and r:IsVisible() and not (r.parent and r.parent.kind == "Slider") then
             local a, b, c, d = r:Rect()
-            if a and (c > wr - 6 or d > wb - 6) then
+            if a and (c > wr - 14 or d > wb - 50) then
                 out[#out + 1] = key .. " :: " .. tostring(r.text or r.name or r.kind) .. string.format(" (%d,%d)-(%d,%d) ventana hasta (%d,%d)", a, b, c, d, wr, wb)
             end
         end
@@ -157,17 +157,17 @@ for cls in CLASSES_:
     L, g, fails = world(cls)
     for f, e in fails: print(f'[{cls}] no cargó {f}: {e}')
     L.execute('ForeverHUD.Config:Build(); ForeverHUD.Config:Open(); for i=1,3 do Tick(0.1) end')
-    draw(L, g, f'{OUT}/{cls}_inicio.png', box=(300, 40, 1070, 740))
+    draw(L, g, f'{OUT}/{cls}_inicio.png', box=(300, 20, 1070, 760))
     L.execute('ForeverHUD.Config:Select("auras"); for i=1,3 do Tick(0.1) end')
-    draw(L, g, f'{OUT}/{cls}_arbol_mi_personaje.png', box=(300, 40, 1070, 740))
+    draw(L, g, f'{OUT}/{cls}_arbol_mi_personaje.png', box=(300, 20, 1070, 760))
     L.execute('ForeverHUD.Config:Select("auragroups"); for i=1,3 do Tick(0.1) end')
-    draw(L, g, f'{OUT}/{cls}_auras_como_se_ven.png', box=(300, 40, 1070, 740))
+    draw(L, g, f'{OUT}/{cls}_auras_como_se_ven.png', box=(300, 20, 1070, 760))
     L.execute('ForeverHUD.Config:Select("procs"); for i=1,3 do Tick(0.1) end')
     print(f'[{cls}] Select("procs") abre:', L.eval('ForeverHUD.Config.current'), L.eval('ForeverHUD.Config.currentSub'))
     L.execute('ForeverHUD.Config:Select("raidframes"); for i=1,3 do Tick(0.1) end')
-    draw(L, g, f'{OUT}/{cls}_arbol_banda.png', box=(300, 40, 1070, 740))
+    draw(L, g, f'{OUT}/{cls}_arbol_banda.png', box=(300, 20, 1070, 760))
     L.execute('ForeverHUDConfigSearch:SetText("aggro"); local f = ForeverHUDConfigSearch:GetScript("OnTextChanged"); if f then f(ForeverHUDConfigSearch) end; for i=1,2 do Tick(0.1) end')
-    draw(L, g, f'{OUT}/{cls}_buscar_aggro.png', box=(300, 40, 1070, 740))
+    draw(L, g, f'{OUT}/{cls}_buscar_aggro.png', box=(300, 20, 1070, 760))
     L.execute('ForeverHUDConfigSearch:SetText(""); local f = ForeverHUDConfigSearch:GetScript("OnTextChanged"); if f then f(ForeverHUDConfigSearch) end')
     probs = list(L.execute(CHECK).values())
     for p in probs: print(f'[{cls}] {p}')
@@ -181,7 +181,7 @@ for cls in CLASSES_:
     for q in tx.syn.values(): print(f'[{cls}] buscar {q}')
     total += len(nd)
     L.execute('ForeverHUD.Config:Select("auragroups"); for i=1,2 do Tick(0.1) end')
-    draw(L, g, f'{OUT}/{cls}_grupos.png', box=(300, 40, 1070, 740))
+    draw(L, g, f'{OUT}/{cls}_grupos.png', box=(300, 20, 1070, 760))
     for a_ in L.execute(ADV).values(): print(f'[{cls}] {a_}')
     L.execute('ForeverHUD.Config:Select("home"); for i=1,2 do Tick(0.1) end')
     errs = [p for p in L.eval('PRINTS').values() if 'ERROR' in str(p) and not ('en screen' in str(p) and 'GetLeft' in str(p))]

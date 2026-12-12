@@ -1,4 +1,4 @@
-ForeverHUD v1.67.0 - WotLK 3.3.5a
+ForeverHUD v1.68.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -385,6 +385,15 @@ propulsores...). Se cambian solos al cambiarte el equipo.
 
 Arreglo en 1.60.1: las auras de ejemplo de la vista previa ya no quedan
 trabadas en pantalla al cerrar el modo mover o la configuracion.
+
+VENTANA COMO LA MAQUETA (1.68)
+- El arbol y la pagina van cada uno en su recuadro.
+- Abajo de todo: "Volver a lo recomendado", "Modo mover" y "Cerrar".
+- Inicio: tres filas numeradas (la 1 y la 3 se tocan enteras: Modo mover
+  y Perfiles), los roles Dano, Tanque y Sanador uno al lado del otro (el
+  elegido queda iluminado) y un glosario corto.
+- La ventana es un poco mas grande (764 x 664) para que entre la barra
+  de abajo sin achicar las paginas.
 
 VOLVER A LO RECOMENDADO (1.66; sin opciones avanzadas desde la 1.67)
 Abajo del menu, arriba de "Modo mover":

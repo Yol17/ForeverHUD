@@ -336,6 +336,13 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 
 **v1.67.0:** al usuario no le sirvió el interruptor "Opciones avanzadas": se sacó entero (`FINE`/`IsFine`, las marcas `fhAdv`, `AdvCapture`/`ApplyAdv`, `DYNAMIC`, `ADV_TABS`, la casilla y el contador). Todas las opciones y la pestaña "Cuándo aparecen" se ven siempre. `H.db.cfgAdv` (de la v1.66) se borra al abrir la ventana. Queda "Volver a lo recomendado" (`C:UpdateFooter` ahora solo prende o apaga ese botón). `config.py` prueba que las tres pestañas de auras se vean y que el botón ande.
 
+**v1.68.0:** el usuario vio la ventana en el juego y pidió que quede igual a la maqueta B. Cambios en `Config.lua`:
+- Recuadros con fondo y borde (`Box`): uno para el árbol (abajo del buscador) y otro para la página. Se van la línea de abajo del título y el separador vertical.
+- Barra de abajo: "Volver a lo recomendado", "Modo mover" (el de antes, que estaba abajo del árbol) y "Cerrar" a la derecha.
+- La ventana pasa a 764 × 664 (`NAV_W` 214): la barra de abajo ocupa 34 de alto y la columna del árbol pierde lugar por el recuadro. Las páginas mantienen el alto (`WIN_H + TOP_Y - 58`) y el ancho (506), así que no se sale nada.
+- Inicio: `Step` arma filas con degradé (`SetGradientAlpha`), borde dorado, número grande (`GameFontNormalHuge`), título y explicación; la 1 (Modo mover) y la 3 (Perfiles) son botones enteros con resaltado y un ícono a la derecha (`UI-Cursor-Move`, `INV_Misc_GroupNeedMore`). La 2 lleva Daño, Tanque y Sanador en fila; el rol elegido queda con `LockHighlight` (se va el texto gris "Todavía no elegiste un rol"). Glosario corto de 6 palabras debajo de una línea.
+- `config.py` revisa que nada pase el borde del recuadro (no el de la ventana).
+
 ## 3. Combate
 
 ### 3a. Alertas en pantalla (hecho, v1.3.0)

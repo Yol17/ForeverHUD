@@ -7,8 +7,8 @@ local C = {}
 H.Config = C
 
 local floor, format = math.floor, string.format
-local WIN_W, WIN_H = 750, 630
-local NAV_W = 200
+local WIN_W, WIN_H = 764, 664
+local NAV_W = 214
 local TOP_Y = -44 -- donde empieza el contenido de la pagina (abajo del titulo)
 local NAV_TOP = -74 -- (v1.63) donde empieza el arbol de secciones (abajo del buscador)
 local CONTENT_W = WIN_W - NAV_W - 44
@@ -869,37 +869,52 @@ local function ApplyRole(key)
     H:Print("rol elegido: " .. r.name .. ". Se prendió " .. r.says .. ".")
 end
 
+-- (v1.68) Inicio igual a la maqueta B: tres filas numeradas y un glosario corto
 local GLOSSARY = {
-    { "Aura", "un efecto que tenés encima, bueno o malo." },
+    { "Aura", "un efecto que tenés encima." },
     { "Proc", "un efecto que se activa solo, de vez en cuando." },
-    { "Buff / debuff", "efecto bueno / efecto malo (veneno, lentitud)." },
-    { "Cooldown (recarga)", "la espera para volver a usar algo." },
+    { "Buff / Debuff", "efecto bueno / efecto malo." },
+    { "Cooldown (recarga)", "espera para volver a usar algo." },
     { "Amenaza (aggro)", "a quién quiere pegarle el enemigo." },
-    { "Abalorio", "un objeto equipado que da un efecto extra." },
-    { "DoT", "daño que sigue haciendo efecto unos segundos." },
-    { "HUD", "lo que ForeverHUD dibuja en el medio de la pantalla." },
+    { "Abalorio", "objeto equipado que da un efecto extra." },
 }
 
-local function Step(p, y, h, num, title, desc)
-    local f = CreateFrame("Frame", nil, p)
+-- Una fila: numero grande, titulo y explicacion; si trae onClick, se toca entera
+local function Step(p, y, h, num, title, desc, descW, onClick, icon, tip)
+    local f = CreateFrame(onClick and "Button" or "Frame", nil, p)
     f:SetPoint("TOPLEFT", p, "TOPLEFT", 0, y)
     f:SetWidth(CONTENT_W)
     f:SetHeight(h)
-    f:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 12,
-        insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    f:SetBackdropColor(0.16, 0.11, 0.03, 0.9)
-    f:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.8)
-    local n = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    n:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -10)
+    f:SetBackdrop({ edgeFile = H.BORDER, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    f:SetBackdropBorderColor(0.72, 0.56, 0.17, 1)
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -3)
+    bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
+    bg:SetTexture(H.FLAT)
+    bg:SetGradientAlpha("HORIZONTAL", 0.165, 0.114, 0.03, 1, 0.06, 0.043, 0.02, 1)
+    local n = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+    n:SetPoint("LEFT", f, "LEFT", 14, 0)
     n:SetText(num)
     local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    t:SetPoint("TOPLEFT", f, "TOPLEFT", 40, -10)
+    t:SetPoint("TOPLEFT", f, "TOPLEFT", 44, -11)
     t:SetText(title)
     local d = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    d:SetPoint("TOPLEFT", f, "TOPLEFT", 40, -30)
-    d:SetWidth(CONTENT_W - 190)
+    d:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -4)
+    d:SetWidth(descW)
     d:SetJustifyH("LEFT")
     d:SetText(desc)
+    if icon then
+        local ic = f:CreateTexture(nil, "ARTWORK")
+        ic:SetWidth(30)
+        ic:SetHeight(30)
+        ic:SetPoint("RIGHT", f, "RIGHT", -14, 0)
+        ic:SetTexture(icon)
+    end
+    if onClick then
+        f:SetHighlightTexture(HILITE, "ADD")
+        f:SetScript("OnClick", function() H:Sound("igMainMenuOptionCheckBoxOn"); onClick() end)
+        Tooltip(f, title, tip)
+    end
     p.kw[#p.kw + 1] = title
     p.kw[#p.kw + 1] = desc
     return f
@@ -907,49 +922,58 @@ end
 
 local function BuildHome(_, p)
     local y = 0
-    C:Text(p, 0, y, "¡Bienvenido a ForeverHUD!", nil, "GameFontNormalLarge")
-    y = y - 24
-    C:Text(p, 0, y, "ForeverHUD cambia lo que ves en la pantalla mientras jugás. Si es la primera vez, " ..
-        "seguí estos tres pasos en orden; todo lo demás se puede tocar después.", nil, "GameFontHighlight")
-    y = y - 40
+    C:Text(p, 0, y, "¡Bienvenido a ForeverHUD!", nil, "GameFontNormalHuge")
+    y = y - 28
+    C:Text(p, 0, y, "Cambia lo que ves en la pantalla mientras jugás. Si es la primera vez, seguí estos tres pasos en orden.",
+        nil, "GameFontHighlight")
+    y = y - 38
 
-    Step(p, y, 76, "1", "Acomodar la pantalla",
-        "Arrastrá cada parte (tu vida, la del enemigo, los avisos) a donde te quede cómoda y cambiale el tamaño.")
-    C:Button(p, CONTENT_W - 140, y - 20, 126, "Modo mover", function() H:SetMoveMode(true) end,
-        "Desbloquea todo para moverlo con el mouse. También: /fhud mover")
-    y = y - 84
+    Step(p, y, 60, "1", "Acomodar la pantalla",
+        "Arrastrá cada parte (tu vida, la del enemigo, los avisos) a donde te quede cómoda.",
+        CONTENT_W - 100, function() H:SetMoveMode(true) end, "Interface\\CURSOR\\UI-Cursor-Move",
+        "Abre el Modo mover: desbloquea todo para moverlo con el mouse. También: /fhud mover")
+    y = y - 68
 
-    Step(p, y, 104, "2", "Elegir qué ves",
-        "Según lo que hacés en el grupo, se prende lo que te sirve. Solo prende: no apaga ni borra nada, y podés cambiar de rol cuando quieras.")
-    local bx = CONTENT_W - 140
+    Step(p, y, 60, "2", "Elegir qué ves",
+        "Según lo que hacés en el grupo, se prende lo que te sirve.", CONTENT_W - 290)
+    local roleBtns = {}
     for i, key in ipairs({ "dps", "tank", "heal" }) do
         local r = ROLES[key]
-        C:Button(p, bx, y - 6 - (i - 1) * 25, 126, r.name, function()
-            C:Confirm("¿Elegir el rol " .. r.name .. "? Se prende " .. r.says .. ".", function()
+        local b = C:Button(p, CONTENT_W - 232 + (i - 1) * 74, y - 19, 70, r.name, function()
+            C:Confirm("¿Elegir el rol " .. r.name .. "? Se prende " .. r.says .. ". No apaga ni borra nada.", function()
                 local ok, err = pcall(ApplyRole, key)
                 if not ok then H:Print("|cffff4040ERROR al elegir el rol:|r " .. tostring(err)) end
+                if p.onShow then p.onShow() end
             end)
-        end, "Prende " .. r.says .. ".")
+        end, "Prende " .. r.says .. ". No apaga ni borra nada, y podés cambiar de rol cuando quieras.")
+        roleBtns[key] = b
     end
-    local cur = C:Text(p, 40, y - 84, "", CONTENT_W - 190)
     p.onShow = function()
-        local r = H.db and ROLES[H.db.role]
-        cur:SetText(r and ("Rol elegido: " .. GOLD_HEX .. r.name .. "|r") or "|cff999999Todavía no elegiste un rol.|r")
+        for key, b in pairs(roleBtns) do
+            if H.db and H.db.role == key then b:LockHighlight() else b:UnlockHighlight() end
+        end
     end
-    y = y - 112
+    y = y - 68
 
-    Step(p, y, 64, "3", "Perfiles",
-        "Si ya armaste otro personaje tuyo, copiá su configuración y listo.")
-    C:Button(p, CONTENT_W - 140, y - 20, 126, "Ir a Perfiles", function() C:Select("profiles") end)
-    y = y - 80
+    Step(p, y, 60, "3", "Perfiles",
+        "Si ya armaste otro personaje, copiá su configuración y listo.",
+        CONTENT_W - 100, function() C:Select("profiles") end, "Interface\\Icons\\INV_Misc_GroupNeedMore",
+        "Lleva a General > Perfiles.")
+    y = y - 76
 
-    C:Header(p, 0, y, "Palabras del juego que vas a ver")
-    y = y - 22
+    local line = p:CreateTexture(nil, "ARTWORK")
+    line:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.3)
+    line:SetHeight(1)
+    line:SetWidth(CONTENT_W)
+    line:SetPoint("TOPLEFT", p, "TOPLEFT", 0, y)
+    y = y - 10
+    C:Text(p, 0, y, "Glosario corto", nil, "GameFontNormalLarge")
+    y = y - 24
     local colW = floor((CONTENT_W - 20) / 2)
     for i, g in ipairs(GLOSSARY) do
         local col = (i - 1) % 2
         local row = floor((i - 1) / 2)
-        C:Text(p, col * (colW + 20), y - row * 30, GOLD_HEX .. g[1] .. "|r: " .. g[2], colW)
+        C:Text(p, col * (colW + 20), y - row * 30, GOLD_HEX .. g[1] .. "|r · " .. g[2], colW)
     end
 end
 
@@ -1078,7 +1102,7 @@ function C:AddPage(key, title, build, section, short)
         title = short
     end
     local btn = CreateFrame("Button", nil, win)
-    btn:SetWidth(NAV_W - 16)
+    btn:SetWidth(NAV_W - 28)
     btn:SetHeight(18)
     btn:SetHighlightTexture(HILITE, "ADD")
     local sel = btn:CreateTexture(nil, "BACKGROUND")
@@ -1112,7 +1136,7 @@ function C:AddPage(key, title, build, section, short)
     local page = CreateFrame("Frame", nil, win)
     page:SetPoint("TOPLEFT", win, "TOPLEFT", NAV_W + 24, TOP_Y - 2)
     page:SetWidth(CONTENT_W)
-    page:SetHeight(WIN_H + TOP_Y - 24)
+    page:SetHeight(WIN_H + TOP_Y - 58) -- (v1.68) la ventana crecio 34 para la barra de abajo
     page:Hide()
     page.widgets = {}
     page.kw = { title, short, SECTION_NAME[section] or "", DESC[key] or "" }
@@ -1233,7 +1257,7 @@ function C:LayoutNav()
         for _, e in ipairs(self.pages) do if e.match then list[#list + 1] = e end end
         for _, e in ipairs(list) do
             e.btn:ClearAllPoints()
-            e.btn:SetPoint("TOPLEFT", win, "TOPLEFT", 14, y)
+            e.btn:SetPoint("TOPLEFT", win, "TOPLEFT", 20, y)
             e.btn.text:SetPoint("LEFT", e.btn, "LEFT", 8, 0)
             e.btn:Show()
             y = y - 18
@@ -1243,7 +1267,7 @@ function C:LayoutNav()
             local pages = self:PagesIn(tb.key)
             local open = tb.key == self.section and not self.collapsed
             tb:ClearAllPoints()
-            tb:SetPoint("TOPLEFT", win, "TOPLEFT", 14, y)
+            tb:SetPoint("TOPLEFT", win, "TOPLEFT", 20, y)
             tb:Show()
             y = y - 20
             local single = #pages <= 1
@@ -1260,7 +1284,7 @@ function C:LayoutNav()
             if open and not single then
                 for _, e in ipairs(pages) do
                     e.btn:ClearAllPoints()
-                    e.btn:SetPoint("TOPLEFT", win, "TOPLEFT", 14, y)
+                    e.btn:SetPoint("TOPLEFT", win, "TOPLEFT", 20, y)
                     e.btn.text:SetPoint("LEFT", e.btn, "LEFT", 30, 0)
                     e.btn:Show()
                     y = y - 18
@@ -1515,21 +1539,24 @@ function C:Build()
     local close = CreateFrame("Button", "ForeverHUDConfigClose", win, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -4, -4)
 
-    local line = win:CreateTexture(nil, "ARTWORK")
-    line:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.3)
-    line:SetHeight(1)
-    line:SetPoint("TOPLEFT", win, "TOPLEFT", 10, TOP_Y + 6)
-    line:SetPoint("TOPRIGHT", win, "TOPRIGHT", -10, TOP_Y + 6)
-
-    local sep = win:CreateTexture(nil, "ARTWORK")
-    sep:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.3)
-    sep:SetWidth(1)
-    sep:SetPoint("TOPLEFT", win, "TOPLEFT", NAV_W + 10, TOP_Y + 2)
-    sep:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", NAV_W + 10, 14)
+    -- (v1.68) Recuadros como en la maqueta B: uno para el arbol y otro para la pagina
+    local function Box(l, t, r, b)
+        local f = CreateFrame("Frame", nil, win)
+        f:SetFrameLevel(win:GetFrameLevel())
+        f:SetPoint("TOPLEFT", win, "TOPLEFT", l, t)
+        f:SetPoint("BOTTOMRIGHT", win, "BOTTOMLEFT", r, b)
+        f:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 14,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        f:SetBackdropColor(0.02, 0.02, 0.03, 0.95)
+        f:SetBackdropBorderColor(0.42, 0.34, 0.17, 1)
+        return f
+    end
+    Box(12, NAV_TOP + 6, NAV_W + 4, 48)
+    Box(NAV_W + 12, TOP_Y + 4, WIN_W - 12, 48)
 
     -- (v1.63) Buscador arriba del arbol
     local sb = CreateFrame("EditBox", "ForeverHUDConfigSearch", win, "InputBoxTemplate")
-    sb:SetWidth(NAV_W - 22)
+    sb:SetWidth(NAV_W - 18)
     sb:SetHeight(20)
     sb:SetPoint("TOPLEFT", win, "TOPLEFT", 20, TOP_Y - 2)
     sb:SetAutoFocus(false)
@@ -1550,7 +1577,7 @@ function C:Build()
     end)
     self.search = sb
     self.noResults = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    self.noResults:SetPoint("TOPLEFT", win, "TOPLEFT", 18, NAV_TOP - 4)
+    self.noResults:SetPoint("TOPLEFT", win, "TOPLEFT", 24, NAV_TOP - 4)
     self.noResults:SetWidth(NAV_W - 20)
     self.noResults:SetJustifyH("LEFT")
     self.noResults:SetText("Nada con ese texto")
@@ -1560,7 +1587,7 @@ function C:Build()
     self.tabs = {}
     for _, sc in ipairs(SECTIONS) do
         local tb = CreateFrame("Button", nil, win)
-        tb:SetWidth(NAV_W - 16)
+        tb:SetWidth(NAV_W - 28)
         tb:SetHeight(20)
         tb:SetHighlightTexture(HILITE, "ADD")
         local sel = tb:CreateTexture(nil, "BACKGROUND")
@@ -1607,10 +1634,11 @@ function C:Build()
 
     -- (v1.66) Volver a lo recomendado (v1.67: sin el interruptor de opciones avanzadas)
     if H.db then H.db.cfgAdv = nil end
+    -- (v1.68) Barra de abajo, como en la maqueta B
     local reset = CreateFrame("Button", "ForeverHUDConfigReset", win, "UIPanelButtonTemplate")
-    reset:SetWidth(NAV_W - 16)
-    reset:SetHeight(22)
-    reset:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 14, 44)
+    reset:SetWidth(180)
+    reset:SetHeight(24)
+    reset:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 14, 16)
     reset:SetText("Volver a lo recomendado")
     reset:SetScript("OnClick", function() H:Sound("igMainMenuOptionCheckBoxOn"); C:ResetPage() end)
     Tooltip(reset, "Volver a lo recomendado", "Vuelve las opciones de la página (o la pestaña) que estás viendo a como venían. " ..
@@ -1618,13 +1646,21 @@ function C:Build()
     self.resetBtn = reset
 
     local move = CreateFrame("Button", "ForeverHUDConfigMove", win, "UIPanelButtonTemplate")
-    move:SetWidth(NAV_W - 16)
+    move:SetWidth(120)
     move:SetHeight(24)
-    move:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 14, 16)
+    move:SetPoint("LEFT", reset, "RIGHT", 8, 0)
     move:SetText("Modo mover")
     move:SetScript("OnClick", function()
         H:SetMoveMode(not H.moveMode)
     end)
+    Tooltip(move, "Modo mover", "Desbloquea todo para moverlo con el mouse. Otro clic lo cierra. También: /fhud mover")
+
+    local done = CreateFrame("Button", "ForeverHUDConfigDone", win, "UIPanelButtonTemplate")
+    done:SetWidth(100)
+    done:SetHeight(24)
+    done:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -14, 16)
+    done:SetText("Cerrar")
+    done:SetScript("OnClick", function() win:Hide() end)
 
     self.section = "home"
     self:Select("home")
