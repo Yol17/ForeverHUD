@@ -131,38 +131,24 @@ local KEYS = {}
 for _, e in ipairs(C.pages) do
     if e.subs then for _, sb in ipairs(e.subs) do KEYS[#KEYS + 1] = sb.key end else KEYS[#KEYS + 1] = e.key end
 end
+local off = {}
 for _, key in ipairs(KEYS) do
     pcall(C.Select, C, key)
-    local page = C:CurFrame()
-    local n = page and page.adv and page.adv.count or 0
-    local hidden = 0
-    if page and page.adv then
-        for _, row in ipairs(page.adv.rows) do for _, it in ipairs(row.items) do if it.adv and not it.o:IsShown() then hidden = hidden + 1 end end end
-    end
-    local resetOn = C.resetBtn.disabled ~= true
-    out[#out + 1] = key .. "=" .. n .. "/" .. hidden .. (C.resetBtn:IsEnabled() == 0 and " (sin recomendado)" or "")
+    if C.resetBtn:IsEnabled() == 0 or C.resetBtn.disabled then off[#off + 1] = key end
 end
--- Volver a lo recomendado en Amenaza: cambiar un valor y volver
-local d0 = ForeverHUD.db.threat.alpha
+out[#out + 1] = "sin recomendado: " .. table.concat(off, ", ")
 C:Select("threat")
 ForeverHUD.db.threat.warn = 12
 ForeverHUD.db.threat.solo = true
 ForeverHUD.db.threat.colHigh = { 0, 0, 1 }
-ForeverHUD.db.alerts = ForeverHUD.db.alerts or {}
 local otherBefore = ForeverHUD.db.castbar.enabled
 ForeverHUD.db.castbar.enabled = not otherBefore
 C.Confirm = function(_, _, fn) fn() end
 C:ResetPage()
 out[#out + 1] = "RESET amenaza: warn=" .. tostring(ForeverHUD.db.threat.warn) .. " (debe 80), solo=" .. tostring(ForeverHUD.db.threat.solo) .. " (debe false), colHigh[3]=" .. tostring(ForeverHUD.db.threat.colHigh[3]) .. " (debe 0.15), casteo sin tocar=" .. tostring(ForeverHUD.db.castbar.enabled == not otherBefore)
--- Prender avanzadas y volver a mirar
-ForeverHUD.db.cfgAdv = true
-C:Select("auragroups")
-local page = C:CurFrame()
-local shown = 0
-for _, row in ipairs(page.adv.rows) do for _, it in ipairs(row.items) do if it.adv and it.o:IsShown() then shown = shown + 1 end end end
-out[#out + 1] = "con avanzadas, auragroups muestra " .. shown .. " de " .. page.adv.count
-ForeverHUD.db.cfgAdv = nil
-C:Select("auragroups")
+local tabs = {}
+for _, e in ipairs(C.pages) do if e.key == "aurafx" then for _, tb in ipairs(e.tabs or {}) do tabs[#tabs + 1] = tb.key .. (tb:IsShown() and "" or "(oculta)") end end end
+out[#out + 1] = "pestañas de auras: " .. table.concat(tabs, ", ")
 return out
 """
 
@@ -195,13 +181,8 @@ for cls in CLASSES_:
     for q in tx.syn.values(): print(f'[{cls}] buscar {q}')
     total += len(nd)
     L.execute('ForeverHUD.Config:Select("auragroups"); for i=1,2 do Tick(0.1) end')
-    draw(L, g, f'{OUT}/{cls}_grupos_basico.png', box=(300, 40, 1070, 740))
-    L.execute('ForeverHUD.db.cfgAdv = true; ForeverHUD.Config:Select("auragroups"); for i=1,2 do Tick(0.1) end')
-    draw(L, g, f'{OUT}/{cls}_grupos_avanzado.png', box=(300, 40, 1070, 740))
-    L.execute('ForeverHUD.db.cfgAdv = nil')
-    av = list(L.execute(ADV).values())
-    print(f'[{cls}] avanzadas (página=finas/ocultas):', ' '.join(av[:-2]))
-    for a_ in av[-2:]: print(f'[{cls}] {a_}')
+    draw(L, g, f'{OUT}/{cls}_grupos.png', box=(300, 40, 1070, 740))
+    for a_ in L.execute(ADV).values(): print(f'[{cls}] {a_}')
     L.execute('ForeverHUD.Config:Select("home"); for i=1,2 do Tick(0.1) end')
     errs = [p for p in L.eval('PRINTS').values() if 'ERROR' in str(p) and not ('en screen' in str(p) and 'GetLeft' in str(p))]
     for e in errs: print(f'[{cls}] CHAT: {e}')

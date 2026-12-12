@@ -334,6 +334,8 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - Abajo del árbol: casilla "Opciones avanzadas" (`H.db.cfgAdv`, clave nueva, apagada de entrada), cuántas hay ocultas en la página y el botón; `C:UpdateFooter` en cada `Select` y cada cambio de pestaña.
 - Simulador: `stub.lua` suma `GetChildren`; `config.py` cuenta las finas por página, prueba volver a lo recomendado en Amenaza (vuelve `warn`, `solo` y un color, y no toca Casteo) y dibuja Grupos de efectos en básico y en avanzado. Con avanzadas apagado ninguna página se sale.
 
+**v1.67.0:** al usuario no le sirvió el interruptor "Opciones avanzadas": se sacó entero (`FINE`/`IsFine`, las marcas `fhAdv`, `AdvCapture`/`ApplyAdv`, `DYNAMIC`, `ADV_TABS`, la casilla y el contador). Todas las opciones y la pestaña "Cuándo aparecen" se ven siempre. `H.db.cfgAdv` (de la v1.66) se borra al abrir la ventana. Queda "Volver a lo recomendado" (`C:UpdateFooter` ahora solo prende o apaga ese botón). `config.py` prueba que las tres pestañas de auras se vean y que el botón ande.
+
 ## 3. Combate
 
 ### 3a. Alertas en pantalla (hecho, v1.3.0)

@@ -430,15 +430,6 @@ local SYN = {
     { "dps", "dano" },
 }
 
--- (v1.66) Opciones finas: se ven solo con "Opciones avanzadas" prendido
-local FINE = { "ancho", "alto", "separacion", "letra", "tamano del numero", "tamano de los numeros",
-    "tamano del texto", "opacidad", "transparencia", "desde", "cooldown interno", "grosor" }
-local function IsFine(label)
-    local n = Norm(label)
-    for _, w in ipairs(FINE) do if n:find(w, 1, true) then return true end end
-    return false
-end
-
 local function Tooltip(frame, title, text, hook)
     -- (v1.65) Que hace, cuando conviene y las palabras del juego que aparecen
     local key = tostring(title or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
@@ -555,7 +546,6 @@ function C:Slider(page, x, y, label, minV, maxV, step, get, set, fmt, width, tip
         self.refreshing = false
     end
     Tooltip(s, label, tip)
-    if IsFine(label) then s.fhAdv = true end
     return Add(page, s)
 end
 
@@ -600,7 +590,6 @@ function C:Color(page, x, y, label, get, set, tip)
         ColorPickerFrame:Show()
     end)
     Tooltip(b, label, tip or "Clic para elegir el color.")
-    b.fhAdv = true
     return Add(page, b)
 end
 
@@ -1359,16 +1348,11 @@ function C:Search(text)
 end
 
 ---------------------------------------------------------------------------
--- (v1.66) Opciones avanzadas y "Volver a lo recomendado"
+-- (v1.66) "Volver a lo recomendado"
 ---------------------------------------------------------------------------
--- Paginas que acomodan sus controles solas (listas que cambian): ahi no se toca nada
-local DYNAMIC = { auras = true, auracond = true, cooldowns = true, trinkets = true, castlist = true,
-    vendor = true, screen = true, raidcds = true, questguide = true, dungeons = true, clicks = true }
 -- Paginas sin "Volver a lo recomendado" (listas tuyas, perfiles o ya traen su propio boton)
 local NO_RESET = { home = true, myclass = true, auras = true, auracond = true, auraspec = true,
     auraexport = true, profiles = true, screen = true, questguide = true }
--- Pestañas que se ven solo con avanzadas (o si estas parado en ellas)
-local ADV_TABS = { auracond = true }
 
 -- La pagina (o la pestaña) que se esta viendo, y su clave
 function C:CurFrame()
@@ -1379,60 +1363,6 @@ function C:CurFrame()
         return
     end
     return e.page, e.key, e.short
-end
-
--- Junta las filas que quedan vacias al ocultar las opciones finas
-local function AdvCapture(page)
-    local items, count = {}, 0
-    local objs = { page:GetChildren() }
-    for _, r in ipairs({ page:GetRegions() }) do objs[#objs + 1] = r end
-    for _, o in ipairs(objs) do
-        if o.GetNumPoints and o:GetNumPoints() == 1 then
-            local pt, rel, rp, x, y = o:GetPoint(1)
-            if rel == page and y then
-                items[#items + 1] = { o = o, pt = pt, rp = rp, x = x, y = y, adv = o.fhAdv, shown = o:IsShown() }
-                if o.fhAdv then count = count + 1 end
-            end
-        end
-    end
-    table.sort(items, function(a, b) return a.y > b.y end)
-    local rows, cur = {}, nil
-    for _, it in ipairs(items) do
-        if not cur or cur.y - it.y > 14 then
-            cur = { y = it.y, items = {}, adv = true }
-            rows[#rows + 1] = cur
-        end
-        cur.items[#cur.items + 1] = it
-        if not it.adv then cur.adv = false end
-    end
-    page.adv = { rows = rows, count = count }
-end
-
-local function ApplyAdv(page, key)
-    if not page or not page.widgets or DYNAMIC[key] then return 0 end
-    if not page.adv then AdvCapture(page) end
-    if page.adv.count == 0 then return 0 end
-    local on = H.db and H.db.cfgAdv
-    local shift = 0
-    local rows = page.adv.rows
-    for i, row in ipairs(rows) do
-        for _, it in ipairs(row.items) do
-            if not on and shift > 0 then
-                it.o:ClearAllPoints()
-                it.o:SetPoint(it.pt, page, it.rp, it.x, it.y + shift)
-                it.moved = true
-            elseif it.moved then
-                it.o:ClearAllPoints()
-                it.o:SetPoint(it.pt, page, it.rp, it.x, it.y)
-                it.moved = nil
-            end
-            if it.adv then
-                if on then if it.shown then it.o:Show() end else it.o:Hide() end
-            end
-        end
-        if not on and row.adv and rows[i + 1] then shift = shift + (row.y - rows[i + 1].y) end
-    end
-    return page.adv.count
 end
 
 -- Que opciones guardadas toca esta pagina: se leen sus controles con un H.db "espía"
@@ -1459,7 +1389,7 @@ local function ResetPaths(page)
     local out, seen = {}, {}
     for _, pth in ipairs(paths) do
         local root = pth[1]
-        if root ~= "pos" and root ~= "role" and root ~= "cfgAdv" then
+        if root ~= "pos" and root ~= "role" then
             local d = H.defaults
             for i = 1, #pth do
                 if type(d) ~= "table" then d = nil break end
@@ -1505,31 +1435,14 @@ function C:ResetPage()
     end)
 end
 
--- Abajo del arbol: interruptor de avanzadas, cuantas hay ocultas y el boton de recomendados
+-- Abajo del arbol: el boton de recomendados, prendido solo si la pagina tiene algo que volver
 function C:UpdateFooter()
-    if not self.advCheck then return end
+    if not self.resetBtn then return end
     local page, key = self:CurFrame()
-    local on = H.db and H.db.cfgAdv
-    self.advCheck:SetChecked(on and true or false)
-    local ok, n = pcall(ApplyAdv, page, key)
-    if not ok then H:Print("|cffff4040ERROR en opciones avanzadas:|r " .. tostring(n)); n = 0 end
-    local e = self.byKey[self.current or ""]
-    for _, tb in ipairs((e and e.tabs) or {}) do
-        if ADV_TABS[tb.key] then
-            if on or self.currentSub == tb.key then tb:Show() else tb:Hide() end
-        end
-    end
-    if on then
-        self.advCount:SetText("|cff999999Se ve todo.|r")
-    elseif (n or 0) > 0 then
-        self.advCount:SetText("|cff999999" .. n .. (n == 1 and " opción oculta acá" or " opciones ocultas acá") .. "|r")
-    else
-        self.advCount:SetText("")
-    end
     local can = false
     if page and not NO_RESET[key] then
-        local ok2, list = pcall(ResetPaths, page)
-        can = ok2 and #list > 0
+        local ok, list = pcall(ResetPaths, page)
+        can = ok and #list > 0
     end
     if can then self.resetBtn:Enable() else self.resetBtn:Disable() end
 end
@@ -1692,27 +1605,8 @@ function C:Build()
     self:AddPage("profiles", "Perfiles", BuildProfiles)
 
 
-    -- (v1.66) Opciones avanzadas y Volver a lo recomendado
-    local adv = CreateFrame("CheckButton", "ForeverHUDConfigAdv", win, "UICheckButtonTemplate")
-    adv:SetWidth(24)
-    adv:SetHeight(24)
-    adv:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 12, 80)
-    _G["ForeverHUDConfigAdvText"]:SetFontObject(GameFontHighlight)
-    _G["ForeverHUDConfigAdvText"]:SetText("Opciones avanzadas")
-    adv:SetScript("OnClick", function(b)
-        H:Sound(b:GetChecked() and "igMainMenuOptionCheckBoxOn" or "igMainMenuOptionCheckBoxOff")
-        H.db.cfgAdv = b:GetChecked() and true or nil
-        C:UpdateFooter()
-    end)
-    Tooltip(adv, "Opciones avanzadas", "Muestra también los tamaños finos, los colores y las condiciones de los efectos " ..
-        "(pestaña Cuándo aparecen). Apagado, cada página muestra lo básico.",
-        nil)
-    self.advCheck = adv
-    local cnt = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    cnt:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 38, 70)
-    cnt:SetWidth(NAV_W - 30)
-    cnt:SetJustifyH("LEFT")
-    self.advCount = cnt
+    -- (v1.66) Volver a lo recomendado (v1.67: sin el interruptor de opciones avanzadas)
+    if H.db then H.db.cfgAdv = nil end
     local reset = CreateFrame("Button", "ForeverHUDConfigReset", win, "UIPanelButtonTemplate")
     reset:SetWidth(NAV_W - 16)
     reset:SetHeight(22)
