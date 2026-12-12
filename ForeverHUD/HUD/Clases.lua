@@ -18,6 +18,8 @@
 --   warn    = { missing = true (avisar si falta en combate), proc = true (avisar al entrar),
 --               expire = segundos (avisar cuando esta por vencer), full = true (avisar al llegar al maximo) }
 -- key     = (opcional) nombre propio si el mismo hechizo aparece dos veces en la lista
+-- Otros tipos: type = "combo" (puntos de combo), type = "item" + item = ID (cuántos objetos tenés),
+--             type = "cd" (un cooldown en un grupo, con cdShow = "ready" | "cd" | "always")
 -- Cada cooldown: un numero (ID del hechizo) o { id, spec, item = objeto que cuenta, glow = aura que lo ilumina }
 -- Solo se muestran los hechizos que el personaje conoce.
 
@@ -481,5 +483,51 @@ D.MAGE = {
     },
 }
 
--- Las demas clases van a sumar su apartado aca. Mientras tanto el motor
--- funciona igual: cada uno puede agregar sus auras desde HUD > Auras.
+---------------------------------------------------------------------------
+-- Brujo (1 = Aflicción, 2 = Demonología, 3 = Destrucción)
+---------------------------------------------------------------------------
+D.WARLOCK = {
+    pet = true,    -- aviso de sin demonio en combate
+    auras = {
+        -- Todas las ramas
+        { key = "shards", type = "item", item = 6265, group = "buffs" },                                        -- Fragmentos de alma (cuántos tenés)
+        { id = 172,   unit = "target", harm = true, mine = true, group = "under", color = { 0.75, 0.30, 0.85 } }, -- Corrupción
+        { id = 1490,  unit = "target", harm = true, group = "under", color = { 0.45, 0.45, 0.95 } },            -- Maldición de los elementos (de cualquiera)
+        { id = 348,   unit = "target", harm = true, mine = true, group = "under", color = { 1.00, 0.45, 0.10 }, spec = { 2, 3 } }, -- Inmolar
+        -- Aflicción
+        { id = 980,   unit = "target", harm = true, mine = true, group = "under", color = { 0.55, 0.85, 0.30 }, spec = 1 }, -- Maldición de agonía
+        { id = 30108, unit = "target", harm = true, mine = true, group = "under", color = { 0.40, 0.30, 0.80 }, spec = 1 }, -- Aflicción inestable
+        { id = 48181, unit = "target", harm = true, mine = true, group = "under", color = { 0.30, 0.75, 0.65 }, spec = 1 }, -- Embrujo
+        { id = 17941, unit = "player", group = "procs", spec = 1, warn = { proc = true } },                    -- Trance de las Sombras (Anochecer)
+        { id = 64371, unit = "player", group = "procs", spec = 1 },                                             -- Erradicación
+        -- Demonología
+        { id = 603,   unit = "target", harm = true, mine = true, group = "under", color = { 0.50, 0.20, 0.20 }, spec = 2 }, -- Maldición de perdición
+        { id = 63167, unit = "player", group = "procs", spec = 2, warn = { proc = true } },                    -- Diezmar
+        { id = 71165, unit = "player", group = "procs", spec = 2, warn = { proc = true } },                    -- Núcleo fundido (stacks)
+        { id = 47241, unit = "player", group = "buffs", spec = 2 },                                             -- Metamorfosis
+        -- Destrucción
+        { id = 34936, unit = "player", group = "procs", spec = 3, warn = { proc = true } },                    -- Contragolpe
+        { id = 47283, unit = "player", group = "procs", spec = 3, warn = { proc = true } },                    -- Imp potenciado
+        { id = 54277, unit = "player", group = "procs", spec = 3 },                                             -- Contracorriente (stacks)
+    },
+    cooldowns = {
+        { id = 48181, spec = 1 },   -- Embrujo
+        { id = 47241, spec = 2 },   -- Metamorfosis
+        { id = 47193, spec = 2 },   -- Potenciación demoníaca
+        { id = 54785, spec = 2 },   -- Carga demoníaca
+        { id = 17962, spec = 3 },   -- Conflagrar
+        { id = 30283, spec = 3 },   -- Furia de las Sombras
+        { id = 17877, spec = 3 },   -- Quemadura de las Sombras
+        { id = 50796, spec = 3 },   -- Descarga de caos
+        6789,                       -- Espiral de la muerte
+        5484,                       -- Aullido de terror
+        48020,                      -- Círculo demoníaco: teletransporte
+        29858,                      -- Quebrar alma
+        6229,                       -- Resguardo contra las Sombras
+        1122,                       -- Inferno
+        18540,                      -- Ritual de perdición
+    },
+}
+
+-- Con el Brujo quedan las 10 clases. Cada uno puede cambiar o agregar
+-- auras desde HUD > Rastreador de auras.

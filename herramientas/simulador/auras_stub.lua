@@ -62,9 +62,16 @@ GetNumRaidMembers = function() return 0 end
 GetNumPartyMembers = function() return PARTY or 0 end
 GetActiveTalentGroup = function() return ACTIVEGRP or 1 end
 SPEC = 1
-TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" }, DRUID = { "Equilibrio", "Combate feral", "Restauración" }, WARRIOR = { "Armas", "Furia", "Protección" }, DEATHKNIGHT = { "Sangre", "Escarcha", "Profano" }, HUNTER = { "Bestias", "Puntería", "Supervivencia" }, MAGE = { "Arcano", "Fuego", "Escarcha" } }
+TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" }, DRUID = { "Equilibrio", "Combate feral", "Restauración" }, WARRIOR = { "Armas", "Furia", "Protección" }, DEATHKNIGHT = { "Sangre", "Escarcha", "Profano" }, HUNTER = { "Bestias", "Puntería", "Supervivencia" }, MAGE = { "Arcano", "Fuego", "Escarcha" }, WARLOCK = { "Aflicción", "Demonología", "Destrucción" } }
 GetTalentTabInfo = function(i) return TREES[CLASS][i], "x", (i == SPEC) and 51 or 10 end
 SPELLS = {
+  [172] = "Corrupción", [1490] = "Maldición de los elementos", [348] = "Inmolar", [980] = "Maldición de agonía", [30108] = "Aflicción inestable",
+  [48181] = "Embrujo", [17941] = "Trance de las Sombras", [64371] = "Erradicación", [603] = "Maldición de perdición", [63167] = "Diezmar",
+  [71165] = "Núcleo fundido", [47241] = "Metamorfosis", [34936] = "Contragolpe", [47283] = "Imp potenciado", [54277] = "Contracorriente",
+  [47193] = "Potenciación demoníaca", [54785] = "Carga demoníaca", [17962] = "Conflagrar", [30283] = "Furia de las Sombras",
+  [17877] = "Quemadura de las Sombras", [50796] = "Descarga de caos", [6789] = "Espiral de la muerte", [5484] = "Aullido de terror",
+  [48020] = "Círculo demoníaco: teletransporte", [29858] = "Quebrar alma", [6229] = "Resguardo contra las Sombras", [1122] = "Inferno",
+  [18540] = "Ritual de perdición",
   [41425] = "Hipotermia", [1463] = "Escudo de maná", [36032] = "Explosión Arcana", [44401] = "Andanada de proyectiles", [12536] = "Claridad mental",
   [12042] = "Poder Arcano", [12043] = "Presencia mental", [48108] = "Racha caliente", [54741] = "Iniciador de incendios", [44457] = "Bomba viviente",
   [22959] = "Abrasar mejorado", [11129] = "Combustión", [57761] = "¡Bola de Fuego!", [44544] = "Dedos de Escarcha", [12472] = "Venas heladas",
@@ -187,3 +194,6 @@ GetShapeshiftFormID = function() return FORMID end
 UnitOnTaxi = function() return nil end
 GetPetHappiness = function() return PETHAPPY or 3 end
 AURAS.pet = {}
+
+GetItemInfo = function(id) if id == 6265 then return "Fragmento de alma", "", 1, 1, 1, "", "", 32, "", "Interface\\Icons\\INV_Misc_Gem_Amethyst_02" end end
+GetItemIcon = function() return "Interface\\Icons\\INV_Misc_Gem_Amethyst_02" end

@@ -1,4 +1,4 @@
-ForeverHUD v1.57.0 - WotLK 3.3.5a
+ForeverHUD v1.58.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -317,8 +317,21 @@ auras y HUD > Grupos de auras, sin tocar codigo.
   Purgar con lo que podes robar con Robar hechizo; Contrahechizo,
   Bloque de hielo, Traslacion, Evocacion, Reflejo exacto, Invisibilidad,
   Nova de escarcha, Cono de frio.
-- Las demas clases: el motor ya funciona (agregas tus auras a mano);
-  su lista por defecto se va sumando de a una.
+- Brujo (nuevo en 1.58), segun la rama:
+  Afliccion: Maldicion de agonia, Afliccion inestable y Embrujo (los
+  tuyos), Trance de las Sombras (avisa al entrar), Erradicacion.
+  Demonologia: Maldicion de perdicion, Diezmar y Nucleo fundido
+  (avisan), Metamorfosis; Potenciacion demoniaca, Carga demoniaca.
+  Destruccion: Contragolpe, Imp potenciado (avisan), Contracorriente;
+  Conflagrar, Furia de las Sombras, Quemadura de las Sombras, Descarga
+  de caos.
+  Todas: cuantos Fragmentos de alma te quedan (en rojo con 0), tu
+  Corrupcion e Inmolar, Maldicion de los elementos (de cualquiera),
+  aviso si estas en combate sin demonio; Espiral de la muerte, Aullido
+  de terror, teletransporte, Quebrar alma, Resguardo contra las Sombras,
+  Inferno y Ritual de perdicion.
+- Con el Brujo, las 10 clases traen su lista por rama. Todo se puede
+  cambiar o ampliar desde HUD > Rastreador de auras.
 
 ALERTAS EN PANTALLA
 Texto grande en el centro, destello en los bordes y sonido del juego.

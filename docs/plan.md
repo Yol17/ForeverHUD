@@ -96,7 +96,7 @@ Todas las clases comparten la base (vida, recurso y swing timer). Cada una suma 
 
 | Clase | Recurso / extra | Auras con tiempo | Cooldowns clave |
 |---|---|---|---|
-| **Pícaro** (hecho) | Combos, venenos | Hacer picadillo, Ruptura, Garrote, Envenenar, Ansia de sangre | Patada, Esfumarse, Evasión, Capa |
+| **Pícaro** | Combos, venenos | Hacer picadillo, Ruptura, Garrote, Envenenar, Ansia de sangre | Patada, Esfumarse, Evasión, Capa |
 | Guerrero | Ira | Grito de batalla, Desgarrar, Golpe atronador | Represalia, Muro de escudo, Carga |
 | Paladín | Maná | Sello activo, Juicio, Consagración | Escudo divino, Mano de protección |
 | Cazador | Maná, mascota (vida y felicidad) | Picadura de serpiente, Marca del cazador | Disparo arcano, Fingir muerte, Desvanecerse |
@@ -120,7 +120,7 @@ Un motor común para todas las clases, que muestra buffs y debuffs con su tiempo
 
 **Ejemplo pedido:** el sacerdote ve, en el objetivo y en cada miembro del grupo, el ícono de **Alma debilitada** con los segundos que le quedan (15 s), para saber cuándo puede volver a tirarle Palabra de poder: Escudo.
 
-#### Qué vigila cada clase por defecto
+#### Qué vigila cada clase por defecto (idea original; lo que quedó en cada una está en los pasos de la etapa 11 y en `HUD/Clases.lua`)
 
 | Clase | En el objetivo / grupo | En vos (procs y buffs) | Generales |
 |---|---|---|---|
@@ -171,7 +171,7 @@ El usuario preguntó "¿qué le falta?" y pidió ordenarlo y empezar. Orden acor
 2. **Armado por spec** (v1.48.0, hecho): ubicaciones y grupos propios para cada juego de talentos, que cambian solos.
 3. **Una sola lista** (v1.49.0, hecho): la página Procs de Alertas y los marcos de banda leen del rastreador.
 4. **Condiciones por aura** (v1.50.0, hecho): stacks mínimos o máximos, tiempo restante, cooldown "solo cuando está listo".
-5. Las otras 8 clases, una por versión, en este orden: Sacerdote (v1.51.0, hecho), Paladín (v1.52.0, hecho), Druida (v1.53.0, hecho), Guerrero (v1.54.0, hecho), Caballero de la Muerte (v1.55.0, hecho), Cazador (v1.56.0, hecho), Mago (v1.57.0, hecho), Brujo.
+5. Las otras 8 clases, una por versión, en este orden: Sacerdote (v1.51.0, hecho), Paladín (v1.52.0, hecho), Druida (v1.53.0, hecho), Guerrero (v1.54.0, hecho), Caballero de la Muerte (v1.55.0, hecho), Cazador (v1.56.0, hecho), Mago (v1.57.0, hecho), Brujo (v1.58.0, hecho). **Las 10 clases listas.**
 6. Debuffs de banda que faltan en el jefe (pantalla nueva: maquetas antes).
 7. Cooldowns internos de abalorios y encantamientos.
 8. Exportar e importar el armado como texto.
@@ -233,6 +233,12 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 ### Etapa 11, paso 13: Mago (v1.57.0, 12/12/2026)
 
 - `HUD/Clases.lua`, `D.MAGE` (con `purge = true`: el grupo Purgar muestra los buffs de magia del enemigo, que el mago roba con Robar hechizo): Arcano (Explosión arcana como contador de 4, debuff propio; Andanada de proyectiles y Claridad con aviso; Poder arcano, Presencia mental), Fuego (Racha caliente con aviso, Iniciador de incendios, Bomba viviente propia, Abrasar mejorado de cualquiera, Combustión), Escarcha (Cerebro congelado y Dedos de escarcha con aviso; Congelación profunda brilla con Dedos de escarcha; Venas heladas, Barrera de hielo) y en todas Hipotermia y Escudo de maná. 18 cooldowns. La armadura activa no tiene aviso (son tres buffs distintos).
+
+### Etapa 11, paso 14: Brujo (v1.58.0, 12/12/2026) — cierre de las 10 clases
+
+- Motor: tipo nuevo `type = "item"` con `item = ID`: cuántos objetos tenés (`GetItemCount`), con el número siempre visible y borde rojo en 0; se rearma con `BAG_UPDATE`.
+- `HUD/Clases.lua`, `D.WARLOCK` (con `pet = true`): Fragmentos de alma (6265), Corrupción propia, Maldición de los elementos de cualquiera, Inmolar propio (Demonología y Destrucción); Aflicción (Agonía, Aflicción inestable, Embrujo, Trance de las Sombras con aviso, Erradicación), Demonología (Perdición, Diezmar y Núcleo fundido con aviso, Metamorfosis), Destrucción (Contragolpe e Imp potenciado con aviso, Contracorriente). 15 cooldowns.
+- Siguen en el orden de la etapa: debuffs de banda que faltan en el jefe (con maquetas antes), cooldowns internos de abalorios y encantamientos, exportar e importar el armado.
 
 ## 3. Combate
 

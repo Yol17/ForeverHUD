@@ -189,12 +189,13 @@ function A:BuildEntries()
             e.icon = ic or e.icon
         end
         if e.type == "combo" and not e.name then e.name = "Puntos de combo" end
+        if e.type == "item" and not e.name and e.item then e.name = GetItemInfo(e.item) end
         if e.off == false then e.off = nil end
         if not e.off and e.name and SpecOK(e.spec, self.spec) then act[#act + 1] = e end
     end
     self.all, self.entries = all, act
     self.hasCDEntries = nil
-    for _, e in ipairs(act) do if e.type == "cd" then self.hasCDEntries = true end end
+    for _, e in ipairs(act) do if e.type == "cd" or e.type == "item" then self.hasCDEntries = true end end
     self.bandVersion = (self.bandVersion or 0) + 1
 end
 
@@ -572,7 +573,7 @@ function A:Scan()
     for _, e in ipairs(self.entries) do
         local on, icon, count, dur, exp, who
         local u = e.unit or "player"
-        if e.group == "none" or e.type == "cd" or e.type == "combo" then
+        if e.group == "none" or e.type == "cd" or e.type == "combo" or e.type == "item" then
             -- solo para los marcos de banda, o un cooldown (se mira al armar los grupos)
         elseif u == "group" then
             for _, gu in ipairs(GroupUnits()) do
@@ -645,7 +646,7 @@ function A:AddPreview()
     local now = GetTime()
     local cls = H.AuraClasses and H.AuraClasses[self.class] or {}
     for _, e in ipairs(self.entries) do
-        if not e.active and e.group ~= "none" and e.type ~= "cd" and (e.show or "present") == "present" then
+        if not e.active and e.group ~= "none" and e.type ~= "cd" and e.type ~= "combo" and e.type ~= "item" and (e.show or "present") == "present" then
             local key = (e.group and db.groups[e.group] and not db.groups[e.group].kind) and e.group or "under"
             local g = self.groups[key]
             if g then
@@ -736,6 +737,13 @@ end
 
 -- (v1.50) Condiciones: que se ve de cada aura (o cooldown) ahora mismo
 function A:ItemFor(e, now)
+    if e.type == "item" then
+        -- (v1.58) cuantos objetos tenes (por ejemplo, fragmentos de alma)
+        local n = GetItemCount(e.item) or 0
+        local name, _, _, _, _, _, _, _, _, icon = GetItemInfo(e.item)
+        return { name = e.name or name or "?", icon = icon or (GetItemIcon and GetItemIcon(e.item)) or e.icon, count = n,
+            dur = 0, exp = 0, color = e.color, entry = e, order = e.index, showCount = true, warn = (n == 0) or nil }
+    end
     if e.type == "combo" then
         -- (v1.53) combos sobre tu objetivo (druida en forma felina): se ven con combos o en forma felina
         local n = (GetComboPoints and GetComboPoints("player", "target")) or 0
@@ -920,14 +928,14 @@ function A:Fill(el, it, s)
         el.icon:SetTexture(it.icon or QMARK)
         if it.missing then el:SetColor(0.45, 0.45, 0.45) else el:SetColor(c[1], c[2], c[3]) end
         local txt = s.name and it.name or ""
-        if s.stacks and it.count and it.count > 1 then txt = txt .. " x" .. it.count end
+        if s.stacks and it.count and (it.count > 1 or it.showCount) then txt = txt .. " x" .. it.count end
         if it.who and it.who ~= UnitName("player") then txt = txt .. " · " .. it.who end
         if it.missing then txt = txt .. " (falta)" end
         el.text:SetText(txt)
         if it.dur and it.dur > 0 then el.bar:SetMinMaxValues(0, it.dur) else el.bar:SetMinMaxValues(0, 1); el.bar:SetValue(it.missing and 0 or 1) end
     elseif el.form == "icons" then
         el.icon:SetTexture(it.icon or QMARK)
-        el.count:SetText((s.stacks and it.count and it.count > 1) and it.count or "")
+        el.count:SetText((s.stacks and it.count and (it.count > 1 or it.showCount)) and it.count or "")
         local lbl = it.label or (s.name and it.name) or ""
         el.label:SetText(lbl)
         if it.label then el.label:Show() elseif s.name then el.label:Show() else el.label:Hide() end

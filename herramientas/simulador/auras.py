@@ -529,3 +529,23 @@ for sp in (1, 3):
     draw(L, g, f'{OUT}/mago_{nm}.png', box=(250, 0, 1100, 760))
     allerr += report(L, g, 'mago ' + nm)
 print('TOTAL errores (con mago):', len(allerr))
+
+# ----- Brujo (v1.58) -----
+KNOWN_WARLOCK = ['Corrupción', 'Maldición de los elementos', 'Inmolar', 'Maldición de agonía', 'Aflicción inestable', 'Embrujo', 'Conflagrar',
+    'Furia de las Sombras', 'Quemadura de las Sombras', 'Descarga de caos', 'Espiral de la muerte', 'Aullido de terror', 'Círculo demoníaco: teletransporte',
+    'Quebrar alma', 'Resguardo contra las Sombras', 'Inferno', 'Ritual de perdición']
+L, g = new_world('WARLOCK')
+L.execute('SPEC=1; ANKH = 14')
+L.execute('for _, n in ipairs({%s}) do KNOWN[n] = true end' % ','.join('"%s"' % k for k in KNOWN_WARLOCK))
+L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; HOSTILE.target = true; UNITS.pet = true
+  AURAS.player = { { name = "Trance de las Sombras", dur = 10, exp = now + 8, caster = "player" } }
+  AURAS.target = { { name = "Corrupción", harm = true, dur = 18, exp = now + 12, caster = "player" }, { name = "Aflicción inestable", harm = true, dur = 15, exp = now + 3, caster = "player" },
+                   { name = "Maldición de los elementos", harm = true, dur = 300, exp = now + 250, caster = "otro" } }''')
+ev(L, 'SPELLS_CHANGED'); ev(L, 'PLAYER_TALENT_UPDATE'); ev(L, 'PLAYER_TARGET_CHANGED'); ev(L, 'UNIT_AURA', 'player'); tick(L, 8)
+items = lambda k: [L.eval('ForeverHUD.Auras.groups["%s"].items[%d].name' % (k, i + 1)) + (' x%s' % L.eval('ForeverHUD.Auras.groups["%s"].items[%d].count' % (k, i + 1)) if L.eval('ForeverHUD.Auras.groups["%s"].items[%d].showCount' % (k, i + 1)) else '') for i in range(L.eval('#ForeverHUD.Auras.groups["%s"].items' % k))]
+print('----- brujo aflicción | aviso:', clean(L.eval('ForeverHUD.Auras.warnText') or ''))
+print('   debajo:', items('under'), '| procs:', items('procs'), '| buffs:', items('buffs'), '| cooldowns:', L.eval('#ForeverHUD.Auras.activeCDs'))
+L.execute('ANKH = 0; Event("BAG_UPDATE"); for i=1,4 do Tick(0.1) end')
+print('   sin fragmentos:', items('buffs'), '| borde rojo:', L.eval('ForeverHUD.Auras.groups.buffs.items[1].warn'))
+draw(L, g, f'{OUT}/brujo_afliccion.png', box=(250, 300, 1100, 760))
+print('TOTAL errores (con brujo):', len(allerr + report(L, g, 'brujo')))
