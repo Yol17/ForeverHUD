@@ -171,7 +171,7 @@ El usuario preguntó "¿qué le falta?" y pidió ordenarlo y empezar. Orden acor
 2. **Armado por spec** (v1.48.0, hecho): ubicaciones y grupos propios para cada juego de talentos, que cambian solos.
 3. **Una sola lista** (v1.49.0, hecho): la página Procs de Alertas y los marcos de banda leen del rastreador.
 4. **Condiciones por aura** (v1.50.0, hecho): stacks mínimos o máximos, tiempo restante, cooldown "solo cuando está listo".
-5. Las otras 8 clases, una por versión.
+5. Las otras 8 clases, una por versión, en este orden: Sacerdote (v1.51.0, hecho), Paladín, Druida, Guerrero, Caballero de la Muerte, Cazador, Mago, Brujo.
 6. Debuffs de banda que faltan en el jefe (pantalla nueva: maquetas antes).
 7. Cooldowns internos de abalorios y encantamientos.
 8. Exportar e importar el armado como texto.
@@ -200,6 +200,11 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - Campos nuevos en cada aura: `show` (`present`, `missing` = en gris cuando falta, `always`), `minStacks`, `maxStacks`, `below` (solo con menos de X s; el motor vuelve a armar los grupos cada 0,5 s si hay alguna) y `type = "cd"` con `cdShow` (`ready` con brillo, `cd` mientras se recarga, `always`). Todo se decide en `A:ItemFor(e, now)`; las de tipo cooldown no se buscan como aura y se rearman con `SPELL_UPDATE_COOLDOWN`.
 - Lo que falta se ve con el ícono gris y transparente (en barras, barra vacía y "(falta)"); el cooldown en recarga, gris con su tiempo.
 - Configuración: página HUD > Condiciones de auras (clave `auracond`) y botón "Condiciones..." en el editor; en "Agregar", la opción "Cooldown (hechizo)".
+
+### Etapa 11, paso 7: Sacerdote (v1.51.0, 12/12/2026)
+
+- `HUD/Clases.lua`, `D.PRIEST`: Disciplina (Escudo `17t` y Gracia en el objetivo, Tiempo prestado, Oleada de luz), Sagrado (Renovar `139t` en el objetivo, Serendipia, Concentración sagrada), Sombras (sus tres DoTs solo propios, Tejido de las sombras en el contador, Forma de las Sombras con `show = "missing"` y aviso, Dispersión) y en todas Fuego interno con aviso y Rezo de alivio en el grupo (quién y cargas, también en los marcos). Siguen las auras de banda de antes (Alma debilitada de cualquiera, Escudo, Renovar). 17 cooldowns por rama.
+- Simulador: Disciplina y Sombras en `auras.py` (el Dolor de otro sacerdote no aparece).
 
 ## 3. Combate
 

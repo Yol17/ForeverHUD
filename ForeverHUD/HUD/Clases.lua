@@ -120,12 +120,52 @@ D.SHAMAN = {
 -- Sanadores: por ahora solo las auras de los marcos de banda (las que antes
 -- estaban fijas en UI\RaidFrames.lua). Su lista completa llega con su apartado.
 ---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+-- Sacerdote (1 = Disciplina, 2 = Sagrado, 3 = Sombras)
+---------------------------------------------------------------------------
 D.PRIEST = {
     auras = {
-        { id = 6788,  unit = "group", harm = true, group = "none", band = true },               -- Alma debilitada (de cualquiera)
-        { id = 17,    unit = "group", mine = true, group = "none", band = true },               -- Palabra de poder: escudo
-        { id = 139,   unit = "group", mine = true, group = "none", band = true },               -- Renovar
-        { id = 41635, unit = "group", mine = true, group = "none", band = true },               -- Rezo de alivio
+        -- Todas las ramas
+        { id = 588,   unit = "player", group = "buffs", warn = { missing = true } },                       -- Fuego interno (cargas)
+        { id = 6788,  unit = "group", harm = true, group = "none", band = true },                           -- Alma debilitada (de cualquiera, marcos)
+        { id = 17,    unit = "group", mine = true, group = "none", band = true },                           -- Palabra de poder: escudo (marcos)
+        { id = 139,   unit = "group", mine = true, group = "none", band = true },                           -- Renovar (marcos)
+        { id = 41635, unit = "group", mine = true, group = "under", color = { 1.00, 0.85, 0.35 }, spec = { 1, 2 }, band = true }, -- Rezo de alivio (quién lo tiene y cargas)
+        -- Disciplina
+        { id = 17,    key = "17t", unit = "target", mine = true, group = "under", color = { 0.95, 0.80, 0.30 }, spec = 1 }, -- Escudo en tu objetivo
+        { id = 47930, unit = "target", mine = true, group = "under", color = { 0.95, 0.60, 0.20 }, spec = 1 },             -- Gracia (stacks)
+        { id = 59889, unit = "player", group = "buffs", spec = 1 },                                         -- Tiempo prestado
+        { id = 33151, unit = "player", group = "procs", spec = { 1, 2 }, warn = { proc = true } },         -- Oleada de luz
+        -- Sagrado
+        { id = 139,   key = "139t", unit = "target", mine = true, group = "under", color = { 0.45, 0.90, 0.35 }, spec = 2 }, -- Renovar en tu objetivo
+        { id = 63737, unit = "player", group = "procs", spec = 2 },                                         -- Serendipia (stacks)
+        { id = 34754, unit = "player", group = "procs", spec = 2 },                                         -- Concentración sagrada
+        -- Sombras
+        { id = 15258, unit = "player", group = "counter", spec = 3, max = 5, color = { 0.60, 0.35, 0.90 } },  -- Tejido de las sombras (0 a 5)
+        { id = 589,   unit = "target", harm = true, mine = true, group = "under", color = { 0.70, 0.30, 0.85 }, spec = 3 },  -- Palabra de las sombras: dolor
+        { id = 34914, unit = "target", harm = true, mine = true, group = "under", color = { 0.30, 0.45, 0.95 }, spec = 3 },  -- Toque vampírico
+        { id = 2944,  unit = "target", harm = true, mine = true, group = "under", color = { 0.45, 0.75, 0.30 }, spec = 3 },  -- Plaga devoradora
+        { id = 15473, unit = "player", group = "buffs", spec = 3, show = "missing", warn = { missing = true } }, -- Forma de las Sombras (se ve solo si falta)
+        { id = 47585, unit = "player", group = "buffs", spec = 3 },                                         -- Dispersión
+    },
+    cooldowns = {
+        { id = 33206, spec = 1 },   -- Supresión de dolor
+        { id = 10060, spec = 1 },   -- Infusión de poder
+        { id = 47540, spec = 1 },   -- Penitencia
+        { id = 33076, spec = { 1, 2 } }, -- Rezo de alivio
+        { id = 47788, spec = 2 },   -- Espíritu guardián
+        { id = 34861, spec = 2 },   -- Círculo de sanación
+        { id = 8092,  spec = 3 },   -- Explosión mental
+        { id = 32379, spec = 3 },   -- Palabra de las sombras: muerte
+        { id = 15487, spec = 3 },   -- Silencio
+        { id = 64044, spec = 3 },   -- Horror psíquico
+        { id = 47585, spec = 3 },   -- Dispersión
+        34433,                      -- Maligno de las sombras
+        64843,                      -- Himno divino
+        64901,                      -- Himno de esperanza
+        8122,                       -- Grito psíquico
+        586,                        -- Desvanecerse
+        6346,                       -- Custodia de miedo
     },
 }
 D.PALADIN = {

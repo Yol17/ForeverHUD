@@ -339,3 +339,37 @@ draw(L, g, f'{OUT}/condiciones.png', box=(250, 300, 1100, 760))
 L.execute('ForeverHUD.Config:Build(); ForeverHUD.Auras.selKey = "8647"; ForeverHUD.Config:Open("auracond"); for i=1,2 do Tick(0.1) end')
 draw(L, g, f'{OUT}/config_condiciones.png', box=(330, 30, 1040, 720))
 print('TOTAL errores (con condiciones):', len(allerr + report(L, g, 'condiciones')))
+
+# ----- Sacerdote (v1.51) -----
+KNOWN_PRIEST = ['Fuego interno', 'Palabra de poder: escudo', 'Renovar', 'Rezo de alivio', 'Penitencia', 'Supresión de dolor', 'Infusión de poder',
+    'Forma de las Sombras', 'Dispersión', 'Explosión mental', 'Palabra de las sombras: dolor', 'Toque vampírico', 'Plaga devoradora',
+    'Palabra de las sombras: muerte', 'Silencio', 'Horror psíquico', 'Maligno de las sombras', 'Himno divino', 'Himno de esperanza',
+    'Grito psíquico', 'Desvanecerse', 'Custodia de miedo', 'Espíritu guardián', 'Círculo de sanación']
+for sp in (1, 3):
+    L, g = new_world('PRIEST')
+    L.execute('SPEC=%d' % sp)
+    L.execute('for _, n in ipairs({%s}) do KNOWN[n] = true end' % ','.join('"%s"' % k for k in KNOWN_PRIEST))
+    if sp == 3:
+        L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; HOSTILE.target = true
+          AURAS.player = { { name = "Tejido de las sombras", count = 4, dur = 15, exp = now + 12, caster = "player" }, { name = "Fuego interno", count = 18, dur = 1800, exp = now + 1500, caster = "player" } }
+          AURAS.target = { { name = "Palabra de las sombras: dolor", harm = true, dur = 18, exp = now + 11, caster = "player" },
+                           { name = "Toque vampírico", harm = true, dur = 15, exp = now + 2, caster = "player" },
+                           { name = "Plaga devoradora", harm = true, dur = 24, exp = now + 17, caster = "player" },
+                           { name = "Palabra de las sombras: dolor", harm = true, dur = 18, exp = now + 3, caster = "otro" } }
+          CDS["Explosión mental"] = { now - 2, 8 }''')
+    else:
+        L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; PARTY = 1; UNITS.party1 = true; NAMES = { party1 = "Thorgar", target = "Thorgar" }
+          AURAS.player = { { name = "Tiempo prestado", dur = 6, exp = now + 4, caster = "player" }, { name = "Oleada de luz", dur = 10, exp = now + 8, caster = "player" } }
+          AURAS.target = { { name = "Palabra de poder: escudo", dur = 30, exp = now + 22, caster = "player" }, { name = "Gracia", count = 3, dur = 15, exp = now + 12, caster = "player" },
+                           { name = "Alma debilitada", harm = true, dur = 15, exp = now + 7, caster = "player" } }
+          AURAS.party1 = { { name = "Rezo de alivio", count = 4, dur = 30, exp = now + 19, caster = "player" } }
+          CDS["Penitencia"] = { now - 3, 10 }''')
+    ev(L, 'SPELLS_CHANGED'); ev(L, 'PLAYER_TALENT_UPDATE'); ev(L, 'PLAYER_TARGET_CHANGED'); ev(L, 'UNIT_AURA', 'player'); ev(L, 'PLAYER_REGEN_DISABLED'); tick(L, 8)
+    nm = {1: 'disciplina', 3: 'sombras'}[sp]
+    print(f'----- sacerdote {nm} | rama:', L.eval('ForeverHUD.Auras.specName'), '| aviso:', clean(L.eval('ForeverHUD.Auras.warnText') or ''))
+    print('   grupos:', {k: L.eval('#ForeverHUD.Auras.groups["%s"].items' % k) for k in ['counter', 'procs', 'under', 'buffs']},
+          '| cooldowns:', L.eval('#ForeverHUD.Auras.activeCDs'))
+    print('   debajo del HUD:', [L.eval('ForeverHUD.Auras.groups.under.items[%d].name' % (i + 1)) for i in range(L.eval('#ForeverHUD.Auras.groups.under.items'))])
+    draw(L, g, f'{OUT}/sacerdote_{nm}.png', box=(250, 300, 1100, 760))
+    allerr += report(L, g, 'sacerdote ' + nm)
+print('TOTAL errores (con sacerdote):', len(allerr))

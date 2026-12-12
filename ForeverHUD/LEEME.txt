@@ -1,4 +1,4 @@
-ForeverHUD v1.50.0 - WotLK 3.3.5a
+ForeverHUD v1.51.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -216,6 +216,21 @@ auras y HUD > Grupos de auras, sin tocar codigo.
   (con su tiempo corriendo) para ver como queda y acomodarlo fuera de
   combate. No dispara alertas. Se apaga con la casilla "Vista previa de
   auras" del modo mover o "Vista previa al editar" en Grupos de auras.
+- Sacerdote (nuevo en 1.51), segun la rama:
+  Disciplina: Palabra de poder: escudo y Gracia (stacks) en tu objetivo,
+  Tiempo prestado, Oleada de luz; cooldowns Supresion de dolor,
+  Infusion de poder y Penitencia.
+  Sagrado: Renovar en tu objetivo, Serendipia (stacks), Oleada de luz,
+  Concentracion sagrada; Espiritu guardian y Circulo de sanacion.
+  Sombras: Palabra de las sombras: dolor, Toque vampirico y Plaga
+  devoradora en tu objetivo (solo las tuyas), Tejido de las sombras de
+  0 a 5 como los combos, Forma de las Sombras (se ve en gris y avisa si
+  falta), Dispersion; Explosion mental, Palabra de las sombras: muerte,
+  Silencio y Horror psiquico.
+  Todas: Fuego interno (avisa si falta), Rezo de alivio con quien lo
+  tiene y sus cargas, y en los marcos de banda Alma debilitada, Escudo,
+  Renovar y Rezo de alivio; cooldowns Maligno de las sombras, himnos,
+  Grito psiquico, Desvanecerse y Custodia de miedo.
 - Las demas clases: el motor ya funciona (agregas tus auras a mano);
   su lista por defecto se va sumando de a una.
 

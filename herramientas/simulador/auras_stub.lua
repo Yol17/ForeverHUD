@@ -65,6 +65,12 @@ SPEC = 1
 TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" } }
 GetTalentTabInfo = function(i) return TREES[CLASS][i], "x", (i == SPEC) and 51 or 10 end
 SPELLS = {
+  [588] = "Fuego interno", [47930] = "Gracia", [59889] = "Tiempo prestado", [33151] = "Oleada de luz", [63737] = "Serendipia",
+  [34754] = "Concentración sagrada", [15258] = "Tejido de las sombras", [589] = "Palabra de las sombras: dolor", [34914] = "Toque vampírico",
+  [2944] = "Plaga devoradora", [15473] = "Forma de las Sombras", [47585] = "Dispersión", [33206] = "Supresión de dolor", [10060] = "Infusión de poder",
+  [47540] = "Penitencia", [33076] = "Rezo de alivio", [47788] = "Espíritu guardián", [34861] = "Círculo de sanación", [8092] = "Explosión mental",
+  [32379] = "Palabra de las sombras: muerte", [15487] = "Silencio", [64044] = "Horror psíquico", [34433] = "Maligno de las sombras",
+  [64843] = "Himno divino", [64901] = "Himno de esperanza", [8122] = "Grito psíquico", [586] = "Desvanecerse", [6346] = "Custodia de miedo",
   [6788] = "Alma debilitada", [17] = "Palabra de poder: escudo", [139] = "Renovar", [41635] = "Rezo de alivio",
   [8050] = "Choque de llamas", [57724] = "Saciado", [57723] = "Agotamiento", [32182] = "Heroísmo", [2825] = "Ansia de sangre",
   [324] = "Escudo de relámpagos", [16246] = "Concentración elemental", [16166] = "Maestría elemental",
