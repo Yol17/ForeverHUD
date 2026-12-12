@@ -290,6 +290,24 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - Página **HUD > Exportar / importar** (`auraexport`): casilla de posiciones, botones Generar texto, Importar (con confirmación) y Borrar, cuadro de texto con barra.
 - Con esto queda hecho el orden acordado de la etapa 11.
 
+### Etapa 12: menú para quien nunca jugó (desde v1.63.0, 12/12/2026)
+
+**Qué pidió el usuario:** reformar la ventana de configuración para que la entienda alguien que nunca jugó WoW, sin cambiar qué hace cada opción (solo dónde está, cómo se llama y cómo se explica). Vio maquetas y, a pedido suyo, se siguió la recomendación: **menú B** (árbol lateral como las Opciones de interfaz de Blizzard, con la Inicio de 3 pasos y la explicación de cada rol de la C), **Auras 1** (pestañas internas Qué vigilar / Cómo se ven / Cuándo aparecen, con la tira "Así se ve ahora" de la 2) y **avanzadas forma 1** (un solo interruptor que agrega un bloque "AVANZADO" al final de cada página). Por partes, una versión por parte:
+1. **Estructura y nombres** (v1.63.0, hecho).
+2. **Fusiones:** Auras y efectos (rastreador, grupos y condiciones; se va Procs), Cooldowns y abalorios, Casteo del enemigo e interrupción, Marcos de grupo y banda (marcos y estilo), Barras de acción y botones.
+3. **Textos y glosario:** una línea de "para qué sirve" en cada página, términos explicados la primera vez, tooltips de "qué hace" y "cuándo conviene", sinónimos en el buscador (aggro, amenaza, threat, cd, recarga).
+4. **Avanzadas y recomendados:** interruptor "Opciones avanzadas" (apagado por defecto) y "Volver a lo recomendado" con confirmación en cada página.
+
+**v1.63.0 (parte 1):**
+- `Config.lua`: la ventana pasa de 700 a 750 de ancho (`NAV_W` 150 → 200; el contenido sigue en 506 para que ninguna página se salga) y el contenido empieza más arriba (`TOP_Y` -76 → -44), así cada página gana 32 de alto.
+- Se van las pestañas de arriba: árbol a la izquierda (`C:LayoutNav`), con las secciones en `GameFontNormal` y +/- (`UI-PlusButton-Up` / `UI-MinusButton-Up`), las páginas de la abierta debajo con sangría y resaltado `UI-QuestTitleHighlight`. Otro clic en la sección abierta la pliega (`C.collapsed`). Buscando, solo las páginas que coinciden. El buscador pasa arriba del árbol. `C:PagesIn(sec)` nuevo.
+- `SECTIONS` (10) y `PAGE_MAP` nuevos. **Las claves de las páginas y de `H.db` no cambian**, así los botones internos (`C:Select("auras")`, etc.) y el modo mover siguen andando. El `PAGE_MAP` ahora manda sobre la sección que diga cada página (antes era al revés); una página nueva que no esté en el mapa va a su `section` o a General.
+- Página **Inicio** (`home`, se abre primero): 3 pasos (Modo mover; elegir rol Daño / Tanque / Sanador, con confirmación, que solo prende: amenaza, casteo y medidor de daño / amenaza, casteo y placas en modo tanque / marcos de grupo, cooldowns de banda y casteo; se guarda en `H.db.role`; y Perfiles) y un glosario de 8 palabras.
+- **Mi clase:** la página del Pícaro (`rogue`) se llama "Mi clase: Pícaro"; las demás clases tienen `myclass` ("Mi clase: Chamán", con botones a sus auras y cooldowns) hasta que tengan página propia.
+- Cooldowns de la banda: los nombres largos de la tercera columna ("Instintos de supervivencia") se cortan a 132 de ancho para no salirse de la página.
+- Los textos que nombraban rutas viejas ("HUD > Alertas", "Banda > Estilo"…) dicen las nuevas.
+- `herramientas/simulador/config.py` nuevo: carga todo el `.toc`, abre cada página, avisa si algo pasa el borde de la ventana o si un nombre del árbol no entra, y dibuja Inicio, el árbol y el buscador.
+
 ## 3. Combate
 
 ### 3a. Alertas en pantalla (hecho, v1.3.0)

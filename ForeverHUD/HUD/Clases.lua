@@ -530,4 +530,4 @@ D.WARLOCK = {
 }
 
 -- Con el Brujo quedan las 10 clases. Cada uno puede cambiar o agregar
--- auras desde HUD > Rastreador de auras.
+-- auras desde Mi personaje > Auras: qué vigilar.

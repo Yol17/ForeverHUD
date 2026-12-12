@@ -491,9 +491,13 @@ function F:ConfigPages()
             for _, d in ipairs(DEFS) do
                 if d.cat == cat.key then
                     local label = (d.icon and ("|T" .. d.icon .. ":14|t ") or "") .. d.name
-                    C:Check(p, 24 + col * 160, y, label, function() return not db().off[d.key] end,
+                    local cb = C:Check(p, 24 + col * 160, y, label, function() return not db().off[d.key] end,
                         function(v) db().off[d.key] = (not v) or nil; F:Refresh() end,
                         "Recarga de base: " .. TimeText(d.cd) .. (d.tab and " (talento: solo esa spec)" or ""))
+                    -- (v1.63) Que los nombres largos de la tercera columna no se salgan de la página
+                    cb.label:SetWidth(132)
+                    cb.label:SetHeight(14)
+                    cb.label:SetJustifyH("LEFT")
                     col = col + 1
                     if col == 3 then col = 0; y = y - 20 end
                 end

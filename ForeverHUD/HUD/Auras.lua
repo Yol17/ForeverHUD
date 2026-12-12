@@ -1772,7 +1772,7 @@ function A:MigrateAlertsList()
     end
     al.listOld = al.list   -- copia por las dudas
     al.list = {}
-    if n > 0 then H:Print(n .. " auras de tu lista de Procs pasaron al Rastreador de auras (HUD > Rastreador de auras).") end
+    if n > 0 then H:Print(n .. " auras de tu lista de Procs pasaron al Rastreador de auras (Mi personaje > Auras: qué vigilar).") end
 end
 
 -- Esta en tu lista (para los "vistos en esta sesion" de la pagina Procs)
@@ -2143,7 +2143,7 @@ function A:BuildListPage(C, p)
         "También se ve arriba a la derecha de cada integrante que la tenga, con su tiempo. Si no es «solo las mías», de cualquiera.")
     y = y - 26
     C:Check(p, 0, y, "Avisar al entrar (proc)", get("warnProc", false), function(v) set("warnProc")(v or nil) end,
-        "Alerta en pantalla cuando aparece (sonido y color en HUD > Alertas).")
+        "Alerta en pantalla cuando aparece (sonido y color en Mi personaje > Avisos en pantalla).")
     C:Slider(p, 250, y + 6, "Avisar al vencer (s, 0 = no)", 0, 10, 1, get("warnExpire", 0),
         function(v) set("warnExpire")(v > 0 and v or nil) end, nil, 200,
         "Alerta en pantalla cuando le quedan menos segundos que esto.")

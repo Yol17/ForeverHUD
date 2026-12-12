@@ -7,9 +7,10 @@ local C = {}
 H.Config = C
 
 local floor, format = math.floor, string.format
-local WIN_W, WIN_H = 700, 630
-local NAV_W = 150
-local TOP_Y = -76 -- donde empiezan la lista de paginas y el contenido (abajo de las secciones)
+local WIN_W, WIN_H = 750, 630
+local NAV_W = 200
+local TOP_Y = -44 -- donde empieza el contenido de la pagina (abajo del titulo)
+local NAV_TOP = -74 -- (v1.63) donde empieza el arbol de secciones (abajo del buscador)
 local CONTENT_W = WIN_W - NAV_W - 44
 local GOLD_HEX = "|cffe6c34c"
 
@@ -283,7 +284,7 @@ local function BuildGeneral(_, p)
     y = y - 24
     C:Check(p, 0, y, "Sonidos de ForeverHUD",
         function() return db().sound end, function(v) db().sound = v end,
-        "Usa los sonidos del juego: la ventana de configuración y las alertas. Apagado, no suena nada de ForeverHUD. El sonido de cada alerta se elige en HUD > Alertas.")
+        "Usa los sonidos del juego: la ventana de configuración y las alertas. Apagado, no suena nada de ForeverHUD. El sonido de cada alerta se elige en Mi personaje > Avisos en pantalla.")
     y = y - 40
 
     C:Header(p, 0, y, "Posición")
@@ -410,42 +411,182 @@ end
 ---------------------------------------------------------------------------
 local win
 
--- Secciones (pestañas de arriba) y en cual va cada pagina, con su nombre corto.
--- Una pagina nueva puede decir su seccion con section = "..." en ConfigPages.
+---------------------------------------------------------------------------
+-- (v1.63) Inicio: bienvenida con 3 pasos y un glosario corto
+---------------------------------------------------------------------------
+-- Lo que prende cada rol (solo prende: no apaga ni borra nada)
+local ROLES = {
+    dps = { name = "Daño", on = { "threat", "castbar", "meter" }, tank = false,
+        says = "el medidor de amenaza, la barra de casteo del enemigo y el medidor de daño" },
+    tank = { name = "Tanque", on = { "threat", "castbar", "nameplates" }, tank = true,
+        says = "el medidor de amenaza, la barra de casteo del enemigo y las placas de nombre en modo tanque" },
+    heal = { name = "Sanador", on = { "raidframes", "raidcds", "castbar" }, tank = false,
+        says = "los marcos de grupo y banda, los cooldowns de la banda y la barra de casteo del enemigo" },
+}
+
+local function ApplyRole(key)
+    local r = ROLES[key]
+    if not r or not H.db then return end
+    for _, k in ipairs(r.on) do
+        if type(H.db[k]) == "table" then H.db[k].enabled = true end
+    end
+    if type(H.db.nameplates) == "table" then H.db.nameplates.tank = r.tank end
+    H.db.role = key
+    H:ApplyAll()
+    C:RefreshAll()
+    H:Print("rol elegido: " .. r.name .. ". Se prendió " .. r.says .. ".")
+end
+
+local GLOSSARY = {
+    { "Aura", "un efecto que tenés encima, bueno o malo." },
+    { "Proc", "un efecto que se activa solo, de vez en cuando." },
+    { "Buff / debuff", "efecto bueno / efecto malo (veneno, lentitud)." },
+    { "Cooldown (recarga)", "la espera para volver a usar algo." },
+    { "Amenaza (aggro)", "a quién quiere pegarle el enemigo." },
+    { "Abalorio", "un objeto equipado que da un efecto extra." },
+    { "DoT", "daño que sigue haciendo efecto unos segundos." },
+    { "HUD", "lo que ForeverHUD dibuja en el medio de la pantalla." },
+}
+
+local function Step(p, y, h, num, title, desc)
+    local f = CreateFrame("Frame", nil, p)
+    f:SetPoint("TOPLEFT", p, "TOPLEFT", 0, y)
+    f:SetWidth(CONTENT_W)
+    f:SetHeight(h)
+    f:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 12,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    f:SetBackdropColor(0.16, 0.11, 0.03, 0.9)
+    f:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.8)
+    local n = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    n:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -10)
+    n:SetText(num)
+    local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    t:SetPoint("TOPLEFT", f, "TOPLEFT", 40, -10)
+    t:SetText(title)
+    local d = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    d:SetPoint("TOPLEFT", f, "TOPLEFT", 40, -30)
+    d:SetWidth(CONTENT_W - 190)
+    d:SetJustifyH("LEFT")
+    d:SetText(desc)
+    p.kw[#p.kw + 1] = title
+    p.kw[#p.kw + 1] = desc
+    return f
+end
+
+local function BuildHome(_, p)
+    local y = 0
+    C:Text(p, 0, y, "¡Bienvenido a ForeverHUD!", nil, "GameFontNormalLarge")
+    y = y - 24
+    C:Text(p, 0, y, "ForeverHUD cambia lo que ves en la pantalla mientras jugás. Si es la primera vez, " ..
+        "seguí estos tres pasos en orden; todo lo demás se puede tocar después.", nil, "GameFontHighlight")
+    y = y - 40
+
+    Step(p, y, 76, "1", "Acomodar la pantalla",
+        "Arrastrá cada parte (tu vida, la del enemigo, los avisos) a donde te quede cómoda y cambiale el tamaño.")
+    C:Button(p, CONTENT_W - 140, y - 20, 126, "Modo mover", function() H:SetMoveMode(true) end,
+        "Desbloquea todo para moverlo con el mouse. También: /fhud mover")
+    y = y - 84
+
+    Step(p, y, 104, "2", "Elegir qué ves",
+        "Según lo que hacés en el grupo, se prende lo que te sirve. Solo prende: no apaga ni borra nada, y podés cambiar de rol cuando quieras.")
+    local bx = CONTENT_W - 140
+    for i, key in ipairs({ "dps", "tank", "heal" }) do
+        local r = ROLES[key]
+        C:Button(p, bx, y - 6 - (i - 1) * 25, 126, r.name, function()
+            C:Confirm("¿Elegir el rol " .. r.name .. "? Se prende " .. r.says .. ".", function()
+                local ok, err = pcall(ApplyRole, key)
+                if not ok then H:Print("|cffff4040ERROR al elegir el rol:|r " .. tostring(err)) end
+            end)
+        end, "Prende " .. r.says .. ".")
+    end
+    local cur = C:Text(p, 40, y - 84, "", CONTENT_W - 190)
+    p.onShow = function()
+        local r = H.db and ROLES[H.db.role]
+        cur:SetText(r and ("Rol elegido: " .. GOLD_HEX .. r.name .. "|r") or "|cff999999Todavía no elegiste un rol.|r")
+    end
+    y = y - 112
+
+    Step(p, y, 64, "3", "Perfiles",
+        "Si ya armaste otro personaje tuyo, copiá su configuración y listo.")
+    C:Button(p, CONTENT_W - 140, y - 20, 126, "Ir a Perfiles", function() C:Select("profiles") end)
+    y = y - 80
+
+    C:Header(p, 0, y, "Palabras del juego que vas a ver")
+    y = y - 22
+    local colW = floor((CONTENT_W - 20) / 2)
+    for i, g in ipairs(GLOSSARY) do
+        local col = (i - 1) % 2
+        local row = floor((i - 1) / 2)
+        C:Text(p, col * (colW + 20), y - row * 30, GOLD_HEX .. g[1] .. "|r: " .. g[2], colW)
+    end
+end
+
+-- (v1.63) Mi clase: las clases sin pagina propia (todas menos el Picaro)
+local function ClassName()
+    return (UnitClass("player")) or "tu clase"
+end
+
+local function BuildMyClass(_, p)
+    local y = 0
+    C:Header(p, 0, y, "Mi clase: " .. ClassName())
+    y = y - 24
+    C:Text(p, 0, y, "Lo propio de tu clase. Para " .. ClassName() .. " ya viene armada una lista de efectos y recargas " ..
+        "por cada rama de talentos (las tres formas de jugar la clase).", nil, "GameFontHighlight")
+    y = y - 50
+    C:Text(p, 0, y, "Los efectos de tu clase (por ejemplo, tus escudos, tus procs o lo que le ponés al enemigo) " ..
+        "se eligen en Auras: qué vigilar. Tus habilidades con espera se ven en Cooldowns (recargas).")
+    y = y - 40
+    C:Button(p, 0, y, 200, "Ver los efectos de mi clase", function() C:Select("auras") end)
+    C:Button(p, 210, y, 160, "Ver mis cooldowns", function() C:Select("cooldowns") end)
+end
+
+---------------------------------------------------------------------------
+-- Ventana
+---------------------------------------------------------------------------
+-- (v1.63) Secciones del arbol de la izquierda y en cual va cada pagina, con su
+-- nombre corto y su orden. Solo cambian los nombres y el lugar: las claves de
+-- las paginas y de H.db son las mismas de antes.
 local SECTIONS = {
-    { key = "general", name = "General" },
-    { key = "hud",     name = "HUD" },
+    { key = "home",    name = "Inicio" },
+    { key = "me",      name = "Mi personaje" },
     { key = "combat",  name = "Combate" },
-    { key = "ui",      name = "Interfaz" },
-    { key = "raid",    name = "Banda" },
-    { key = "maps",    name = "Mapas y equipo" },
+    { key = "raid",    name = "Grupo y banda" },
+    { key = "screen",  name = "Pantalla" },
+    { key = "windows", name = "Ventanas del juego" },
+    { key = "maps",    name = "Mapas y misiones" },
+    { key = "gear",    name = "Equipo" },
     { key = "qol",     name = "Utilidades" },
+    { key = "general", name = "General" },
 }
 local PAGE_MAP = {
-    general = { "general", "General", 1 },        screen = { "general", "Pantalla y modo mover", 2 },
-    profiles = { "general", "Perfiles", 3 },
-    bars = { "hud", "Vida y recurso", 1 },         rogue = { "hud", "Pícaro", 2 },
-    auras = { "hud", "Rastreador de auras", 3 },   auragroups = { "hud", "Grupos de auras", 4 },
-    auracond = { "hud", "Condiciones de auras", 5 }, auraspec = { "hud", "Armado por talentos", 6 },
-    auraexport = { "hud", "Exportar / importar", 6.5 },
-    cooldowns = { "hud", "Cooldowns del HUD", 7 }, trinkets = { "hud", "Abalorios", 8 },
-    alerts = { "hud", "Alertas", 9 },              procs = { "hud", "Procs", 10 },
-    castbar = { "combat", "Casteo y Patada", 1 },  castlist = { "combat", "Casteos peligrosos", 2 },
-    threat = { "combat", "Amenaza", 3 },           meter = { "combat", "Medidor de daño", 4 },
-    unitframes = { "ui", "Marcos", 1 },            interface = { "ui", "Barras y minimapa", 2 },
-    tooltips = { "ui", "Tooltips", 3 },            nameplates = { "ui", "Nameplates", 4 },
-    skins = { "ui", "Ventanas", 5 },               worldmap = { "ui", "Mapa del mundo", 6 },
-    buttons = { "ui", "Botones de acción", 7 },    minimapskin = { "ui", "Minimapa", 8 },
-    chat = { "ui", "Chat", 9 },                    talents = { "ui", "Talentos", 10 },
-    charpanel = { "ui", "Panel de personaje", 11 }, bags = { "ui", "Bolsas y banco", 12 },
-    raidframes = { "raid", "Marcos de banda", 1 }, raidstyle = { "raid", "Estilo", 2 },
-    clicks = { "raid", "Clics y alcance", 3 },     raidcds = { "raid", "Cooldowns de banda", 4 },
-    raidfight = { "raid", "Pelea", 5 },            raidleader = { "raid", "Panel de líder", 6 },
+    home = { "home", "Bienvenida", 1 },
+    bars = { "me", "Vida y recurso", 1 },             rogue = { "me", "Mi clase", 2 },
+    myclass = { "me", "Mi clase", 2 },                auras = { "me", "Auras: qué vigilar", 3 },
+    auragroups = { "me", "Auras: cómo se ven", 4 },   auracond = { "me", "Auras: cuándo aparecen", 5 },
+    procs = { "me", "Procs (lista vieja)", 6 },       cooldowns = { "me", "Cooldowns (recargas)", 7 },
+    trinkets = { "me", "Abalorios e ingeniería", 8 }, alerts = { "me", "Avisos en pantalla", 9 },
+    castbar = { "combat", "Casteo del enemigo", 1 },  castlist = { "combat", "Casteos a interrumpir", 2 },
+    threat = { "combat", "Amenaza (aggro)", 3 },      meter = { "combat", "Medidor de daño", 4 },
+    raidframes = { "raid", "Marcos de grupo", 1 }, raidstyle = { "raid", "Estilo de los marcos", 2 },
+    clicks = { "raid", "Curar con clics", 3 },        raidcds = { "raid", "Cooldowns de la banda", 4 },
+    raidfight = { "raid", "Ventana de pelea", 5 },    raidleader = { "raid", "Panel de líder", 6 },
     raiddebuffs = { "raid", "Debuffs en el jefe", 7 },
-    dungeons = { "maps", "Mapas", 1 },             gear = { "maps", "Equipo y GearScore", 2 },
-    bis = { "maps", "BiS", 3 },
-    vendor = { "qol", "Vendedor", 1 },             reminders = { "qol", "Recordatorios", 2 },
+    unitframes = { "screen", "Jugador y objetivo", 1 }, interface = { "screen", "Barras de acción", 2 },
+    buttons = { "screen", "Aspecto de los botones", 3 }, nameplates = { "screen", "Placas de nombre", 4 },
+    tooltips = { "screen", "Cuadros de información", 5 }, minimapskin = { "screen", "Minimapa", 6 },
+    chat = { "screen", "Chat", 7 },
+    skins = { "windows", "Aspecto de ventanas", 1 }, charpanel = { "windows", "Panel de personaje", 2 },
+    talents = { "windows", "Talentos", 3 },           talentside = { "windows", "Talentos: columna", 4 },
+    tradeskill = { "windows", "Profesiones", 5 },     bags = { "windows", "Bolsas y banco", 6 },
+    worldmap = { "maps", "Mapa del mundo", 1 },       quests = { "maps", "Misiones en el mapa", 2 },
+    questhelp = { "maps", "Ayudas para misiones", 3 }, questguide = { "maps", "Registro de misiones", 4 },
+    dungeons = { "maps", "Mapas de mazmorras", 5 },
+    gear = { "gear", "Nivel y GearScore", 1 },        bis = { "gear", "Mejor equipo (BiS)", 2 },
+    vendor = { "qol", "Vendedor y reparación", 1 },   reminders = { "qol", "Recordatorios", 2 },
     gold = { "qol", "Oro", 3 },
+    general = { "general", "Opciones generales", 1 }, screen = { "general", "Pantalla y modo mover", 2 },
+    profiles = { "general", "Perfiles", 3 },          auraspec = { "general", "Armado por talentos", 4 },
+    auraexport = { "general", "Exportar e importar", 5 },
 }
 local SECTION_NAME = {}
 for _, sc in ipairs(SECTIONS) do SECTION_NAME[sc.key] = sc.name end
@@ -459,22 +600,34 @@ local function Norm(t)
     return (t:lower())
 end
 
+local HILITE = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
+
 function C:AddPage(key, title, build, section, short)
     local i = #self.pages + 1
     local map = PAGE_MAP[key]
-    section = section or (map and map[1]) or "general"
-    short = short or (map and map[2]) or title
+    -- (v1.63) Manda el mapa de arriba; lo que diga la pagina queda para paginas nuevas
+    section = (map and map[1]) or section or "general"
+    if not SECTION_NAME[section] then section = "general" end
+    short = (map and map[2]) or short or title
+    if key == "rogue" or key == "myclass" then
+        short = "Mi clase: " .. ClassName()
+        title = short
+    end
     local btn = CreateFrame("Button", nil, win)
     btn:SetWidth(NAV_W - 16)
-    btn:SetHeight(24)
-    btn:SetPoint("TOPLEFT", win, "TOPLEFT", 14, TOP_Y - (i - 1) * 28)
-    btn:SetBackdrop({
-        bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10,
-        insets = { left = 2, right = 2, top = 2, bottom = 2 },
-    })
-    local t = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    t:SetPoint("LEFT", btn, "LEFT", 10, 0)
-    t:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
+    btn:SetHeight(18)
+    btn:SetHighlightTexture(HILITE, "ADD")
+    local sel = btn:CreateTexture(nil, "BACKGROUND")
+    sel:SetAllPoints(btn)
+    sel:SetTexture(HILITE)
+    sel:SetBlendMode("ADD")
+    sel:SetVertexColor(1, 0.82, 0, 0.9)
+    sel:Hide()
+    btn.sel = sel
+    local t = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    t:SetPoint("LEFT", btn, "LEFT", 30, 0)
+    t:SetPoint("RIGHT", btn, "RIGHT", -2, 0)
+    t:SetHeight(12)
     t:SetJustifyH("LEFT")
     t:SetText(short)
     btn.text = t
@@ -486,6 +639,7 @@ function C:AddPage(key, title, build, section, short)
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    btn:Hide()
 
     local page = CreateFrame("Frame", nil, win)
     page:SetPoint("TOPLEFT", win, "TOPLEFT", NAV_W + 24, TOP_Y - 2)
@@ -509,44 +663,86 @@ local function RefreshPage(entry)
     end
 end
 
--- Ubica los botones de las paginas: las de la seccion elegida o, buscando, las que coinciden
+-- Paginas de una seccion, en orden
+function C:PagesIn(sec)
+    local list = {}
+    for _, e in ipairs(self.pages) do if e.section == sec then list[#list + 1] = e end end
+    table.sort(list, function(a, b) return a.order < b.order end)
+    return list
+end
+
+-- (v1.63) Arbol como el de Opciones de interfaz de Blizzard: las secciones en
+-- dorado con + y -, y abajo de la abierta sus paginas. Buscando, solo las
+-- paginas que coinciden, una abajo de la otra.
 function C:LayoutNav()
+    for _, e in ipairs(self.pages) do e.btn:Hide() end
+    local y = NAV_TOP
     local list = {}
     if self.searching then
+        for _, tb in ipairs(self.tabs or {}) do tb:Hide() end
         for _, e in ipairs(self.pages) do if e.match then list[#list + 1] = e end end
+        for _, e in ipairs(list) do
+            e.btn:ClearAllPoints()
+            e.btn:SetPoint("TOPLEFT", win, "TOPLEFT", 14, y)
+            e.btn.text:SetPoint("LEFT", e.btn, "LEFT", 8, 0)
+            e.btn:Show()
+            y = y - 18
+        end
     else
-        for _, e in ipairs(self.pages) do if e.section == self.section then list[#list + 1] = e end end
-        table.sort(list, function(a, b) return a.order < b.order end)
-    end
-    for _, e in ipairs(self.pages) do e.btn:Hide() end
-    for i, e in ipairs(list) do
-        e.btn:ClearAllPoints()
-        e.btn:SetPoint("TOPLEFT", win, "TOPLEFT", 14, TOP_Y - (i - 1) * 28)
-        e.btn:SetHeight(24)
-        e.btn:Show()
+        for _, tb in ipairs(self.tabs or {}) do
+            local pages = self:PagesIn(tb.key)
+            local open = tb.key == self.section and not self.collapsed
+            tb:ClearAllPoints()
+            tb:SetPoint("TOPLEFT", win, "TOPLEFT", 14, y)
+            tb:Show()
+            y = y - 20
+            local single = #pages <= 1
+            if single then tb.pm:Hide() else
+                tb.pm:SetTexture(open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+                tb.pm:Show()
+            end
+            if single then
+                local on = pages[1] and pages[1].key == self.current
+                if on then tb.sel:Show() else tb.sel:Hide() end
+            else
+                tb.sel:Hide()
+            end
+            if open and not single then
+                for _, e in ipairs(pages) do
+                    e.btn:ClearAllPoints()
+                    e.btn:SetPoint("TOPLEFT", win, "TOPLEFT", 14, y)
+                    e.btn.text:SetPoint("LEFT", e.btn, "LEFT", 30, 0)
+                    e.btn:Show()
+                    y = y - 18
+                    list[#list + 1] = e
+                end
+                y = y - 4
+            end
+        end
     end
     if self.noResults then
         if self.searching and #list == 0 then self.noResults:Show() else self.noResults:Hide() end
-    end
-    for _, tb in ipairs(self.tabs or {}) do
-        local on = (not self.searching) and tb.key == self.section
-        tb:SetBackdropColor(on and 0.30 or 0.10, on and 0.22 or 0.10, on and 0.06 or 0.12, 0.95)
-        tb:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], on and 1 or 0.35)
-        tb.text:SetTextColor(on and 1 or 0.85, on and 0.85 or 0.85, on and 0.3 or 0.85)
     end
     return list
 end
 
 function C:SelectSection(sec)
-    self.section = sec
     if self.search and self.searching then
         self.search:SetText("")
         self.search:ClearFocus()
     end
-    local list = self:LayoutNav()
+    local pages = self:PagesIn(sec)
+    -- Otro clic en la seccion abierta la pliega (si tiene varias paginas)
+    if sec == self.section and #pages > 1 and not self.collapsed then
+        self.collapsed = true
+        self:LayoutNav()
+        return
+    end
+    self.section = sec
+    self.collapsed = false
     -- La ultima pagina abierta de esa seccion, o la primera
     local last = self.lastIn and self.lastIn[sec]
-    self:Select((last and self.byKey[last] and last) or (list[1] and list[1].key))
+    self:Select((last and self.byKey[last] and last) or (pages[1] and pages[1].key))
 end
 
 -- Buscar en los titulos y en los textos de todas las paginas
@@ -580,21 +776,19 @@ end
 
 function C:Select(key)
     local entry = self.byKey[key] or self.pages[1]
-    if not self.searching and entry.section ~= self.section then
+    if not self.searching and (entry.section ~= self.section or self.collapsed) then
         self.section = entry.section
-        self:LayoutNav()
+        self.collapsed = false
     end
     self.lastIn = self.lastIn or {}
     self.lastIn[entry.section] = entry.key
     for _, e in ipairs(self.pages) do
         e.page:Hide()
-        e.btn:SetBackdropColor(0.10, 0.10, 0.12, 0.9)
-        e.btn:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.35)
-        e.btn.text:SetTextColor(0.85, 0.85, 0.85)
+        e.btn.sel:Hide()
+        e.btn.text:SetTextColor(1, 1, 1)
     end
-    entry.btn:SetBackdropColor(0.30, 0.22, 0.06, 0.9)
-    entry.btn:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 1)
-    entry.btn.text:SetTextColor(1, 0.85, 0.3)
+    entry.btn.sel:Show()
+    entry.btn.text:SetTextColor(1, 0.82, 0)
     if not entry.built then
         local ok, err = pcall(entry.build, C, entry.page)
         if not ok then H:Print("|cffff4040ERROR en la página " .. entry.title .. ":|r " .. tostring(err)) end
@@ -603,6 +797,7 @@ function C:Select(key)
     entry.page:Show()
     RefreshPage(entry)
     self.current = entry.key
+    if not self.searching then self:LayoutNav() end
 end
 
 function C:RefreshAll()
@@ -642,42 +837,23 @@ function C:Build()
     local close = CreateFrame("Button", "ForeverHUDConfigClose", win, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -4, -4)
 
-    local sep = win:CreateTexture(nil, "ARTWORK")
-    sep:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.3)
-    sep:SetWidth(1)
-    sep:SetPoint("TOPLEFT", win, "TOPLEFT", NAV_W + 10, TOP_Y + 2)
-    sep:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", NAV_W + 10, 14)
-
-    -- Pestañas de secciones
-    self.tabs = {}
-    local tx = 14
-    for _, sc in ipairs(SECTIONS) do
-        local tb = CreateFrame("Button", nil, win)
-        tb:SetHeight(22)
-        tb:SetBackdrop({ bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 10,
-            insets = { left = 2, right = 2, top = 2, bottom = 2 } })
-        local t = tb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        t:SetPoint("CENTER", tb, "CENTER", 0, 0)
-        t:SetText(sc.name)
-        tb.text = t
-        tb:SetWidth(floor(t:GetStringWidth() + 22))
-        tb:SetPoint("TOPLEFT", win, "TOPLEFT", tx, -44)
-        tx = tx + tb:GetWidth() + 4
-        tb.key = sc.key
-        tb:SetScript("OnClick", function() H:Sound("igMainMenuOptionCheckBoxOn"); C:SelectSection(sc.key) end)
-        self.tabs[#self.tabs + 1] = tb
-    end
     local line = win:CreateTexture(nil, "ARTWORK")
     line:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.3)
     line:SetHeight(1)
     line:SetPoint("TOPLEFT", win, "TOPLEFT", 10, TOP_Y + 6)
     line:SetPoint("TOPRIGHT", win, "TOPRIGHT", -10, TOP_Y + 6)
 
-    -- Buscador (arriba a la derecha)
+    local sep = win:CreateTexture(nil, "ARTWORK")
+    sep:SetTexture(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.3)
+    sep:SetWidth(1)
+    sep:SetPoint("TOPLEFT", win, "TOPLEFT", NAV_W + 10, TOP_Y + 2)
+    sep:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", NAV_W + 10, 14)
+
+    -- (v1.63) Buscador arriba del arbol
     local sb = CreateFrame("EditBox", "ForeverHUDConfigSearch", win, "InputBoxTemplate")
-    sb:SetWidth(150)
+    sb:SetWidth(NAV_W - 22)
     sb:SetHeight(20)
-    sb:SetPoint("TOPRIGHT", win, "TOPRIGHT", -40, -14)
+    sb:SetPoint("TOPLEFT", win, "TOPLEFT", 20, TOP_Y - 2)
     sb:SetAutoFocus(false)
     sb:SetMaxLetters(40)
     local hint = sb:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -696,18 +872,53 @@ function C:Build()
     end)
     self.search = sb
     self.noResults = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    self.noResults:SetPoint("TOPLEFT", win, "TOPLEFT", 18, TOP_Y - 4)
+    self.noResults:SetPoint("TOPLEFT", win, "TOPLEFT", 18, NAV_TOP - 4)
     self.noResults:SetWidth(NAV_W - 20)
     self.noResults:SetJustifyH("LEFT")
     self.noResults:SetText("Nada con ese texto")
     self.noResults:Hide()
 
+    -- (v1.63) Secciones del arbol
+    self.tabs = {}
+    for _, sc in ipairs(SECTIONS) do
+        local tb = CreateFrame("Button", nil, win)
+        tb:SetWidth(NAV_W - 16)
+        tb:SetHeight(20)
+        tb:SetHighlightTexture(HILITE, "ADD")
+        local sel = tb:CreateTexture(nil, "BACKGROUND")
+        sel:SetAllPoints(tb)
+        sel:SetTexture(HILITE)
+        sel:SetBlendMode("ADD")
+        sel:SetVertexColor(1, 0.82, 0, 0.9)
+        sel:Hide()
+        tb.sel = sel
+        local pm = tb:CreateTexture(nil, "ARTWORK")
+        pm:SetWidth(14)
+        pm:SetHeight(14)
+        pm:SetPoint("LEFT", tb, "LEFT", 3, 0)
+        tb.pm = pm
+        local t = tb:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        t:SetPoint("LEFT", tb, "LEFT", 20, 0)
+        t:SetText(sc.name)
+        tb.text = t
+        tb.key = sc.key
+        tb:SetScript("OnClick", function() H:Sound("igMainMenuOptionCheckBoxOn"); C:SelectSection(sc.key) end)
+        tb:Hide()
+        self.tabs[#self.tabs + 1] = tb
+    end
+
     self.pages, self.byKey = {}, {}
+    self:AddPage("home", "Inicio", BuildHome)
     self:AddPage("general", "General", BuildGeneral)
     self:AddPage("bars", "Barras", BuildBars)
+    local hasClass = false
     if H.module and H.module.ConfigPages then
-        for _, pg in ipairs(H.module:ConfigPages()) do self:AddPage(pg.key, pg.title, pg.build, pg.section, pg.short) end
+        for _, pg in ipairs(H.module:ConfigPages()) do
+            self:AddPage(pg.key, pg.title, pg.build, pg.section, pg.short)
+            hasClass = true
+        end
     end
+    if not hasClass then self:AddPage("myclass", "Mi clase", BuildMyClass) end
     H:EachFeature(function(f)
         if f.ConfigPages then
             for _, pg in ipairs(f:ConfigPages()) do self:AddPage(pg.key, pg.title, pg.build, pg.section, pg.short) end
@@ -725,9 +936,8 @@ function C:Build()
         H:SetMoveMode(not H.moveMode)
     end)
 
-    self.section = "general"
-    self:Select("general")
-    self:LayoutNav()
+    self.section = "home"
+    self:Select("home")
 end
 
 function C:Open(key)

@@ -90,7 +90,7 @@ function F:Create()
 
     local function Cmd(arg)
         if not DB().enabled then
-            H:Print("los mapas están desactivados (Mapas y equipo > Mapas).")
+            H:Print("los mapas están desactivados (Mapas y misiones > Mapas de mazmorras).")
             return
         end
         F:Toggle(arg ~= "" and arg or nil)

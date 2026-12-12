@@ -1,4 +1,4 @@
-ForeverHUD v1.62.0 - WotLK 3.3.5a
+ForeverHUD v1.63.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -385,6 +385,28 @@ propulsores...). Se cambian solos al cambiarte el equipo.
 
 Arreglo en 1.60.1: las auras de ejemplo de la vista previa ya no quedan
 trabadas en pantalla al cerrar el modo mover o la configuracion.
+
+MENU DE CONFIGURACION NUEVO (1.63)
+Pensado para alguien que nunca jugo. Las opciones hacen lo mismo que
+antes y no se pierde nada de lo guardado: solo cambio donde esta cada
+pagina y como se llama.
+- A la izquierda hay un arbol como el de las Opciones de interfaz del
+  juego: las secciones en dorado con + y -, y abajo de la abierta sus
+  paginas. Otro clic en la seccion abierta la pliega.
+- Secciones: Inicio, Mi personaje, Combate, Grupo y banda, Pantalla,
+  Ventanas del juego, Mapas y misiones, Equipo, Utilidades y General.
+- El buscador quedo arriba del arbol.
+- Inicio: tres pasos para empezar (Modo mover; elegir que ves segun tu
+  rol, que solo prende cosas y no apaga ni borra nada; y Perfiles) y un
+  glosario corto con las palabras del juego.
+- "Mi clase" lleva el nombre de la clase que jugas (antes solo existia
+  la pagina del Picaro).
+- Nombres nuevos: Placas de nombre (antes Nameplates), Cuadros de
+  informacion (antes Tooltips), Avisos en pantalla (antes Alertas),
+  Curar con clics (antes Clics y alcance), Mejor equipo (BiS), etc.
+- Lo que sigue (proximas versiones): juntar las paginas partidas (auras,
+  casteo, marcos de banda), textos para el que no juega, interruptor de
+  opciones avanzadas y "Volver a lo recomendado" en cada pagina.
 
 EXPORTAR E IMPORTAR EL ARMADO (nuevo en 1.62, HUD > Exportar / importar)
 - "Generar texto" pone en el cuadro un texto con tu lista de auras, los

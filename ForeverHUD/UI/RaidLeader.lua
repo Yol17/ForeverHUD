@@ -599,7 +599,7 @@ local function Build()
         self:SetText("Pull " .. DB().pull)
     end, function()
         return "Cuenta regresiva en el chat (aviso de banda si sos líder o asistente): \"Pull en " .. DB().pull ..
-            " s\", 5, 4, 3, 2, 1, ¡Pull! Otro clic la cancela. Los segundos se cambian en Banda > Panel de líder."
+            " s\", 5, 4, 3, 2, 1, ¡Pull! Otro clic la cancela. Los segundos se cambian en Grupo y banda > Panel de líder."
     end, "lead")
     panel.pullBtn = pull
     panel.convert = SmallButton(body, bw, "Convertir a banda", function() ConvertToRaid() end,

@@ -599,7 +599,7 @@ end
 ---------------------------------------------------------------------------
 local function SoundButton(C, p, x, y, key)
     local b = C:Button(p, x, y, 150, "", function() end,
-        "Clic: siguiente sonido (y lo escuchás). Clic derecho: el anterior. Respeta la casilla de sonidos de General > General.")
+        "Clic: siguiente sonido (y lo escuchás). Clic derecho: el anterior. Respeta la casilla de sonidos de General > Opciones generales.")
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b.Refresh = function(self)
         local s = SOUND_BY_KEY[SoundFor(key)] or SOUNDS[1]

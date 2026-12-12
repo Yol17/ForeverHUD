@@ -1,0 +1,94 @@
+# Simulador de la ventana de configuracion (Config.lua) con todos los modulos.
+# Carga todo lo del .toc, abre cada pagina, avisa si algo se sale de la pagina
+# o si un nombre del arbol no entra, y dibuja PNG.
+#   python3 config.py [carpeta_salida] [CLASE ...]
+import os, sys, re
+_here = os.path.dirname(os.path.abspath(__file__))
+_src = open(os.path.join(_here, 'auras.py'), encoding='utf-8').read().split('\ndef ev(')[0]
+_src = _src.replace('it.sort(key=lambda v: (v.f.level,', 'it.sort(key=lambda v: ((v.f.level if isinstance(v.f.level, (int, float)) else 0),')
+_argv = sys.argv; sys.argv = [_argv[0], '/tmp/_cfg_tmp']
+os.chdir(_here)
+exec(_src)
+sys.argv = _argv
+OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/config'
+CLASSES_ = sys.argv[2:] or ['SHAMAN', 'ROGUE']
+os.makedirs(OUT, exist_ok=True)
+
+TOC = [ln.strip().replace('\\', '/') for ln in open(R + 'ForeverHUD/ForeverHUD.toc', encoding='utf-8')
+       if ln.strip().endswith('.lua') and not ln.startswith('#') and not ln.startswith('Libs')]
+
+def world(cls):
+    L = l.LuaRuntime(unpack_returned_tuples=True)
+    g = L.globals()
+    g.MEASURE = lambda t, s, w, sp: (float(max(font(s * 4).getlength(q) for q in clean(t).split('\n')) / 4 * 1.04), float(s * 1.1 * (clean(t).count('\n') + 1)))
+    L.execute('local m=MEASURE; MEASURE=function(...) local a,b=m(...); if type(a)=="userdata" then return a[0],a[1] end return a,b end')
+    L.execute(src('stub.lua')); L.execute(src('world.lua')); L.execute(src('auras_stub.lua'))
+    L.execute('CLASS = "%s"' % cls)
+    # Lo que falta en el WoW de mentira para cargar todos los modulos (solo para abrir la configuracion)
+    L.execute('''
+      WorldFrame = WorldFrame or CreateFrame("Frame"); WorldFrame.GetNumChildren = function() return 0 end
+      BankFrame = BankFrame or CreateFrame("Frame")
+      IsAddOnLoaded = IsAddOnLoaded or function() return false end
+      LoadAddOn = LoadAddOn or function() return false end
+      SetRaidTargetIconTexture = SetRaidTargetIconTexture or function() end
+      ChatFrame_AddMessageEventFilter = ChatFrame_AddMessageEventFilter or function() end
+      local T = Tick; Tick = function(...) local ok, e = pcall(T, ...); if not ok then TICKERR = TICKERR or {}; TICKERR[tostring(e)] = true end end
+    ''')
+    fails = []
+    for f in TOC:
+        ok = L.eval('function(s, n) local fn, e = loadstring(s, n); if not fn then return e end; local ok, e2 = pcall(fn); if not ok then return e2 end end')(src(R + 'ForeverHUD/' + f), f)
+        if ok: fails.append((f, ok))
+    L.execute('pcall(Event, "ADDON_LOADED", "ForeverHUD"); pcall(Event, "PLAYER_LOGIN"); pcall(Event, "PLAYER_ENTERING_WORLD"); for i=1,5 do pcall(Tick, 0.1) end')
+    return L, g, fails
+
+CHECK = r'''
+local C = ForeverHUD.Config
+local out = {}
+local win = ForeverHUDConfig
+local wl, wt, wr, wb = win:Rect()
+for _, e in ipairs(C.pages) do
+    local okSel, errSel = pcall(C.Select, C, e.key)
+    if not okSel then SELERR = SELERR or {}; SELERR[e.key] = tostring(errSel) end
+    for i = 1, 2 do Tick(0.05) end
+    local pl, pt, pr, pb = e.page:Rect()
+    for _, r in ipairs(ALL) do
+        local p, inPage = r.parent, false
+        while p do if p == e.page then inPage = true break end p = p.parent end
+        -- (el titulo de los deslizadores en el simulador queda anclado a la izquierda; en el juego va centrado)
+        if inPage and r:IsVisible() and not (r.parent and r.parent.kind == "Slider") then
+            local a, b, c, d = r:Rect()
+            if a and (c > wr - 6 or d > wb - 6) then
+                out[#out + 1] = e.key .. " :: " .. tostring(r.text or r.name or r.kind) .. string.format(" (%d,%d)-(%d,%d) ventana hasta (%d,%d)", a, b, c, d, wr, wb)
+            end
+        end
+    end
+    local tw = e.btn.text:GetStringWidth()
+    local avail = (e.btn:GetWidth() - 32)
+    if tw > avail then out[#out + 1] = "NOMBRE LARGO: " .. e.short .. string.format(" (%d de %d)", tw, avail) end
+end
+return out
+'''
+
+total = 0
+for cls in CLASSES_:
+    L, g, fails = world(cls)
+    for f, e in fails: print(f'[{cls}] no cargó {f}: {e}')
+    L.execute('ForeverHUD.Config:Build(); ForeverHUD.Config:Open(); for i=1,3 do Tick(0.1) end')
+    draw(L, g, f'{OUT}/{cls}_inicio.png', box=(300, 40, 1070, 740))
+    L.execute('ForeverHUD.Config:Select("auras"); for i=1,3 do Tick(0.1) end')
+    draw(L, g, f'{OUT}/{cls}_arbol_mi_personaje.png', box=(300, 40, 1070, 740))
+    L.execute('ForeverHUD.Config:Select("raidframes"); for i=1,3 do Tick(0.1) end')
+    draw(L, g, f'{OUT}/{cls}_arbol_banda.png', box=(300, 40, 1070, 740))
+    L.execute('ForeverHUDConfigSearch:SetText("aggro"); local f = ForeverHUDConfigSearch:GetScript("OnTextChanged"); if f then f(ForeverHUDConfigSearch) end; for i=1,2 do Tick(0.1) end')
+    draw(L, g, f'{OUT}/{cls}_buscar_aggro.png', box=(300, 40, 1070, 740))
+    L.execute('ForeverHUDConfigSearch:SetText(""); local f = ForeverHUDConfigSearch:GetScript("OnTextChanged"); if f then f(ForeverHUDConfigSearch) end')
+    probs = list(L.execute(CHECK).values())
+    for p in probs: print(f'[{cls}] {p}')
+    # Secciones sin paginas y paginas fuera del arbol
+    L.execute('''SECS = {} ; for _, tb in ipairs(ForeverHUD.Config.tabs) do SECS[#SECS+1] = tb.key .. "=" .. #ForeverHUD.Config:PagesIn(tb.key) end''')
+    print(f'[{cls}] páginas por sección:', ', '.join(L.eval('SECS').values()))
+    L.execute('ForeverHUD.Config:Select("home"); for i=1,2 do Tick(0.1) end')
+    errs = [p for p in L.eval('PRINTS').values() if 'ERROR' in str(p) and not ('en screen' in str(p) and 'GetLeft' in str(p))]
+    for e in errs: print(f'[{cls}] CHAT: {e}')
+    total += len(errs) + len([p for p in probs if p.startswith('NOMBRE')])
+print('TOTAL problemas:', total, '| PNG en', OUT)

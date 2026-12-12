@@ -170,7 +170,7 @@ function M:BuildRoguePage(C, p)
 
     C:Header(p, 0, y, "Barras de auras y cooldowns")
     y = y - 22
-    C:Text(p, 0, y, "Desde la v1.45 están en HUD > Rastreador de auras (la lista del Pícaro, con sus colores) y en HUD > Cooldowns.")
+    C:Text(p, 0, y, "Desde la v1.45 están en Mi personaje > Auras: qué vigilar (la lista del Pícaro, con sus colores) y en Mi personaje > Cooldowns (recargas).")
 end
 
 function M:ConfigPages()
