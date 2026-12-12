@@ -1,4 +1,4 @@
-ForeverHUD v1.53.0 - WotLK 3.3.5a
+ForeverHUD v1.54.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -261,6 +261,19 @@ auras y HUD > Grupos de auras, sin tocar codigo.
   Todas: Claridad (avisa al entrar), Estimular, Piel de corteza; en los
   marcos de banda Rejuvenecimiento, Recrecimiento, Flor de vida y
   Crecimiento salvaje; Tranquilidad y Renacer.
+- Guerrero (nuevo en 1.54), segun la rama:
+  Armas: Desgarrar (el tuyo) y Golpe mortal en tu objetivo, Gusto por
+  la sangre y Muerte subita (avisan al entrar); Abrumar brilla con Gusto
+  por la sangre; Filotormenta, Golpes arrolladores.
+  Furia: Oleada de sangre (Embate instantaneo, avisa), Deseo de muerte;
+  Sed de sangre, Torbellino.
+  Proteccion: Espada y escudo (avisa) y Embate con escudo brilla con el;
+  Atronar y Grito desmoralizador en tu objetivo (de cualquiera, avisan
+  si faltan), Bloquear con escudo, Muro de escudo, Ultimo recurso;
+  Revancha, Ola de choque, Provocar, Desarmar, Intervenir.
+  Todas: Hender armadura con sus stacks (de cualquiera), gritos de
+  batalla y de orden, Ira rabiosa, Imprudencia; Carga, Interceptar,
+  Zurrar, Represalia, Reflejo de hechizos, Grito intimidador y demas.
 - Las demas clases: el motor ya funciona (agregas tus auras a mano);
   su lista por defecto se va sumando de a una.
 

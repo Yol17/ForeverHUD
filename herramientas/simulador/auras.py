@@ -435,3 +435,32 @@ for sp in (2, 1):
     draw(L, g, f'{OUT}/druida_{nm}.png', box=(250, 300, 1100, 760))
     allerr += report(L, g, 'druida ' + nm)
 print('TOTAL errores (con druida):', len(allerr))
+
+# ----- Guerrero (v1.54) -----
+KNOWN_WARRIOR = ['Hender armadura', 'Desgarrar', 'Golpe mortal', 'Abrumar', 'Filotormenta', 'Golpes arrolladores', 'Embate con escudo', 'Revancha',
+    'Ola de choque', 'Último recurso', 'Bloquear con escudo', 'Provocar', 'Desarmar', 'Intervenir', 'Golpe de escudo', 'Muro de escudo', 'Cargar',
+    'Interceptar', 'Zurrar', 'Ira rabiosa', 'Represalia', 'Imprudencia', 'Reflejo de hechizos', 'Grito intimidador', 'Lanzamiento heroico',
+    'Atronar', 'Grito desmoralizador', 'Sed de sangre', 'Torbellino', 'Deseo de muerte']
+for sp in (3, 1):
+    L, g = new_world('WARRIOR')
+    L.execute('SPEC=%d' % sp)
+    L.execute('for _, n in ipairs({%s}) do KNOWN[n] = true end' % ','.join('"%s"' % k for k in KNOWN_WARRIOR))
+    if sp == 3:
+        L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; HOSTILE.target = true
+          AURAS.player = { { name = "Espada y escudo", dur = 5, exp = now + 4, caster = "player" }, { name = "Grito de orden", dur = 120, exp = now + 90, caster = "player" } }
+          AURAS.target = { { name = "Hender armadura", harm = true, count = 5, dur = 30, exp = now + 25, caster = "player" },
+                           { name = "Grito desmoralizador", harm = true, dur = 30, exp = now + 12, caster = "otro" } }''')
+    else:
+        L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; HOSTILE.target = true
+          AURAS.player = { { name = "Gusto por la sangre", dur = 9, exp = now + 7, caster = "player" } }
+          AURAS.target = { { name = "Desgarrar", harm = true, dur = 15, exp = now + 8, caster = "player" }, { name = "Golpe mortal", harm = true, dur = 10, exp = now + 6, caster = "player" } }''')
+    ev(L, 'SPELLS_CHANGED'); ev(L, 'PLAYER_TALENT_UPDATE'); ev(L, 'PLAYER_TARGET_CHANGED'); ev(L, 'UNIT_AURA', 'player'); tick(L, 8)
+    nm = {1: 'armas', 3: 'proteccion'}[sp]
+    items = lambda k: [L.eval('ForeverHUD.Auras.groups["%s"].items[%d].name' % (k, i + 1)) for i in range(L.eval('#ForeverHUD.Auras.groups["%s"].items' % k))]
+    glow = lambda n: L.eval('(function() for _,b in ipairs(ForeverHUD.Auras.activeCDs) do if b.spell=="%s" then return b.glow:IsShown() end end end)()' % n)
+    print(f'----- guerrero {nm} | aviso:', clean(L.eval('ForeverHUD.Auras.warnText') or ''))
+    print('   debajo:', items('under'), '| procs:', items('procs'), '| buffs:', items('buffs'), '| cooldowns:', L.eval('#ForeverHUD.Auras.activeCDs'),
+          '| brilla:', glow('Embate con escudo') if sp == 3 else glow('Abrumar'))
+    draw(L, g, f'{OUT}/guerrero_{nm}.png', box=(250, 300, 1100, 760))
+    allerr += report(L, g, 'guerrero ' + nm)
+print('TOTAL errores (con guerrero):', len(allerr))

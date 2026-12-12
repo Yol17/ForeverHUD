@@ -274,5 +274,63 @@ D.DRUID = {
     },
 }
 
+---------------------------------------------------------------------------
+-- Guerrero (1 = Armas, 2 = Furia, 3 = Protección)
+---------------------------------------------------------------------------
+D.WARRIOR = {
+    auras = {
+        -- Todas las ramas
+        { id = 7386,  unit = "target", harm = true, group = "under", color = { 0.70, 0.55, 0.45 } },            -- Hender armadura (stacks, de cualquiera)
+        { id = 6673,  unit = "player", group = "buffs" },                                                       -- Grito de batalla
+        { id = 469,   unit = "player", group = "buffs" },                                                       -- Grito de orden
+        { id = 18499, unit = "player", group = "buffs" },                                                       -- Ira rabiosa
+        { id = 1719,  unit = "player", group = "buffs" },                                                       -- Imprudencia
+        -- Armas
+        { id = 772,   unit = "target", harm = true, mine = true, group = "under", color = { 0.85, 0.15, 0.15 }, spec = 1 }, -- Desgarrar
+        { id = 12294, unit = "target", harm = true, group = "under", color = { 0.60, 0.20, 0.20 }, spec = 1 },  -- Golpe mortal (curación reducida)
+        { id = 60503, unit = "player", group = "procs", spec = 1, warn = { proc = true } },                    -- Gusto por la sangre
+        { id = 52437, unit = "player", group = "procs", spec = 1, warn = { proc = true } },                    -- Muerte súbita
+        -- Furia
+        { id = 46916, unit = "player", group = "procs", spec = 2, warn = { proc = true } },                    -- Oleada de sangre (Embate instantáneo)
+        { id = 12292, unit = "player", group = "buffs", spec = 2 },                                             -- Deseo de muerte
+        -- Protección
+        { id = 50227, unit = "player", group = "procs", spec = 3, warn = { proc = true } },                    -- Espada y escudo
+        { id = 6343,  unit = "target", harm = true, group = "under", color = { 0.40, 0.55, 0.85 }, spec = 3, warn = { missing = true } }, -- Atronador (de cualquiera)
+        { id = 1160,  unit = "target", harm = true, group = "under", color = { 0.55, 0.40, 0.70 }, spec = 3, warn = { missing = true } }, -- Grito desmoralizador (de cualquiera)
+        { id = 2565,  unit = "player", group = "buffs", spec = 3 },                                             -- Bloquear con escudo
+        { id = 871,   unit = "player", group = "buffs", spec = 3 },                                             -- Muro de escudo
+        { id = 12975, unit = "player", group = "buffs", spec = 3 },                                             -- Último recurso
+    },
+    cooldowns = {
+        { id = 12294, spec = 1 },   -- Golpe mortal
+        { id = 7384,  spec = 1, glow = { id = 60503, unit = "player" } }, -- Abrumar (brilla con Gusto por la sangre)
+        { id = 46924, spec = 1 },   -- Filotormenta
+        { id = 12328, spec = 1 },   -- Golpes arrolladores
+        { id = 23881, spec = 2 },   -- Sed de sangre
+        { id = 1680,  spec = 2 },   -- Torbellino
+        { id = 12292, spec = 2 },   -- Deseo de muerte
+        { id = 23922, spec = 3, glow = { id = 50227, unit = "player" } }, -- Embate con escudo (brilla con Espada y escudo)
+        { id = 6572,  spec = 3 },   -- Revancha
+        { id = 46968, spec = 3 },   -- Onda de choque
+        { id = 12975, spec = 3 },   -- Último recurso
+        { id = 2565,  spec = 3 },   -- Bloquear con escudo
+        { id = 355,   spec = 3 },   -- Provocar
+        { id = 676,   spec = 3 },   -- Desarmar
+        { id = 3411,  spec = 3 },   -- Intervenir
+        { id = 72,    spec = 3 },   -- Golpe de escudo
+        871,                        -- Muro de escudo
+        100,                        -- Carga
+        20252,                      -- Interceptar
+        6552,                       -- Zurrar
+        18499,                      -- Ira rabiosa
+        20230,                      -- Represalia
+        1719,                       -- Imprudencia
+        23920,                      -- Reflejo de hechizos
+        5246,                       -- Grito intimidador
+        57755,                      -- Lanzamiento heroico
+        55694,                      -- Regeneración enfurecida
+    },
+}
+
 -- Las demas clases van a sumar su apartado aca. Mientras tanto el motor
 -- funciona igual: cada uno puede agregar sus auras desde HUD > Auras.

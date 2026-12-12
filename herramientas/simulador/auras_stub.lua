@@ -62,9 +62,17 @@ GetNumRaidMembers = function() return 0 end
 GetNumPartyMembers = function() return PARTY or 0 end
 GetActiveTalentGroup = function() return ACTIVEGRP or 1 end
 SPEC = 1
-TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" }, DRUID = { "Equilibrio", "Combate feral", "Restauración" } }
+TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" }, DRUID = { "Equilibrio", "Combate feral", "Restauración" }, WARRIOR = { "Armas", "Furia", "Protección" } }
 GetTalentTabInfo = function(i) return TREES[CLASS][i], "x", (i == SPEC) and 51 or 10 end
 SPELLS = {
+  [7386] = "Hender armadura", [6673] = "Grito de batalla", [469] = "Grito de orden", [18499] = "Ira rabiosa", [1719] = "Imprudencia",
+  [772] = "Desgarrar", [12294] = "Golpe mortal", [60503] = "Gusto por la sangre", [52437] = "Muerte súbita", [46916] = "¡Embate!",
+  [12292] = "Deseo de muerte", [50227] = "Espada y escudo", [6343] = "Atronar", [1160] = "Grito desmoralizador", [2565] = "Bloquear con escudo",
+  [871] = "Muro de escudo", [12975] = "Último recurso", [7384] = "Abrumar", [46924] = "Filotormenta", [12328] = "Golpes arrolladores",
+  [23881] = "Sed de sangre", [1680] = "Torbellino", [23922] = "Embate con escudo", [6572] = "Revancha", [46968] = "Ola de choque",
+  [355] = "Provocar", [676] = "Desarmar", [3411] = "Intervenir", [72] = "Golpe de escudo", [100] = "Cargar", [20252] = "Interceptar",
+  [6552] = "Zurrar", [20230] = "Represalia", [23920] = "Reflejo de hechizos", [5246] = "Grito intimidador", [57755] = "Lanzamiento heroico",
+  [55694] = "Regeneración enfurecida",
   [16870] = "Claridad", [29166] = "Estimular", [22812] = "Piel de corteza", [770] = "Fuego feérico", [16857] = "Fuego feérico (feral)",
   [774] = "Rejuvenecimiento", [8936] = "Recrecimiento", [33763] = "Flor de vida", [48438] = "Crecimiento salvaje", [8921] = "Fuego lunar",
   [5570] = "Enjambre de insectos", [48517] = "Eclipse (solar)", [48518] = "Eclipse (lunar)", [24858] = "Forma de lechúcico lunar",
