@@ -403,3 +403,35 @@ for sp in (1, 3):
     draw(L, g, f'{OUT}/paladin_{nm}.png', box=(250, 300, 1100, 760))
     allerr += report(L, g, 'paladín ' + nm)
 print('TOTAL errores (con paladín):', len(allerr))
+
+# ----- Druida (v1.53) -----
+KNOWN_DRUID = ['Estimular', 'Piel de corteza', 'Fuego feérico', 'Fuego feérico (feral)', 'Fuego lunar', 'Enjambre de insectos', 'Forma de lechúcico lunar',
+    'Rugido salvaje', 'Destripar', 'Arañazo', 'Destrozar (felino)', 'Destrozar (oso)', 'Lacerar', 'Furia del tigre', 'Rabiar', 'Instintos de supervivencia',
+    'Lluvia de estrellas', 'Tifón', 'Fuerza de la naturaleza', 'Enfurecer', 'Carga feral: felino', 'Carga feral: oso', 'Tranquilidad', 'Renacer',
+    'Rejuvenecimiento', 'Recrecimiento', 'Flor de vida']
+for sp in (2, 1):
+    L, g = new_world('DRUID')
+    L.execute('SPEC=%d' % sp)
+    L.execute('for _, n in ipairs({%s}) do KNOWN[n] = true end' % ','.join('"%s"' % k for k in KNOWN_DRUID))
+    if sp == 2:
+        L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; HOSTILE.target = true; FORMID = 1; CP = 0
+          AURAS.player = { { name = "Rugido salvaje", dur = 34, exp = now + 21, caster = "player" }, { name = "Claridad", dur = 15, exp = now + 10, caster = "player" } }
+          AURAS.target = { { name = "Destripar", harm = true, dur = 16, exp = now + 9, caster = "player" }, { name = "Destrozar (oso)", harm = true, dur = 60, exp = now + 40, caster = "otro" },
+                           { name = "Fuego feérico (feral)", harm = true, dur = 300, exp = now + 200, caster = "otro" } }''')
+    else:
+        L.execute('''local now = GetTime(); COMBAT = true; UNITS.target = true; HOSTILE.target = true
+          AURAS.player = { { name = "Eclipse (lunar)", dur = 15, exp = now + 11, caster = "player" } }
+          AURAS.target = { { name = "Fuego lunar", harm = true, dur = 15, exp = now + 6, caster = "player" }, { name = "Enjambre de insectos", harm = true, dur = 14, exp = now + 12, caster = "player" } }''')
+    ev(L, 'SPELLS_CHANGED'); ev(L, 'PLAYER_TALENT_UPDATE'); ev(L, 'PLAYER_TARGET_CHANGED'); ev(L, 'UNIT_AURA', 'player'); ev(L, 'UPDATE_SHAPESHIFT_FORM'); tick(L, 8)
+    nm = {1: 'equilibrio', 2: 'feral'}[sp]
+    items = lambda k: [L.eval('ForeverHUD.Auras.groups["%s"].items[%d].name' % (k, i + 1)) for i in range(L.eval('#ForeverHUD.Auras.groups["%s"].items' % k))]
+    print(f'----- druida {nm} | aviso:', clean(L.eval('ForeverHUD.Auras.warnText') or ''), '| contador:', items('counter'), L.eval('ForeverHUD.Auras.groups.counter.items[1] and ForeverHUD.Auras.groups.counter.items[1].count'))
+    print('   debajo:', items('under'), '| procs:', items('procs'), '| buffs:', items('buffs'), '| cooldowns:', L.eval('#ForeverHUD.Auras.activeCDs'))
+    if sp == 2:
+        L.execute('CP = 5; Event("UNIT_COMBO_POINTS", "player"); for i=1,3 do Tick(0.1) end')
+        print('   con 5 combos:', L.eval('ForeverHUD.Auras.groups.counter.items[1].count'))
+        L.execute('CP = 0; FORMID = 5; Event("UPDATE_SHAPESHIFT_FORM"); for i=1,3 do Tick(0.1) end')
+        print('   en forma de oso sin combos:', items('counter'))
+    draw(L, g, f'{OUT}/druida_{nm}.png', box=(250, 300, 1100, 760))
+    allerr += report(L, g, 'druida ' + nm)
+print('TOTAL errores (con druida):', len(allerr))

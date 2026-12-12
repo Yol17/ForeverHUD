@@ -62,9 +62,16 @@ GetNumRaidMembers = function() return 0 end
 GetNumPartyMembers = function() return PARTY or 0 end
 GetActiveTalentGroup = function() return ACTIVEGRP or 1 end
 SPEC = 1
-TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" } }
+TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" }, PALADIN = { "Sagrado", "Protección", "Reprensión" }, DRUID = { "Equilibrio", "Combate feral", "Restauración" } }
 GetTalentTabInfo = function(i) return TREES[CLASS][i], "x", (i == SPEC) and 51 or 10 end
 SPELLS = {
+  [16870] = "Claridad", [29166] = "Estimular", [22812] = "Piel de corteza", [770] = "Fuego feérico", [16857] = "Fuego feérico (feral)",
+  [774] = "Rejuvenecimiento", [8936] = "Recrecimiento", [33763] = "Flor de vida", [48438] = "Crecimiento salvaje", [8921] = "Fuego lunar",
+  [5570] = "Enjambre de insectos", [48517] = "Eclipse (solar)", [48518] = "Eclipse (lunar)", [24858] = "Forma de lechúcico lunar",
+  [52610] = "Rugido salvaje", [1079] = "Destripar", [1822] = "Arañazo", [33876] = "Destrozar (felino)", [33878] = "Destrozar (oso)",
+  [33745] = "Lacerar", [50213] = "Furia del tigre", [50334] = "Rabiar", [61336] = "Instintos de supervivencia", [33891] = "Árbol de vida",
+  [48505] = "Lluvia de estrellas", [50516] = "Tifón", [33831] = "Fuerza de la naturaleza", [5229] = "Enfurecer", [49376] = "Carga feral: felino",
+  [16979] = "Carga feral: oso", [17116] = "Presteza de la naturaleza", [18562] = "Alivio presto", [740] = "Tranquilidad", [20484] = "Renacer",
   [53601] = "Escudo sacro", [25771] = "Abstención", [20186] = "Juicio de sabiduría", [20185] = "Juicio de luz", [54428] = "Súplica divina",
   [31884] = "Cólera vengativa", [53563] = "Señal de la Luz", [54149] = "Infusión de Luz", [31842] = "Iluminación divina", [20216] = "Favor divino",
   [20925] = "Escudo Sagrado", [25780] = "Furia recta", [498] = "Protección divina", [59578] = "El arte de la guerra", [20473] = "Choque sagrado",
@@ -147,3 +154,5 @@ GetCursorPosition = function() return CURX or 0, CURY or 0 end
 IsMouseButtonDown = function() return MOUSEDOWN end
 GameTooltip = GameTooltip or Make("Frame", "GameTooltip", UIParent)
 ClearOverrideBindings = function() end; SetOverrideBindingClick = function() end
+
+GetShapeshiftFormID = function() return FORMID end

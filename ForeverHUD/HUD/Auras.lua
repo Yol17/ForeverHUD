@@ -187,6 +187,7 @@ function A:BuildEntries()
             e.name = n or e.name
             e.icon = ic or e.icon
         end
+        if e.type == "combo" and not e.name then e.name = "Puntos de combo" end
         if e.off == false then e.off = nil end
         if not e.off and e.name and SpecOK(e.spec, self.spec) then act[#act + 1] = e end
     end
@@ -570,7 +571,7 @@ function A:Scan()
     for _, e in ipairs(self.entries) do
         local on, icon, count, dur, exp, who
         local u = e.unit or "player"
-        if e.group == "none" or e.type == "cd" then
+        if e.group == "none" or e.type == "cd" or e.type == "combo" then
             -- solo para los marcos de banda, o un cooldown (se mira al armar los grupos)
         elseif u == "group" then
             for _, gu in ipairs(GroupUnits()) do
@@ -733,6 +734,20 @@ end
 
 -- (v1.50) Condiciones: que se ve de cada aura (o cooldown) ahora mismo
 function A:ItemFor(e, now)
+    if e.type == "combo" then
+        -- (v1.53) combos sobre tu objetivo (druida en forma felina): se ven con combos o en forma felina
+        local n = (GetComboPoints and GetComboPoints("player", "target")) or 0
+        local cat = GetShapeshiftFormID and GetShapeshiftFormID() == 1
+        if n >= (e.max or 5) then
+            if e.warnFull and not e.fullFired and self.ready then Fire("aproc", "¡" .. (e.name or "Combos") .. " x" .. n .. "!", e.key) end
+            e.fullFired = true
+        else
+            e.fullFired = nil
+        end
+        if n == 0 and not cat then return nil end
+        return { name = e.name or "Combos", icon = e.icon, count = n, dur = 0, exp = 0, color = e.color,
+            max = e.max or 5, entry = e, order = e.index }
+    end
     if e.type == "cd" then
         if not Known(e.name) then return nil end
         local start, dur, enabled = GetSpellCooldown(e.name)
@@ -1528,6 +1543,7 @@ function A:Create()
         "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "SPELLS_CHANGED", "PLAYER_LEVEL_UP",
         "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED",
         "UNIT_INVENTORY_CHANGED", "BAG_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_UNGHOST",
+        "UNIT_COMBO_POINTS", "UPDATE_SHAPESHIFT_FORM",
     }) do
         ev:RegisterEvent(e)
     end

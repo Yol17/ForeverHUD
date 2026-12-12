@@ -1,4 +1,4 @@
-ForeverHUD v1.52.0 - WotLK 3.3.5a
+ForeverHUD v1.53.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -246,6 +246,21 @@ auras y HUD > Grupos de auras, sin tocar codigo.
   y en los marcos de banda, Suplica divina, Colera vengativa; cooldowns
   Juicio, Consagracion, Martillo de justicia, Escudo divino, Imposicion
   de manos, Proteccion divina y las manos.
+- Druida (nuevo en 1.53), segun la rama:
+  Equilibrio: Fuego lunar y Enjambre de insectos en tu objetivo (solo
+  los tuyos), Fuego feerico, Eclipse solar y lunar (avisa al entrar),
+  Forma de lechucico lunar (en gris y avisa si falta); Lluvia de
+  estrellas, Tifon, Fuerza de la naturaleza.
+  Combate feral: puntos de combo como los del Picaro (en forma felina o
+  con combos), Rugido salvaje, Destripar y Arañazo (los tuyos),
+  Destrozar y Fuego feerico (de cualquiera), Lacerar (stacks), Furia del
+  tigre, Rabiar, Instintos de supervivencia; Enfurecer y las cargas.
+  Restauracion: Flor de vida (stacks), Rejuvenecimiento y Recrecimiento
+  en tu objetivo, Arbol de vida (en gris si falta); Presteza de la
+  naturaleza, Alivio presto, Crecimiento salvaje.
+  Todas: Claridad (avisa al entrar), Estimular, Piel de corteza; en los
+  marcos de banda Rejuvenecimiento, Recrecimiento, Flor de vida y
+  Crecimiento salvaje; Tranquilidad y Renacer.
 - Las demas clases: el motor ya funciona (agregas tus auras a mano);
   su lista por defecto se va sumando de a una.
 

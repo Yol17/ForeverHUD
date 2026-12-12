@@ -117,10 +117,6 @@ D.SHAMAN = {
 }
 
 ---------------------------------------------------------------------------
--- Sanadores: por ahora solo las auras de los marcos de banda (las que antes
--- estaban fijas en UI\RaidFrames.lua). Su lista completa llega con su apartado.
----------------------------------------------------------------------------
----------------------------------------------------------------------------
 -- Sacerdote (1 = Disciplina, 2 = Sagrado, 3 = Sombras)
 ---------------------------------------------------------------------------
 D.PRIEST = {
@@ -219,12 +215,62 @@ D.PALADIN = {
         6940,                       -- Mano de sacrificio
     },
 }
+---------------------------------------------------------------------------
+-- Druida (1 = Equilibrio, 2 = Combate feral, 3 = Restauración)
+---------------------------------------------------------------------------
 D.DRUID = {
     auras = {
-        { id = 774,   unit = "group", mine = true, group = "none", band = true },               -- Rejuvenecimiento
-        { id = 8936,  unit = "group", mine = true, group = "none", band = true },               -- Recrecimiento
-        { id = 33763, unit = "group", mine = true, group = "none", band = true },               -- Flor de vida
-        { id = 48438, unit = "group", mine = true, group = "none", band = true },               -- Crecimiento salvaje
+        -- Todas las ramas
+        { id = 16870, unit = "player", group = "procs", warn = { proc = true } },                              -- Claridad (Presagio de claridad)
+        { id = 29166, unit = "player", group = "buffs" },                                                      -- Estimular (de cualquiera)
+        { id = 22812, unit = "player", group = "buffs" },                                                      -- Piel de corteza
+        { id = 770,   unit = "target", harm = true, group = "under", color = { 0.85, 0.45, 0.95 }, spec = 1 },  -- Fuego feérico (de cualquiera)
+        { id = 16857, unit = "target", harm = true, group = "under", color = { 0.85, 0.45, 0.95 }, spec = 2 },  -- Fuego feérico (feral)
+        -- Marcos de banda (sanación)
+        { id = 774,   unit = "group", mine = true, group = "none", band = true },                              -- Rejuvenecimiento
+        { id = 8936,  unit = "group", mine = true, group = "none", band = true },                              -- Recrecimiento
+        { id = 33763, unit = "group", mine = true, group = "none", band = true },                              -- Flor de vida (stacks)
+        { id = 48438, unit = "group", mine = true, group = "none", band = true },                              -- Crecimiento salvaje
+        -- Equilibrio
+        { id = 8921,  unit = "target", harm = true, mine = true, group = "under", color = { 0.45, 0.65, 1.00 }, spec = 1 }, -- Fuego lunar
+        { id = 5570,  unit = "target", harm = true, mine = true, group = "under", color = { 0.45, 0.85, 0.35 }, spec = 1 }, -- Enjambre de insectos
+        { id = 48517, unit = "player", group = "procs", spec = 1, warn = { proc = true } },                   -- Eclipse (solar)
+        { id = 48518, unit = "player", group = "procs", spec = 1, warn = { proc = true } },                   -- Eclipse (lunar)
+        { id = 24858, unit = "player", group = "buffs", spec = 1, show = "missing", warn = { missing = true } }, -- Forma de lechúcico lunar (si falta)
+        -- Combate feral
+        { key = "combo", type = "combo", group = "counter", spec = 2, max = 5, color = { 1.00, 0.80, 0.20 } }, -- Puntos de combo (forma felina)
+        { id = 52610, unit = "player", group = "under", color = { 1.00, 0.75, 0.15 }, spec = 2 },             -- Rugido salvaje
+        { id = 1079,  unit = "target", harm = true, mine = true, group = "under", color = { 0.85, 0.15, 0.15 }, spec = 2 }, -- Destripar
+        { id = 1822,  unit = "target", harm = true, mine = true, group = "under", color = { 0.90, 0.40, 0.20 }, spec = 2 }, -- Arañazo
+        { id = 33876, unit = "target", harm = true, group = "under", color = { 0.75, 0.30, 0.30 }, spec = 2 },  -- Destrozar (felino) (de cualquiera)
+        { id = 33878, unit = "target", harm = true, group = "under", color = { 0.75, 0.30, 0.30 }, spec = 2 },  -- Destrozar (oso) (de cualquiera)
+        { id = 33745, unit = "target", harm = true, mine = true, group = "under", color = { 0.70, 0.20, 0.20 }, spec = 2 }, -- Lacerar (stacks)
+        { id = 50213, unit = "player", group = "buffs", spec = 2 },                                            -- Furia del tigre
+        { id = 50334, unit = "player", group = "buffs", spec = 2 },                                            -- Rabiar
+        { id = 61336, unit = "player", group = "buffs", spec = 2 },                                            -- Instintos de supervivencia
+        -- Restauración
+        { id = 33763, key = "33763t", unit = "target", mine = true, group = "under", color = { 0.45, 0.90, 0.40 }, spec = 3 }, -- Flor de vida en tu objetivo
+        { id = 774,   key = "774t", unit = "target", mine = true, group = "under", color = { 0.85, 0.45, 0.85 }, spec = 3 },   -- Rejuvenecimiento en tu objetivo
+        { id = 8936,  key = "8936t", unit = "target", mine = true, group = "under", color = { 0.40, 0.80, 0.55 }, spec = 3 },  -- Recrecimiento en tu objetivo
+        { id = 33891, unit = "player", group = "buffs", spec = 3, show = "missing" },                         -- Árbol de vida (se ve si falta)
+    },
+    cooldowns = {
+        { id = 48505, spec = 1 },   -- Lluvia de estrellas
+        { id = 50516, spec = 1 },   -- Tifón
+        { id = 33831, spec = 1 },   -- Fuerza de la naturaleza
+        { id = 50213, spec = 2 },   -- Furia del tigre
+        { id = 50334, spec = 2 },   -- Rabiar
+        { id = 61336, spec = 2 },   -- Instintos de supervivencia
+        { id = 5229,  spec = 2 },   -- Enfurecer
+        { id = 49376, spec = 2 },   -- Carga feral (felino)
+        { id = 16979, spec = 2 },   -- Carga feral (oso)
+        { id = 17116, spec = 3 },   -- Presteza de la naturaleza
+        { id = 18562, spec = 3 },   -- Alivio presto
+        { id = 48438, spec = 3 },   -- Crecimiento salvaje
+        740,                        -- Tranquilidad
+        20484,                      -- Renacer
+        29166,                      -- Estimular
+        22812,                      -- Piel de corteza
     },
 }
 

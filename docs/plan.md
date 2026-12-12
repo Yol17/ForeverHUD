@@ -171,7 +171,7 @@ El usuario preguntó "¿qué le falta?" y pidió ordenarlo y empezar. Orden acor
 2. **Armado por spec** (v1.48.0, hecho): ubicaciones y grupos propios para cada juego de talentos, que cambian solos.
 3. **Una sola lista** (v1.49.0, hecho): la página Procs de Alertas y los marcos de banda leen del rastreador.
 4. **Condiciones por aura** (v1.50.0, hecho): stacks mínimos o máximos, tiempo restante, cooldown "solo cuando está listo".
-5. Las otras 8 clases, una por versión, en este orden: Sacerdote (v1.51.0, hecho), Paladín (v1.52.0, hecho), Druida, Guerrero, Caballero de la Muerte, Cazador, Mago, Brujo.
+5. Las otras 8 clases, una por versión, en este orden: Sacerdote (v1.51.0, hecho), Paladín (v1.52.0, hecho), Druida (v1.53.0, hecho), Guerrero, Caballero de la Muerte, Cazador, Mago, Brujo.
 6. Debuffs de banda que faltan en el jefe (pantalla nueva: maquetas antes).
 7. Cooldowns internos de abalorios y encantamientos.
 8. Exportar e importar el armado como texto.
@@ -210,6 +210,12 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 
 - `HUD/Clases.lua`, `D.PALADIN`: Sagrado (Señal de la Luz en el grupo con aviso si falta y en los marcos, Infusión de Luz, Iluminación divina, Favor divino), Protección (Escudo Sagrado con aviso, Furia recta con `show = "missing"`, Protección divina), Reprensión (El arte de la guerra con aviso; Exorcismo brilla con `glow = { id = 59578, unit = "player" }`) y en todas Escudo sacro en el grupo, juicios en el objetivo (de cualquiera), Abstención en vos (`25771p`) y en los marcos, Súplica divina y Cólera vengativa. 23 cooldowns por rama.
 - No se agregó el sello activo: son seis buffs distintos y el motor avisa de a una aura; queda para los recordatorios.
+
+### Etapa 11, paso 9: Druida (v1.53.0, 12/12/2026)
+
+- Motor: tipo nuevo `type = "combo"` (puntos de combo sobre el objetivo, `GetComboPoints("player", "target")`); se ve en forma felina (`GetShapeshiftFormID() == 1`) o con combos, se rearma con `UNIT_COMBO_POINTS` y `UPDATE_SHAPESHIFT_FORM`, y avisa al llegar a 5 si tiene `warnFull`. Sirve para cualquier clase (el Pícaro sigue con los combos de su módulo).
+- `HUD/Clases.lua`, `D.DRUID`: Equilibrio (Fuego lunar e Enjambre propios, Fuego feérico, Eclipses con aviso, Forma de lechúcico lunar si falta), Combate feral (combos, Rugido salvaje, Destripar y Arañazo propios, Destrozar felino/oso y Fuego feérico feral de cualquiera, Lacerar, Furia del tigre, Rabiar, Instintos), Restauración (Flor de vida, Rejuvenecimiento y Recrecimiento en el objetivo, Árbol de vida si falta) y en todas Claridad, Estimular, Piel de corteza y las cuatro auras de banda de antes. 16 cooldowns.
+- No se agregó el maná en forma de oso o gato ni la recarga interna del Eclipse.
 
 ## 3. Combate
 
