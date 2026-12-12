@@ -60,7 +60,7 @@ UnitIsUnit = function(a, b) return a == b end
 GetComboPoints = function() return CP or 0 end
 GetNumRaidMembers = function() return 0 end
 GetNumPartyMembers = function() return PARTY or 0 end
-GetActiveTalentGroup = function() return 1 end
+GetActiveTalentGroup = function() return ACTIVEGRP or 1 end
 SPEC = 1
 TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" } }
 GetTalentTabInfo = function(i) return TREES[CLASS][i], "x", (i == SPEC) and 51 or 10 end

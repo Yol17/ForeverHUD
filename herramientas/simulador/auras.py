@@ -20,7 +20,7 @@ src = lambda p: open(p, encoding='utf-8').read()
 def new_world(cls):
     L = l.LuaRuntime(unpack_returned_tuples=True)
     g = L.globals()
-    g.MEASURE = lambda t, s, w, sp: (float(font(s * 4).getlength(clean(t)) / 4 * 1.04), float(s * 1.1))
+    g.MEASURE = lambda t, s, w, sp: (float(max(font(s * 4).getlength(q) for q in clean(t).split('\n')) / 4 * 1.04), float(s * 1.1 * (clean(t).count('\n') + 1)))
     L.execute('local m=MEASURE; MEASURE=function(...) local a,b=m(...); if type(a)=="userdata" then return a[0],a[1] end return a,b end')
     L.execute(src('stub.lua')); L.execute(src('world.lua'))
     L.execute(src('auras_stub.lua'))
@@ -82,12 +82,15 @@ def draw(L, g, path, box=(330, 300, 1040, 760), S=1.6):
             sz = (f.size or 12) * v.es * S
             txt = clean(f.text)
             if f.w and f.w > 0:
-                words, lines, cur = txt.split(' '), [], ''
-                for w_ in words:
-                    n = (cur + ' ' + w_) if cur else w_
-                    if font(sz).getlength(n) > f.w * S * v.es and cur: lines.append(cur); cur = w_
-                    else: cur = n
-                lines.append(cur); txt = '\n'.join(lines)
+                lines = []
+                for para in txt.split('\n'):
+                    cur = ''
+                    for w_ in para.split(' '):
+                        n = (cur + ' ' + w_) if cur else w_
+                        if font(sz).getlength(n) > f.w * S * v.es and cur: lines.append(cur); cur = w_
+                        else: cur = n
+                    lines.append(cur)
+                txt = '\n'.join(lines)
             d.multiline_text((x0, y0 - sz * 0.1), txt, font=font(sz), fill=col, stroke_width=1 if f.outline else 0, stroke_fill=(0, 0, 0))
     img.crop([int(q * S) for q in box]).save(path)
     return path
@@ -267,3 +270,20 @@ for cls, setup in (('SHAMAN', 2), ('ROGUE', None)):
     print('   fuera del modo mover:', L.eval('#ForeverHUD.Auras.groups.under.items'))
     allerr += report(L, g, 'vista previa ' + cls)
 print('TOTAL errores (con vista previa):', len(allerr))
+
+# ----- Armado por talentos (v1.48) -----
+L, g = shaman(2)
+L.execute('''local A = ForeverHUD.Auras; local L = ForeverHUD.db.specLayouts
+  L.enabled = true; L.current = 1
+  ForeverHUD.db.aura.groups.under.form = "icons"; ForeverHUD.db.cdSize = 30; ForeverHUD:ApplyAll()''')
+L.execute('ACTIVEGRP = 2; Event("ACTIVE_TALENT_GROUP_CHANGED", 2, 1); for i=1,3 do Tick(0.1) end')
+print('talentos 2 (sin armado propio):', L.eval('ForeverHUD.db.aura.groups.under.form'), L.eval('ForeverHUD.db.cdSize'))
+L.execute('ForeverHUD.db.aura.groups.under.form = "bars"; ForeverHUD.db.aura.groups.under.barW = 300; ForeverHUD.db.cdSize = 18; ForeverHUD:ApplyAll()')
+L.execute('ACTIVEGRP = 1; Event("ACTIVE_TALENT_GROUP_CHANGED", 1, 2); for i=1,3 do Tick(0.1) end')
+print('vuelta a talentos 1:', L.eval('ForeverHUD.db.aura.groups.under.form'), L.eval('ForeverHUD.db.aura.groups.under.barW'), L.eval('ForeverHUD.db.cdSize'))
+L.execute('ACTIVEGRP = 2; Event("ACTIVE_TALENT_GROUP_CHANGED", 2, 1); for i=1,3 do Tick(0.1) end')
+print('otra vez talentos 2:', L.eval('ForeverHUD.db.aura.groups.under.form'), L.eval('ForeverHUD.db.aura.groups.under.barW'), L.eval('ForeverHUD.db.cdSize'))
+L.execute('ForeverHUD.Config:Build(); ForeverHUD.Config:Open("auraspec"); for i=1,3 do Tick(0.1) end')
+draw(L, g, f'{OUT}/config_talentos.png', box=(330, 30, 1040, 720))
+allerr += report(L, g, 'talentos')
+print('TOTAL errores (con talentos):', len(allerr))

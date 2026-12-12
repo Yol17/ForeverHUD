@@ -27,6 +27,16 @@ H.defaults.aura = {
     previewCfg = true,  -- (v1.47) vista previa con las paginas de auras abiertas
 }
 
+-- (v1.48) Un armado para cada juego de talentos (principales y secundarios)
+H.defaults.specLayouts = {
+    enabled = false,
+    auras = true,       -- lista de auras y grupos (con sus lugares)
+    cds = true,         -- fila de cooldowns
+    pos = false,        -- posiciones de todo lo de la pantalla (ForeverHUD y Blizzard)
+    current = nil,      -- juego de talentos que esta cargado ahora (1 o 2)
+    saved = {},         -- [1] / [2] = armado guardado
+}
+
 ---------------------------------------------------------------------------
 -- Grupos que trae el addon (cada uno se puede cambiar entero)
 ---------------------------------------------------------------------------
@@ -1232,6 +1242,102 @@ function A:DetectSpec()
 end
 
 ---------------------------------------------------------------------------
+-- (v1.48) Armado por talentos: al cambiar de talentos (doble talento) se
+-- guarda el armado actual y se carga el de los otros talentos.
+---------------------------------------------------------------------------
+local CD_KEYS = { "cds", "cdSize", "cdOneRow", "cdDetached", "cdHidden" }
+local AURA_KEYS = { "groups", "order", "over", "custom", "nextId" }
+
+local function ActiveGroup() return GetActiveTalentGroup and GetActiveTalentGroup() or 1 end
+A.ActiveGroup = ActiveGroup
+
+function A:Snapshot()
+    local L, db = H.db.specLayouts, H.db
+    local DC = H.DeepCopy
+    local t = {}
+    if L.pos then
+        t.pos = DC(db.pos)
+        t.blizz = DC(db.blizz)
+    end
+    if L.auras then
+        t.aura = {}
+        for _, k in ipairs(AURA_KEYS) do t.aura[k] = DC(db.aura[k]) end
+        t.auraPos = {}
+        for k, v in pairs(db.pos) do if type(k) == "string" and k:find("^aura_") then t.auraPos[k] = DC(v) end end
+    end
+    if L.cds then
+        t.cd = {}
+        for _, k in ipairs(CD_KEYS) do t.cd[k] = DC(db[k]) end
+        t.cdPos = DC(db.pos.cd)
+    end
+    return t
+end
+
+function A:Restore(t)
+    local L, db = H.db.specLayouts, H.db
+    local DC = H.DeepCopy
+    if t.pos and L.pos then
+        db.pos = DC(t.pos)
+        if t.blizz then db.blizz = DC(t.blizz) end
+    end
+    if t.aura and L.auras then
+        for _, k in ipairs(AURA_KEYS) do if t.aura[k] ~= nil then db.aura[k] = DC(t.aura[k]) end end
+        for k, v in pairs(t.auraPos or {}) do db.pos[k] = DC(v) end
+    end
+    if t.cd and L.cds then
+        for _, k in ipairs(CD_KEYS) do if t.cd[k] ~= nil then db[k] = DC(t.cd[k]) end end
+        if t.cdPos then db.pos.cd = DC(t.cdPos) end
+    end
+end
+
+local function GroupName(g)
+    local tree, pts = nil, -1
+    for i = 1, 3 do
+        local name, _, p = GetTalentTabInfo(i, false, false, g)
+        p = tonumber(p) or 0
+        if p > pts then tree, pts = name, p end
+    end
+    local base = (g == 2) and "talentos secundarios" or "talentos principales"
+    if tree and pts > 0 then return base .. " (" .. tree .. ")" end
+    return base
+end
+A.GroupName = GroupName
+
+function A:SwitchLayout()
+    local L = H.db.specLayouts
+    local now = ActiveGroup()
+    if not L.enabled then L.current = now; return end
+    if not L.current then L.current = now; return end
+    if L.current == now then return end
+    -- guarda lo de antes y carga lo de ahora (si nunca se guardo, queda el mismo armado)
+    L.saved[L.current] = self:Snapshot()
+    local t = L.saved[now]
+    L.current = now
+    if t then
+        self:Restore(t)
+        H:Print("armado de tus " .. GroupName(now) .. " cargado.")
+    else
+        H:Print("tus " .. GroupName(now) .. " todavía no tienen armado propio: queda el mismo hasta que lo cambies.")
+    end
+    if H.moveMode then H:SetMoveMode(false) end
+    H:ApplyAll()
+end
+
+-- Copia el armado actual a los otros talentos
+function A:CopyLayoutToOther()
+    local L = H.db.specLayouts
+    local other = (ActiveGroup() == 1) and 2 or 1
+    L.saved[other] = self:Snapshot()
+    H:Print("armado copiado a tus " .. GroupName(other) .. ".")
+end
+
+function A:ForgetOther()
+    local L = H.db.specLayouts
+    local other = (ActiveGroup() == 1) and 2 or 1
+    L.saved[other] = nil
+end
+
+---------------------------------------------------------------------------
 -- Construccion, eventos y configuracion general
 ---------------------------------------------------------------------------
 -- Pasa lo que el Picaro tenia ocultado o recoloreado en sus barras (hasta la v1.44)
@@ -1337,7 +1443,12 @@ function A:OnEvent(event, unit)
         self:BuildEntries()
         self:BuildCooldowns()
         self.dirty = true
-    elseif event == "PLAYER_TALENT_UPDATE" or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "CHARACTER_POINTS_CHANGED" then
+    elseif event == "ACTIVE_TALENT_GROUP_CHANGED" then
+        self:SwitchLayout()
+        local old = self.spec
+        self:DetectSpec()
+        if old ~= self.spec then self:Refresh() end
+    elseif event == "PLAYER_TALENT_UPDATE" or event == "CHARACTER_POINTS_CHANGED" then
         local old = self.spec
         self:DetectSpec()
         if old ~= self.spec then self:Refresh() end
@@ -1351,6 +1462,7 @@ function A:OnEvent(event, unit)
         end
         self:UpdateWarn()
     elseif event == "PLAYER_ENTERING_WORLD" then
+        self:SwitchLayout()
         self:DetectSpec()
         self:Refresh()
     else
@@ -1769,8 +1881,64 @@ function A:BuildCooldownPage(C, p)
     end
 end
 
+function A:BuildSpecPage(C, p)
+    local function L() return H.db.specLayouts end
+    local y = 0
+    C:Header(p, 0, y, "Un armado para cada juego de talentos")
+    y = y - 22
+    C:Text(p, 0, y, "Con doble talento, cada uno (principales y secundarios) guarda su propio armado y se carga solo al cambiar de talentos. Así, por ejemplo, Mejora y Restauración pueden tener el HUD distinto.")
+    y = y - 50
+    C:Check(p, 0, y, "Usar un armado distinto para cada juego de talentos",
+        function() return L().enabled end,
+        function(v)
+            L().enabled = v
+            L().current = ActiveGroup()
+            p.onShow()
+        end)
+    y = y - 32
+    C:Header(p, 0, y, "Qué cambia con los talentos")
+    y = y - 22
+    C:Check(p, 0, y, "Auras y grupos (lista, forma, lugar y tamaños)",
+        function() return L().auras end, function(v) L().auras = v end)
+    y = y - 24
+    C:Check(p, 0, y, "Fila de cooldowns (tamaño, cuáles y dónde)",
+        function() return L().cds end, function(v) L().cds = v end)
+    y = y - 24
+    C:Check(p, 0, y, "Posiciones de todo (HUD, marcos, barras, ventanas y Blizzard)",
+        function() return L().pos end, function(v) L().pos = v end,
+        "Útil si, por ejemplo, de sanador querés los marcos de banda al medio y de DPS a un costado.")
+    y = y - 36
+    local status = C:Text(p, 0, y, "")
+    y = y - 52
+    local copyB = C:Button(p, 0, y, 240, "Copiar este armado a los otros talentos", function()
+        A:CopyLayoutToOther()
+        p.onShow()
+    end, "Los otros talentos arrancan con lo mismo que tenés ahora; después los cambiás cuando estés en ellos.")
+    local forgetB = C:Button(p, 250, y, 240, "Borrar el armado de los otros talentos", function()
+        C:Confirm("¿Borrar el armado guardado de tus otros talentos? Al cambiar, se quedan con el armado que tengas en ese momento.", function()
+            A:ForgetOther()
+            p.onShow()
+        end)
+    end)
+    p.onShow = function()
+        local cur = ActiveGroup()
+        local other = (cur == 1) and 2 or 1
+        local saved = L().saved[other] and "|cff60ff60sí|r" or "|cff999999todavía no|r"
+        if L().enabled then
+            status:SetText("Ahora: |cffe6c34c" .. GroupName(cur) .. "|r.\nArmado guardado de tus " .. GroupName(other) .. ": " .. saved .. ".")
+            copyB:Enable()
+            if L().saved[other] then forgetB:Enable() else forgetB:Disable() end
+        else
+            status:SetText("|cff999999Apagado: el mismo armado para todos tus talentos.|r")
+            copyB:Disable()
+            forgetB:Disable()
+        end
+    end
+end
+
 function A:ConfigPages()
     return {
+        { key = "auraspec", title = "Armado por talentos", build = function(C, p) A:BuildSpecPage(C, p) end },
         { key = "auras", title = "Rastreador de auras", build = function(C, p) A:BuildListPage(C, p) end },
         { key = "auragroups", title = "Grupos de auras", build = function(C, p) A:BuildGroupsPage(C, p) end },
         { key = "cooldowns", title = "Cooldowns", build = function(C, p) A:BuildCooldownPage(C, p) end },

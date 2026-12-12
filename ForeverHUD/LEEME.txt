@@ -1,4 +1,4 @@
-ForeverHUD v1.47.0 - WotLK 3.3.5a
+ForeverHUD v1.48.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -44,6 +44,12 @@ HUD
   o suelto con el modo mover), hacia donde crece, orden, cuando se ve,
   tamaños, letra, nombre, tiempo, stacks, brillo y parpadeo al vencer.
   "Nuevo grupo" crea uno suelto; "Por defecto" lo deja como venia.
+- Armado por talentos (nuevo en 1.48): con doble talento, cada juego
+  (principales y secundarios) guarda su propio armado y se carga solo al
+  cambiar de talentos. Se elige que cambia: auras y grupos, fila de
+  cooldowns y, si queres, las posiciones de todo lo de la pantalla.
+  "Copiar este armado a los otros talentos" y "Borrar el armado de los
+  otros talentos".
 - Cooldowns del HUD: una sola fila, tamaño de los iconos, cuales
   mostrar, y separarlos del HUD para ubicarlos aparte (ahora para todas
   las clases; los de otra rama aparecen solos al cambiar de talentos).

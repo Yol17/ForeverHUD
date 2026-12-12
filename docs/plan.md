@@ -168,7 +168,7 @@ Los nombres se leen del cliente por ID de hechizo, así que funcionan en cualqui
 
 El usuario preguntó "¿qué le falta?" y pidió ordenarlo y empezar. Orden acordado:
 1. **Vista previa de auras** (v1.47.0, hecho).
-2. Armado por spec: ubicaciones y grupos propios para cada rama de talentos, que cambian solos.
+2. **Armado por spec** (v1.48.0, hecho): ubicaciones y grupos propios para cada juego de talentos, que cambian solos.
 3. Una sola lista: la página Procs de Alertas y los marcos de banda (`CLASS_AURAS`) leen del rastreador.
 4. Condiciones por aura (stacks mínimos o máximos, tiempo restante, cooldown "solo cuando está listo").
 5. Las otras 8 clases, una por versión.
@@ -182,6 +182,11 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - `HUD/Auras.lua`: `A:PreviewOn()` (modo mover con `previewMove`, páginas de auras abiertas con `previewCfg`, o forzada con `A:SetPreview`) y `A:AddPreview()`: cada aura de tu lista que no está activa entra con datos de ejemplo (tiempos distintos que vuelven a empezar, stacks y el contador a medio llenar); tótems y purgar de ejemplo para el chamán; un ícono de ejemplo en los grupos propios sueltos sin auras. Los ítems de ejemplo no disparan alertas de vencimiento.
 - `Core.lua`: casilla "Vista previa de auras" en la ventana del modo mover.
 - Grupos de auras: casilla "Vista previa al editar"; las dos páginas de auras prenden la vista previa al abrirse y la apagan al cerrarse (`HookScript("OnHide")`).
+
+### Etapa 11, paso 4: armado por talentos (v1.48.0, 12/12/2026)
+
+- `HUD/Auras.lua`: `H.db.specLayouts` (`enabled`, `auras`, `cds`, `pos`, `current`, `saved[1|2]`). Va por **juego de talentos** (`GetActiveTalentGroup`, principales o secundarios), que es lo que cambia el doble talento. Con `ACTIVE_TALENT_GROUP_CHANGED` (y al entrar al mundo, por si cambió en otro lado) guarda el armado del juego anterior (`A:Snapshot`) y carga el del nuevo (`A:Restore`) antes de `H:ApplyAll()`; si el nuevo nunca tuvo armado, se queda con el actual. Qué entra: lista y grupos de auras (`groups`, `order`, `over`, `custom`, `nextId` y las posiciones `aura_*`), la fila de cooldowns (`cds`, `cdSize`, `cdOneRow`, `cdDetached`, `cdHidden`, posición `cd`) y, opcional, todas las posiciones (`H.db.pos` y `H.db.blizz`).
+- Página nueva HUD > Armado por talentos (clave `auraspec`): activar, qué cambia, estado, "Copiar este armado a los otros talentos" y "Borrar el armado de los otros talentos".
 
 ## 3. Combate
 
