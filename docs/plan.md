@@ -169,7 +169,7 @@ Los nombres se leen del cliente por ID de hechizo, así que funcionan en cualqui
 El usuario preguntó "¿qué le falta?" y pidió ordenarlo y empezar. Orden acordado:
 1. **Vista previa de auras** (v1.47.0, hecho).
 2. **Armado por spec** (v1.48.0, hecho): ubicaciones y grupos propios para cada juego de talentos, que cambian solos.
-3. Una sola lista: la página Procs de Alertas y los marcos de banda (`CLASS_AURAS`) leen del rastreador.
+3. **Una sola lista** (v1.49.0, hecho): la página Procs de Alertas y los marcos de banda leen del rastreador.
 4. Condiciones por aura (stacks mínimos o máximos, tiempo restante, cooldown "solo cuando está listo").
 5. Las otras 8 clases, una por versión.
 6. Debuffs de banda que faltan en el jefe (pantalla nueva: maquetas antes).
@@ -187,6 +187,13 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 
 - `HUD/Auras.lua`: `H.db.specLayouts` (`enabled`, `auras`, `cds`, `pos`, `current`, `saved[1|2]`). Va por **juego de talentos** (`GetActiveTalentGroup`, principales o secundarios), que es lo que cambia el doble talento. Con `ACTIVE_TALENT_GROUP_CHANGED` (y al entrar al mundo, por si cambió en otro lado) guarda el armado del juego anterior (`A:Snapshot`) y carga el del nuevo (`A:Restore`) antes de `H:ApplyAll()`; si el nuevo nunca tuvo armado, se queda con el actual. Qué entra: lista y grupos de auras (`groups`, `order`, `over`, `custom`, `nextId` y las posiciones `aura_*`), la fila de cooldowns (`cds`, `cdSize`, `cdOneRow`, `cdDetached`, `cdHidden`, posición `cd`) y, opcional, todas las posiciones (`H.db.pos` y `H.db.blizz`).
 - Página nueva HUD > Armado por talentos (clave `auraspec`): activar, qué cambia, estado, "Copiar este armado a los otros talentos" y "Borrar el armado de los otros talentos".
+
+### Etapa 11, paso 5: una sola lista (v1.49.0, 12/12/2026)
+
+- Procs: `A:MigrateAlertsList()` pasa `H.db.alerts.list` al rastreador una sola vez (`proc` → grupo `procs` con `warnProc`; `missing` → grupo `buffs` con `warnMissing`), deja una copia en `alerts.listOld` y vacía la lista vieja (así no hay avisos dobles). La página Procs quedó con un botón al rastreador y los "Vistos en esta sesión" (`F.recent`), que se agregan al rastreador (`A:AddCustom(texto, "player", { group = "procs", warnProc = true })`); `InList` mira el rastreador (`A:HasEntry`).
+- Marcos de banda: `ClassAuraDefs()` en `UI/RaidFrames.lua` usa `A:BandDefs()` (auras activas de tu lista con `band`; `any` = no es "solo las mías"); `CLASS_AURAS` queda solo de respaldo. Los nombres se recalculan cuando cambia la lista (`bandVersion`).
+- `HUD/Clases.lua`: campo `band` y grupo especial `none` ("Solo en los marcos de banda": el HUD no la busca ni la muestra). Sacerdote, Paladín y Druida traen por ahora solo sus auras de banda (las mismas de antes); Chamán suma `band` a Escudo de tierra y Mareas vivas.
+- Página del rastreador: casilla "En los marcos de banda" y el grupo "Solo en los marcos de banda".
 
 ## 3. Combate
 

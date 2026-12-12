@@ -1,4 +1,4 @@
-ForeverHUD v1.48.0 - WotLK 3.3.5a
+ForeverHUD v1.49.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -55,7 +55,9 @@ HUD
   las clases; los de otra rama aparecen solos al cambiar de talentos).
 - Alertas: activar, destello, brillo a 5 combos, tamaño, duracion,
   que avisar y el sonido de cada alerta, umbrales.
-- Procs: tu lista de procs / buffs a vigilar.
+- Procs: desde la 1.49 tu lista de procs es la del Rastreador de auras;
+  aca quedan los buffs cortos "vistos en esta sesion" para agregarlos
+  al rastreador con un clic.
 COMBATE
 - Casteo y Patada: barra de casteo del objetivo y del foco, tamaños,
   colores, aviso de interrupcion (Patada) y su sonido.
@@ -196,6 +198,12 @@ auras y HUD > Grupos de auras, sin tocar codigo.
   del enemigo que podes purgar (al lado del marco del objetivo), Ankh
   que te quedan sobre Reencarnacion, y aviso de encantamiento de arma
   (Lengua de Fuego, Viento Furioso o Vida terrestre segun la rama).
+- Una sola lista (nuevo en 1.49): lo que tenias en la pagina Procs paso
+  solo al rastreador ("Al aparecer" al grupo Procs con aviso al entrar,
+  "Si falta" a Tus buffs con aviso si falta), y los marcos de banda
+  muestran las auras de tu lista que tengan "En los marcos de banda".
+  Las que solo van en los marcos (Alma debilitada, Rejuvenecimiento,
+  Señal de la Luz...) estan en el grupo "Solo en los marcos de banda".
 - Vista previa (nuevo en 1.47): en el modo mover y mientras tenes
   abierta una pagina de auras, cada grupo se llena con auras de ejemplo
   (con su tiempo corriendo) para ver como queda y acomodarlo fuera de

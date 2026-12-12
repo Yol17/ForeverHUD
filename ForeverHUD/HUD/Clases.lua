@@ -13,6 +13,8 @@
 --   spec    = 1, 2, 3 o una lista { 1, 2 }: solo con esa rama de talentos (sin spec = todas)
 --   color   = color de la barra
 --   max     = maximo de stacks (para el contador)
+--   band    = true: tambien se ve en los marcos de banda (en cada integrante que la tenga)
+--             (group = "none": solo en los marcos de banda, no en el HUD)
 --   warn    = { missing = true (avisar si falta en combate), proc = true (avisar al entrar),
 --               expire = segundos (avisar cuando esta por vencer), full = true (avisar al llegar al maximo) }
 -- key     = (opcional) nombre propio si el mismo hechizo aparece dos veces en la lista
@@ -85,8 +87,8 @@ D.SHAMAN = {
         { id = 324,   key = "324m", unit = "player", group = "buffs", spec = 2, warn = { missing = true } },                -- Escudo de relampagos
         { id = 30823, unit = "player", group = "buffs", spec = 2 },                                            -- Ira chamanistica
         -- Restauracion
-        { id = 974,   unit = "group", mine = true, group = "under", color = { 0.70, 0.55, 0.20 }, spec = 3, warn = { missing = true } }, -- Escudo de tierra
-        { id = 61295, unit = "target", mine = true, group = "under", color = { 0.20, 0.75, 0.70 }, spec = 3 },                         -- Mareas vivas
+        { id = 974,   unit = "group", mine = true, group = "under", color = { 0.70, 0.55, 0.20 }, spec = 3, band = true, warn = { missing = true } }, -- Escudo de tierra
+        { id = 61295, unit = "target", mine = true, group = "under", color = { 0.20, 0.75, 0.70 }, spec = 3, band = true },                         -- Mareas vivas
         { id = 52127, unit = "player", group = "buffs", spec = 3, warn = { missing = true } },                -- Escudo de agua
         { id = 53390, unit = "player", group = "procs", spec = 3 },                                            -- Ondas de marea
     },
@@ -111,6 +113,34 @@ D.SHAMAN = {
         32182,                                                         -- Heroismo
         2825,                                                          -- Ansia de sangre
         { id = 20608, item = 17030 },                                  -- Reencarnacion (cuenta los Ankh)
+    },
+}
+
+---------------------------------------------------------------------------
+-- Sanadores: por ahora solo las auras de los marcos de banda (las que antes
+-- estaban fijas en UI\RaidFrames.lua). Su lista completa llega con su apartado.
+---------------------------------------------------------------------------
+D.PRIEST = {
+    auras = {
+        { id = 6788,  unit = "group", harm = true, group = "none", band = true },               -- Alma debilitada (de cualquiera)
+        { id = 17,    unit = "group", mine = true, group = "none", band = true },               -- Palabra de poder: escudo
+        { id = 139,   unit = "group", mine = true, group = "none", band = true },               -- Renovar
+        { id = 41635, unit = "group", mine = true, group = "none", band = true },               -- Rezo de alivio
+    },
+}
+D.PALADIN = {
+    auras = {
+        { id = 53563, unit = "group", mine = true, group = "none", band = true },               -- Señal de la Luz
+        { id = 53601, unit = "group", mine = true, group = "none", band = true },               -- Escudo sagrado
+        { id = 25771, unit = "group", harm = true, group = "none", band = true },               -- Abstención (de cualquiera)
+    },
+}
+D.DRUID = {
+    auras = {
+        { id = 774,   unit = "group", mine = true, group = "none", band = true },               -- Rejuvenecimiento
+        { id = 8936,  unit = "group", mine = true, group = "none", band = true },               -- Recrecimiento
+        { id = 33763, unit = "group", mine = true, group = "none", band = true },               -- Flor de vida
+        { id = 48438, unit = "group", mine = true, group = "none", band = true },               -- Crecimiento salvaje
     },
 }
 

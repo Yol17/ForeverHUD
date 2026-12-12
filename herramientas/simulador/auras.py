@@ -26,7 +26,7 @@ def new_world(cls):
     L.execute(src('auras_stub.lua'))
     L.execute('CLASS = "%s"' % cls)
     L.execute('GL={} NG={} setmetatable(_G,{__index=function(_,k) GL[k]=true end,__newindex=function(t,k,v) NG[k]=true rawset(t,k,v) end})')
-    for f in ['Core.lua', 'Config.lua', 'HUD/Rogue.lua', 'HUD/Clases.lua', 'HUD/Auras.lua', 'Combat/Alerts.lua', 'UI/Screen.lua']:
+    for f in ['Core.lua', 'Config.lua', 'HUD/Rogue.lua', 'HUD/Clases.lua', 'HUD/Auras.lua', 'Combat/Alerts.lua', 'UI/Screen.lua', 'UI/RaidFrames.lua']:
         L.execute(src(R + 'ForeverHUD/' + f))
     L.execute('Event("ADDON_LOADED", "ForeverHUD"); Event("PLAYER_LOGIN"); Event("PLAYER_ENTERING_WORLD"); for i=1,5 do Tick(0.1) end')
     return L, g
@@ -287,3 +287,29 @@ L.execute('ForeverHUD.Config:Build(); ForeverHUD.Config:Open("auraspec"); for i=
 draw(L, g, f'{OUT}/config_talentos.png', box=(330, 30, 1040, 720))
 allerr += report(L, g, 'talentos')
 print('TOTAL errores (con talentos):', len(allerr))
+
+# ----- Una sola lista (v1.49): Procs y marcos de banda -----
+L, g = new_world('PRIEST')
+L.execute('TREES.PRIEST = { "Disciplina", "Sagrado", "Sombras" }')
+print('sacerdote, auras de banda:', [L.eval('select(1, ForeverHUD.Auras:BandDefs())[%d].name' % (i + 1)) for i in range(L.eval('#select(1, ForeverHUD.Auras:BandDefs())'))])
+print('   ninguna en el HUD:', sum(L.eval('#ForeverHUD.Auras.groups["%s"].items' % k) for k in ['under', 'buffs', 'procs']))
+allerr += report(L, g, 'sacerdote')
+# lista vieja de Procs: tiene que pasar al rastreador
+L, g = new_world('ROGUE')
+L.execute('''local al = ForeverHUD.db.alerts
+  al.list = { { id = 51662, name = "Ansia de sangre", mode = "proc" }, { name = "Furia del Nexo", mode = "missing" } }
+  ForeverHUD.db.aura.alertsMigrated = nil; ForeverHUD.Auras:MigrateAlertsList(); ForeverHUD.Auras:Refresh()''')
+print('migración Procs:', L.eval('#ForeverHUD.db.alerts.list'), 'en la vieja |', L.eval('#ForeverHUD.db.aura.custom'), 'en el rastreador |',
+      L.eval('ForeverHUD.db.aura.custom[1].group'), L.eval('ForeverHUD.db.aura.custom[1].warnProc'), '|', L.eval('ForeverHUD.db.aura.custom[2].group'), L.eval('ForeverHUD.db.aura.custom[2].warnMissing'))
+# "vistos en esta sesión" -> agregar al rastreador
+L.execute('''local F = ForeverHUD.features.alerts; F.recent = { { id = 2983, name = "Sprint", icon = "x" } }
+  ForeverHUD.Config:Build(); ForeverHUD.Config:Open("procs"); for i=1,2 do Tick(0.1) end''')
+draw(L, g, f'{OUT}/config_procs.png', box=(330, 30, 1040, 720))
+L.execute('local p = ForeverHUD.features.alerts.procsPage; for _, w in ipairs(ALL) do end')
+L.execute('''for _, f in ipairs(ALL) do if f.isBtn and f.label and f.label.text == "Agregar" and f:IsVisible() then f.scripts.OnClick(f); break end end''')
+print('agregado desde vistos:', L.eval('ForeverHUD.db.aura.custom[#ForeverHUD.db.aura.custom].id'), L.eval('ForeverHUD.db.aura.custom[#ForeverHUD.db.aura.custom].group'))
+allerr += report(L, g, 'procs')
+# chamán resto: Escudo de tierra y Mareas vivas en los marcos
+L, g = shaman(3)
+print('chamán resto, banda:', [L.eval('select(1, ForeverHUD.Auras:BandDefs())[%d].name' % (i + 1)) for i in range(L.eval('#select(1, ForeverHUD.Auras:BandDefs())'))])
+print('TOTAL errores (con una sola lista):', len(allerr + report(L, g, 'resto banda')))

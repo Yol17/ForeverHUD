@@ -68,7 +68,7 @@ local ALERTS = {
     { key = "lowhp",    label = "Vida baja",                                          sound = "raid",  color = { 1.00, 0.15, 0.15 } },
     { key = "threat",   label = "Amenaza alta: ¡Vas a sacar aggro!",                  sound = "raid",  color = { 1.00, 0.30, 0.15 } },
     { key = "aggro",    label = "Sacaste aggro (en grupo o a tu mascota)",          sound = "alarm", color = { 1.00, 0.15, 0.15 } },
-    { key = "procs",    label = "Procs de tu lista (HUD > Procs)",                   sound = "bell",  color = { 0.45, 1.00, 0.35 } },
+    { key = "procs",    label = "Procs (lista vieja, hasta la v1.48)",                   sound = "bell",  color = { 0.45, 1.00, 0.35 } },
     { key = "missing",  label = "Falta un buff de tu lista al pelear",                sound = "alarm", color = { 1.00, 0.60, 0.15 } },
     { key = "aproc",    label = "Rastreador de auras: proc o contador lleno",      sound = "bell",  color = { 0.55, 0.85, 1.00 } },
     { key = "amissing", label = "Rastreador de auras: falta un aura al pelear",   sound = "alarm", color = { 1.00, 0.35, 0.20 } },
@@ -296,6 +296,9 @@ local function MatchEntry(e, b)
 end
 
 local function InList(b)
+    -- (v1.49) la lista ahora es la del Rastreador de auras
+    local A = H.Auras
+    if A and A.HasEntry and A:HasEntry(b.id, b.name) then return true end
     for _, e in ipairs(DB().list) do
         if MatchEntry(e, b) then return true end
     end
@@ -674,69 +677,25 @@ end
 
 local ROWS, RECENT_ROWS = 8, 5
 
+-- (v1.49) La lista de procs paso al Rastreador de auras: aca quedan los
+-- "vistos en esta sesion" para agregarlos alli con un clic.
 function F:BuildProcsPage(C, p)
     local y = 0
-    C:Header(p, 0, y, "Procs y buffs de tu lista")
+    C:Header(p, 0, y, "Procs y buffs")
     y = y - 22
-    C:Text(p, 0, y, "\"Al aparecer\" avisa cuando te entra el buff (un proc de abalorio, por ejemplo). " ..
-        "\"Si falta\" avisa al entrar en combate si no lo tenés. Escribí el ID o el nombre exacto del buff " ..
-        "(/fhud buffs muestra los tuyos con su ID).")
-    y = y - 44
-
-    local box = CreateFrame("EditBox", "ForeverHUDProcInput", p, "InputBoxTemplate")
-    box:SetWidth(200)
-    box:SetHeight(20)
-    box:SetPoint("TOPLEFT", p, "TOPLEFT", 6, y)
-    box:SetAutoFocus(false)
-    box:SetMaxLetters(60)
-    local refresh
-    local function DoAdd()
-        if F:AddEntry(box:GetText()) then
-            box:SetText("")
-            refresh()
-        end
-        box:ClearFocus()
-    end
-    box:SetScript("OnEnterPressed", DoAdd)
-    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    C:Button(p, 216, y + 1, 90, "Agregar", DoAdd)
-    y = y - 30
-
-    local offset = 0
-    local rows = {}
-    for i = 1, ROWS do
-        local ry = y - (i - 1) * 24
-        local r = {}
-        r.icon = p:CreateTexture(nil, "ARTWORK")
-        r.icon:SetWidth(18)
-        r.icon:SetHeight(18)
-        r.icon:SetPoint("TOPLEFT", p, "TOPLEFT", 2, ry - 2)
-        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        r.name = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
-        r.name:SetWidth(200)
-        r.name:SetJustifyH("LEFT")
-        r.mode = C:Button(p, 236, ry, 120, "", function()
-            local e = DB().list[offset + i]
-            if e then e.mode = (e.mode == "missing") and "proc" or "missing"; refresh() end
-        end, "Clic para cambiar entre \"Al aparecer\" y \"Si falta al pelear\".")
-        r.del = C:Button(p, 362, ry, 70, "Quitar", function()
-            if DB().list[offset + i] then tremove(DB().list, offset + i); refresh() end
-        end)
-        rows[i] = r
-    end
-    y = y - ROWS * 24
-    local empty = C:Text(p, 0, y + ROWS * 24 - 4, "La lista está vacía.")
-    local pageText = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    pageText:SetPoint("TOPLEFT", p, "TOPLEFT", 60, y - 4)
-    local prev = C:Button(p, 0, y, 26, "<", function() offset = max(0, offset - ROWS); refresh() end)
-    local nextB = C:Button(p, 140, y, 26, ">", function() offset = offset + ROWS; refresh() end)
-    y = y - 34
-
+    C:Text(p, 0, y, "Desde la v1.49 tu lista de procs y buffs es la del Rastreador de auras (una sola lista para el HUD, " ..
+        "los avisos y los marcos de banda). Lo que tenías acá ya pasó allá.")
+    y = y - 40
+    C:Button(p, 0, y, 200, "Abrir el Rastreador de auras", function() C:Select("auras") end)
+    y = y - 40
     C:Header(p, 0, y, "Vistos en esta sesión")
-    y = y - 24
+    y = y - 20
+    C:Text(p, 0, y, "Los buffs cortos que te entran (procs de abalorios, encantamientos, talentos). «Agregar» lo suma al " ..
+        "rastreador en el grupo Procs, con aviso al entrar. /fhud buffs escribe en el chat tus buffs con su ID.")
+    y = y - 44
     local recentRows = {}
-    for i = 1, RECENT_ROWS do
+    local refresh
+    for i = 1, RECENT_ROWS + 4 do
         local ry = y - (i - 1) * 24
         local r = {}
         r.icon = p:CreateTexture(nil, "ARTWORK")
@@ -748,47 +707,19 @@ function F:BuildProcsPage(C, p)
         r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
         r.name:SetWidth(290)
         r.name:SetJustifyH("LEFT")
-        r.add = C:Button(p, 362, ry, 70, "Agregar", function()
+        r.add = C:Button(p, 362, ry, 90, "Agregar", function()
             local rec = F.recent[i]
-            if rec then
-                local e = F:AddEntry(rec.id and tostring(rec.id) or rec.name)
-                if e and not e.id then e.icon = rec.icon end
+            local A = H.Auras
+            if rec and A and A.AddCustom then
+                A:AddCustom(rec.id and tostring(rec.id) or rec.name, "player", { group = "procs", warnProc = true })
+                tremove(F.recent, i)
                 refresh()
             end
         end)
         recentRows[i] = r
     end
-    local noRecent = C:Text(p, 0, y - 4,
-        "Los buffs cortos que te entren (procs de abalorios, encantamientos, talentos) van apareciendo acá para agregarlos con un clic.")
-
+    local noRecent = C:Text(p, 0, y - 4, "Todavía no te entró ningún buff corto en esta sesión.")
     refresh = function()
-        local list = DB().list
-        local n = #list
-        if offset >= n and offset > 0 then offset = max(0, floor((n - 1) / ROWS) * ROWS) end
-        for i, r in ipairs(rows) do
-            local e = list[offset + i]
-            if e then
-                r.icon:SetTexture(EntryIcon(e))
-                r.icon:Show()
-                r.name:SetText((e.name or "?") .. (e.id and ("  |cff888888" .. e.id .. "|r") or ""))
-                r.name:Show()
-                r.mode:SetText(e.mode == "missing" and "Si falta al pelear" or "Al aparecer")
-                r.mode:Show()
-                r.del:Show()
-            else
-                r.icon:Hide(); r.name:Hide(); r.mode:Hide(); r.del:Hide()
-            end
-        end
-        if n == 0 then empty:Show() else empty:Hide() end
-        local pages = max(1, floor((n - 1) / ROWS) + 1)
-        if pages > 1 then
-            pageText:SetText(format("Página %d de %d", floor(offset / ROWS) + 1, pages))
-            pageText:Show(); prev:Show(); nextB:Show()
-            if offset == 0 then prev:Disable() else prev:Enable() end
-            if offset + ROWS >= n then nextB:Disable() else nextB:Enable() end
-        else
-            pageText:Hide(); prev:Hide(); nextB:Hide()
-        end
         for i, r in ipairs(recentRows) do
             local rec = F.recent[i]
             if rec then

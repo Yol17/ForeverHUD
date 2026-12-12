@@ -934,18 +934,29 @@ local function ReadPower(c, unit)
     return changed
 end
 
-local caNames -- nombres de las auras de clase en el idioma del cliente
+local caNames, caVersion -- nombres de las auras de clase en el idioma del cliente
+
+-- (v1.49) Las auras de los marcos salen del Rastreador de auras (las que tienen
+-- "En los marcos de banda"); si no esta, las de siempre.
+local function ClassAuraDefs()
+    local A = H.Auras
+    if A and A.BandDefs and A.built then
+        local defs, ver = A:BandDefs()
+        return defs, ver
+    end
+    return CLASS_AURAS[playerClass or ""], 0
+end
 
 local function ReadClassAuras(c, unit)
     local s = c.s
     s.ca = s.ca or {}
     local list = s.ca
     local n = 0
-    local defs = CLASS_AURAS[playerClass or ""]
+    local defs, ver = ClassAuraDefs()
     if defs and DB().classAuras then
-        if not caNames then
-            caNames = {}
-            for i, d in ipairs(defs) do caNames[i] = GetSpellInfo(d.id) end
+        if not caNames or caVersion ~= ver then
+            caNames, caVersion = {}, ver
+            for i, d in ipairs(defs) do caNames[i] = d.name or GetSpellInfo(d.id) end
         end
         for i, d in ipairs(defs) do
             local nm = caNames[i]
@@ -1278,12 +1289,12 @@ local function FakeUnit(i, total)
     if not s.dead and not s.off and s.hp < s.hpMax and i % 2 == 1 then
         s.heal = floor((s.hpMax - s.hp) * 0.6)
     end
-    local defs = CLASS_AURAS[playerClass or ""]
+    local defs = ClassAuraDefs()
     if defs and i % 4 ~= 0 and not s.dead and not s.off then
         s.ca = {}
         for k, d in ipairs(defs) do
             if (i + k) % 3 ~= 0 and #s.ca < MAX_CA then
-                local _, _, icon = GetSpellInfo(d.id)
+                local _, _, icon = GetSpellInfo(d.id or d.name or "")
                 s.ca[#s.ca + 1] = { icon = icon, dur = 15, exp = GetTime() + 4 + k * 2, harm = d.harm,
                     count = (d.id == 33763 or d.id == 41635) and 3 or nil }
             end
@@ -1688,15 +1699,15 @@ H.commandHelp[#H.commandHelp + 1] = "  /fhud banda          - marcos de grupo y 
 local BuildClicks
 
 local function AuraTip()
-    local defs = CLASS_AURAS[playerClass or ""]
-    if not defs then return "Tu clase no tiene auras para seguir en los demás." end
+    local defs = ClassAuraDefs()
+    if not defs or #defs == 0 then return "No hay auras con «En los marcos de banda» en tu lista (HUD > Rastreador de auras)." end
     local t = {}
     for _, d in ipairs(defs) do
-        local n = GetSpellInfo(d.id)
+        local n = d.name or GetSpellInfo(d.id)
         if n then t[#t + 1] = n .. (d.any and " (de cualquiera)" or "") end
     end
     return "Arriba a la derecha de cada integrante, con su tiempo: " .. table.concat(t, ", ") ..
-        ". Las que impiden volver a lanzar algo llevan borde rojo."
+        ". Las que impiden volver a lanzar algo llevan borde rojo. Se eligen en HUD > Rastreador de auras (\"En los marcos de banda\")."
 end
 
 -- Hechizos de tu libro, por pestaña: { { name = "Sagrado", spells = { {id, name, icon} } } }

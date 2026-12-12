@@ -131,7 +131,7 @@ end
 ---------------------------------------------------------------------------
 -- Lista de auras: las de la clase (con los cambios del usuario) y las propias
 ---------------------------------------------------------------------------
-local FIELDS = { "unit", "harm", "mine", "group", "color", "max", "warnMissing", "warnProc", "warnExpire", "warnFull", "off", "spec" }
+local FIELDS = { "unit", "harm", "mine", "group", "color", "max", "warnMissing", "warnProc", "warnExpire", "warnFull", "off", "spec", "band" }
 
 local function Flatten(d)
     local e = {}
@@ -176,6 +176,19 @@ function A:BuildEntries()
         if not e.off and e.name and SpecOK(e.spec, self.spec) then act[#act + 1] = e end
     end
     self.all, self.entries = all, act
+    self.bandVersion = (self.bandVersion or 0) + 1
+end
+
+-- (v1.49) Auras para los marcos de banda: las de tu lista con "En los marcos de banda"
+-- (de cualquiera si no es "solo las mias"). Las usa UI\RaidFrames.lua.
+function A:BandDefs()
+    local out = {}
+    for _, e in ipairs(self.entries or {}) do
+        if e.band and e.name then
+            out[#out + 1] = { id = e.id, name = e.name, harm = e.harm, any = not e.mine }
+        end
+    end
+    return out, self.bandVersion or 0
 end
 
 -- Cambia un campo de un aura (en las de la clase se guarda como cambio aparte)
@@ -193,7 +206,7 @@ function A:SetField(e, field, value)
     self:Refresh()
 end
 
-function A:AddCustom(text, unit)
+function A:AddCustom(text, unit, opts)
     local db = DB()
     text = (text or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if text == "" then return end
@@ -208,6 +221,13 @@ function A:AddCustom(text, unit)
     local c = { key = "c" .. db.nextId, id = id, name = (not id) and name or nil, unit = unit,
         harm = (unit == "target" or unit == "focus") or nil, mine = (unit ~= "player") or nil,
         group = (unit == "player") and "buffs" or "under" }
+    for _, c2 in ipairs(db.custom) do
+        if (id and c2.id == id) or (not id and c2.name and c2.name:lower() == name:lower()) then
+            H:Print(name .. " ya está en tu lista.")
+            return
+        end
+    end
+    if opts then for k, v in pairs(opts) do c[k] = v end end
     db.nextId = db.nextId + 1
     db.custom[#db.custom + 1] = c
     self:Refresh()
@@ -337,6 +357,7 @@ function A:GroupOptions(includeSpecial)
         local ok = s and (not special or (includeSpecial and ((special == "totems" and cls.totems) or (special == "purge" and cls.purge))))
         if ok then out[#out + 1] = { value = key, text = s.label or key } end
     end
+    if not includeSpecial then out[#out + 1] = { value = "none", text = "Solo en los marcos de banda" } end
     return out
 end
 
@@ -525,7 +546,9 @@ function A:Scan()
     for _, e in ipairs(self.entries) do
         local on, icon, count, dur, exp, who
         local u = e.unit or "player"
-        if u == "group" then
+        if e.group == "none" then
+            -- solo para los marcos de banda: el HUD no la busca
+        elseif u == "group" then
             for _, gu in ipairs(GroupUnits()) do
                 if UnitExists(gu) then
                     on, icon, count, dur, exp = Look(gu, e)
@@ -595,7 +618,7 @@ function A:AddPreview()
     local now = GetTime()
     local cls = H.AuraClasses and H.AuraClasses[self.class] or {}
     for _, e in ipairs(self.entries) do
-        if not e.active then
+        if not e.active and e.group ~= "none" then
             local key = (e.group and db.groups[e.group] and not db.groups[e.group].kind) and e.group or "under"
             local g = self.groups[key]
             if g then
@@ -693,7 +716,7 @@ function A:CollectAll()
     end
     if not H.db.auras then return end
     for _, e in ipairs(self.entries) do
-        if e.active then
+        if e.active and e.group ~= "none" then
             local key = (e.group and db.groups[e.group] and not db.groups[e.group].kind) and e.group or "under"
             local g = self.groups[key]
             if g then
@@ -1361,12 +1384,42 @@ function A:MigrateRogue()
     end
 end
 
+-- (v1.49) La lista de la pagina Procs (Alertas) pasa al rastreador: una sola lista
+function A:MigrateAlertsList()
+    local db = DB()
+    if db.alertsMigrated then return end
+    db.alertsMigrated = true
+    local al = H.db.alerts
+    if not al or type(al.list) ~= "table" or #al.list == 0 then return end
+    local n = 0
+    for _, e in ipairs(al.list) do
+        local missing = (e.mode == "missing")
+        local c = { key = "c" .. db.nextId, id = e.id, name = (not e.id) and e.name or nil, unit = "player",
+            group = missing and "buffs" or "procs", warnProc = (not missing) or nil, warnMissing = missing or nil }
+        db.nextId = db.nextId + 1
+        db.custom[#db.custom + 1] = c
+        n = n + 1
+    end
+    al.listOld = al.list   -- copia por las dudas
+    al.list = {}
+    if n > 0 then H:Print(n .. " auras de tu lista de Procs pasaron al Rastreador de auras (HUD > Rastreador de auras).") end
+end
+
+-- Esta en tu lista (para los "vistos en esta sesion" de la pagina Procs)
+function A:HasEntry(id, name)
+    for _, e in ipairs(self.all or {}) do
+        if not e.off and ((id and e.id == id) or (name and e.name and e.name:lower() == name:lower())) then return true end
+    end
+    return false
+end
+
 function A:Create()
     local _, class = UnitClass("player")
     self.class = class
     self.cdButtons, self.activeCDs = {}, {}
     self:DetectSpec()
     self:MigrateRogue()
+    self:MigrateAlertsList()
 
     local warn = H.frame:CreateFontString(nil, "OVERLAY")
     warn:SetFont(H.FONT, 12, "OUTLINE")
@@ -1677,14 +1730,17 @@ function A:BuildListPage(C, p)
         "Solo la que lanzaste vos (por ejemplo, tu Choque de llamas y no el de otro chamán).")
     C:Check(p, 140, y, "Es un debuff", get("harm", false), function(v) set("harm")(v or nil) end,
         "Tildado: busca entre los perjuiciales. Destildado: entre los beneficiosos.")
-    C:Check(p, 280, y, "Avisar al entrar (proc)", get("warnProc", false), function(v) set("warnProc")(v or nil) end,
-        "Alerta en pantalla cuando aparece (sonido y color en HUD > Alertas).")
+    C:Check(p, 280, y, "En los marcos de banda", get("band", false), function(v) set("band")(v or nil) end,
+        "También se ve arriba a la derecha de cada integrante que la tenga, con su tiempo. Si no es «solo las mías», de cualquiera.")
     y = y - 26
-    C:Check(p, 0, y, "Avisar si falta en combate", get("warnMissing", false), function(v) set("warnMissing")(v or nil) end,
-        "Texto rojo arriba del HUD y alerta al entrar en combate o si se cae.")
+    C:Check(p, 0, y, "Avisar al entrar (proc)", get("warnProc", false), function(v) set("warnProc")(v or nil) end,
+        "Alerta en pantalla cuando aparece (sonido y color en HUD > Alertas).")
     C:Slider(p, 250, y + 6, "Avisar al vencer (s, 0 = no)", 0, 10, 1, get("warnExpire", 0),
         function(v) set("warnExpire")(v > 0 and v or nil) end, nil, 200,
         "Alerta en pantalla cuando le quedan menos segundos que esto.")
+    y = y - 26
+    C:Check(p, 0, y, "Avisar si falta en combate", get("warnMissing", false), function(v) set("warnMissing")(v or nil) end,
+        "Texto rojo arriba del HUD y alerta al entrar en combate o si se cae.")
 
     A:PreviewHook(C, p)
     p.onShow = function()
@@ -1708,6 +1764,7 @@ function A:BuildListPage(C, p)
                 r.name:SetText(col .. (e.name or "?") .. ((e.off or other) and "|r" or ""))
                 local gs = DB().groups[e.group or "under"]
                 local info = (UNIT_SHORT[e.unit or "player"] or "") .. " · " .. ((gs and gs.label) or "Debajo del HUD")
+                if e.group == "none" then info = "Solo en los marcos de banda" elseif e.band then info = info .. " · banda" end
                 if e.off then info = "|cff808080quitada|r"
                 elseif other then info = "|cff808080solo " .. SpecText(e.spec) .. "|r" end
                 if e.custom then info = info .. " |cff60c0ff(tuya)|r" end

@@ -33,7 +33,7 @@ UIDropDownMenu_AddButton = function(i) DDITEMS[#DDITEMS + 1] = i end
 CooldownFrame_SetTimer = function(cd, s, d) cd.shown = true; cd.cdS, cd.cdD = s, d end
 PRINTS = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) PRINTS[#PRINTS + 1] = m; print("CHAT: " .. m) end }
-RAID_CLASS_COLORS = { ROGUE = { r = 1, g = .96, b = .41 }, SHAMAN = { r = 0, g = .44, b = .87 } }
+RAID_CLASS_COLORS = { ROGUE = { r = 1, g = .96, b = .41 }, SHAMAN = { r = 0, g = .44, b = .87 }, PRIEST = { r = 1, g = 1, b = 1 } }
 UISpecialFrames, StaticPopupDialogs, SlashCmdList = {}, {}, {}
 StaticPopup_Show = function(_, _, _, fn) if fn then CONFIRM = fn end end
 PlaySound = function() SOUNDS = (SOUNDS or 0) + 1 end; PlaySoundFile = PlaySound
@@ -62,9 +62,10 @@ GetNumRaidMembers = function() return 0 end
 GetNumPartyMembers = function() return PARTY or 0 end
 GetActiveTalentGroup = function() return ACTIVEGRP or 1 end
 SPEC = 1
-TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" } }
+TREES = { SHAMAN = { "Elemental", "Mejora", "Restauración" }, ROGUE = { "Asesinato", "Combate", "Sutileza" }, PRIEST = { "Disciplina", "Sagrado", "Sombras" } }
 GetTalentTabInfo = function(i) return TREES[CLASS][i], "x", (i == SPEC) and 51 or 10 end
 SPELLS = {
+  [6788] = "Alma debilitada", [17] = "Palabra de poder: escudo", [139] = "Renovar", [41635] = "Rezo de alivio",
   [8050] = "Choque de llamas", [57724] = "Saciado", [57723] = "Agotamiento", [32182] = "Heroísmo", [2825] = "Ansia de sangre",
   [324] = "Escudo de relámpagos", [16246] = "Concentración elemental", [16166] = "Maestría elemental",
   [53817] = "Arma vorágine", [17364] = "Golpe de tormenta", [30823] = "Ira chamanística", [974] = "Escudo de tierra",
