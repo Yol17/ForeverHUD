@@ -1,4 +1,4 @@
-ForeverHUD v1.60.0 - WotLK 3.3.5a
+ForeverHUD v1.60.1 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -365,6 +365,9 @@ cambia como cualquier grupo de auras):
 - Si quitas uno de la lista, no vuelve solo. Uno que no salta hace una
   semana (te sacaste el abalorio) deja de verse.
 - Por defecto se ve en combate o con un enemigo apuntado.
+
+Arreglo en 1.60.1: las auras de ejemplo de la vista previa ya no quedan
+trabadas en pantalla al cerrar el modo mover o la configuracion.
 
 ALERTAS EN PANTALLA
 Texto grande en el centro, destello en los bordes y sonido del juego.

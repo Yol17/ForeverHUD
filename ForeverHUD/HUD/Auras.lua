@@ -645,7 +645,19 @@ end
 function A:PreviewOn()
     local db = H.db and H.db.aura
     if not db then return false end
-    return (H.moveMode and db.previewMove) or (self.cfgOpen and db.previewCfg) or self.previewForced or false
+    return (H.moveMode and db.previewMove) or (db.previewCfg and self:CfgVisible()) or self.previewForced or false
+end
+
+-- (v1.60.1) Una pagina de auras se ve de verdad en pantalla. Antes alcanzaba con
+-- que se hubiera refrescado (la configuracion refresca todas sus paginas aunque
+-- este cerrada) y la vista previa quedaba prendida para siempre.
+function A:CfgVisible()
+    if not self.cfgOpen then return false end
+    for _, p in ipairs(self.cfgPages or {}) do
+        if p:IsVisible() then return true end
+    end
+    self.cfgOpen = false
+    return false
 end
 
 function A:SetPreview(v)
@@ -1857,6 +1869,8 @@ end
 
 -- Vista previa mientras la pagina esta abierta (se apaga al cambiar de pagina o cerrar)
 function A:PreviewHook(C, p)
+    A.cfgPages = A.cfgPages or {}
+    A.cfgPages[#A.cfgPages + 1] = p
     p:HookScript("OnHide", function() A.cfgOpen = false; A.dirty = true end)
 end
 

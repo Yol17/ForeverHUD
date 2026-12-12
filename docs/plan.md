@@ -256,6 +256,12 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - Rastreador: "Cooldown interno (abalorio)" en el desplegable de agregar. HUD > Cooldowns del HUD: casilla "Reconocer solos los conocidos", botón al grupo y un control para fijar el tiempo de cada uno (0 = aprender).
 - Por qué así: la lista conocida usa IDs de buff (no de objeto), así no depende del idioma ni de leer el tooltip; lo que no esté se aprende solo.
 
+### Arreglo v1.60.1 (12/12/2026): vista previa trabada
+
+**Qué pasó:** el usuario entró en combate mientras movía el HUD y quedaron en pantalla las auras de ejemplo (íconos con tiempos que se repetían al costado del HUD).
+**Por qué:** `Config:RefreshAll()` (lo llaman los perfiles, comandos, el medidor de daño y otros) ejecuta el `onShow` de todas las páginas aunque la ventana esté cerrada; las de auras ponían `A.cfgOpen = true` y, como la página nunca se había mostrado, su `OnHide` no lo apagaba. La vista previa quedaba prendida para siempre.
+**Arreglo:** `A:CfgVisible()`: la vista previa por configuración solo vale si alguna página de auras (`A.cfgPages`, anotadas en `PreviewHook`) se ve de verdad (`IsVisible`). Prueba nueva en `auras.py` ("vista previa trabada"), que con el código anterior daba 12 ítems de ejemplo.
+
 ## 3. Combate
 
 ### 3a. Alertas en pantalla (hecho, v1.3.0)
