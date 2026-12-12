@@ -640,6 +640,7 @@ L.execute('''
     for i, t in ipairs(lines) do _G["ForeverHUDUseTipTextLeft" .. i] = { GetText = function() return t end } end end
   f.NumLines = function() return #lines end
   Event("UNIT_INVENTORY_CHANGED", "player"); for i=1,3 do Tick(0.11) end''')
+L.execute('ForeverHUD.db.cdItemsWhere = "row"; ForeverHUD.Auras:BuildCooldowns()')
 slots = lambda: [L.eval('ForeverHUD.Auras.activeCDs[%d].slot or false' % (i + 1)) for i in range(L.eval('#ForeverHUD.Auras.activeCDs'))]
 print('fila de cooldowns (ranura de objeto o false = hechizo):', slots())
 L.execute('ITEMCD[10] = { GetTime(), 60 }; Event("BAG_UPDATE_COOLDOWN"); for i=1,5 do Tick(0.11) end')
@@ -651,3 +652,18 @@ print('   apagado:', slots())
 L.execute('ForeverHUD.db.cdItems = true; ForeverHUD.Auras:BuildCooldowns(); ForeverHUD.Config:Open("cooldowns"); for i=1,3 do Tick(0.11) end')
 draw(L, g, f'{OUT}/cd_objetos_config.png', box=(300, 60, 1065, 800), S=1.3)
 print('TOTAL errores (con objetos en la fila):', len(allerr + report(L, g, 'objetos en la fila')))
+
+# ----- (v1.61.1) objetos de uso en las barras de Abalorios y encantamientos (por defecto) -----
+L.execute('ForeverHUDConfig:Hide(); ForeverHUD.db.cdItemsWhere = nil; ForeverHUD.Auras:BuildCooldowns(); COMBAT = nil; UNITS.target = nil; ITEMCD = {}; Event("BAG_UPDATE_COOLDOWN"); for i=1,4 do Tick(0.11) end')
+bars = lambda: [(L.eval('ForeverHUD.Auras.groups.icd.items[%d].name' % (i + 1)), L.eval('ForeverHUD.Auras.groups.icd.items[%d].rise and "recargando" or (ForeverHUD.Auras.groups.icd.items[%d].rtext or "activo")' % (i + 1, i + 1))) for i in range(L.eval('#ForeverHUD.Auras.groups.icd.items'))]
+print('barras, fuera de combate y todo listo:', bars(), '| fila:', L.eval('#ForeverHUD.Auras.activeCDs'))
+L.execute('ITEMCD[13] = { GetTime(), 120 }; AURAS.player = { { name = "Fuerza del paragón", dur = 15, exp = GetTime() + 15, caster = "player" } }; Event("UNIT_AURA", "player"); Event("BAG_UPDATE_COOLDOWN"); for i=1,4 do Tick(0.11) end')
+print('   usé el abalorio (fuera de combate):', bars())
+L.execute('AURAS.player = {}; Event("UNIT_AURA", "player"); for i=1,4 do Tick(0.11) end')
+print('   terminó su efecto:', bars())
+L.execute('COMBAT = true; Event("PLAYER_REGEN_DISABLED"); for i=1,4 do Tick(0.11) end')
+print('   en combate:', bars())
+draw(L, g, f'{OUT}/cd_objetos_barras.png', box=(330, 300, 1040, 700))
+L.execute('SlashCmdList.FOREVERHUD("abalorios")')
+print('   comando:', [clean(p) for p in list(L.eval('PRINTS').values())[-5:]])
+print('TOTAL errores (con objetos en las barras):', len(allerr + report(L, g, 'objetos en las barras')))

@@ -269,6 +269,14 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - `HUD/Auras.lua`: `A.ITEM_SLOTS` (13, 14, 10, 6, 8, 15, 1) y `A:UsableSlot(slot)`: un objeto equipado entra si `GetItemSpell(link)` devuelve algo o si su tooltip tiene una línea "Uso:" (o "Use:"), leído con un tooltip oculto propio (`ForeverHUDUseTip`; `ForeverHUDScanTip` ya lo usa UI/Gear.lua). Así entran los inventos de ingeniería, que son encantamientos del objeto. `BuildCooldowns` los suma al final (`b.slot`), `UpdateCooldowns` usa `GetInventoryItemCooldown` para ellos. Se rearma con `UNIT_INVENTORY_CHANGED` y se actualiza también con `BAG_UPDATE_COOLDOWN`.
 - `Core.lua`: `cdItems = true`. Página Cooldowns del HUD: casilla "Abalorios de uso y de ingeniería".
 
+### Arreglo v1.61.1 (12/12/2026): abalorios de uso en las barras
+
+**Qué pasó:** el usuario usó un abalorio de uso con el pícaro y esperaba verlo en las barras de "Abalorios y encantamientos"; en la v1.61 iban a la fila de íconos de cooldowns. Además las barras solo se ven en combate o con enemigo, y lo probó fuera de combate.
+- `HUD/Auras.lua`: `A:ItemsWhere()` (`cdItemsWhere`: "bars" por defecto, "row" u "off"; si tenía `cdItems = false`, "off"). `BuildCooldowns` guarda `A.useSlots` y solo pone íconos con "row". `A:UseItems(list)` los suma al grupo `icd` en `CollectAll`: dorada si tenés puesto el buff de su hechizo de uso (`GetItemSpell`), gris que se llena con `GetInventoryItemCooldown`, verde "listo". Con cooldowns de objetos (`SPELL_UPDATE_COOLDOWN`, `BAG_UPDATE_COOLDOWN`) se redibuja.
+- El grupo `icd` fuera de combate ya no se vacía entero: quedan los que tienen tiempo (activos o recargándose).
+- `/fhud abalorios`: lista cada ranura con su objeto y si tiene "Uso:".
+- Página Cooldowns del HUD: la casilla pasa a desplegable (barras, fila o no mostrar).
+
 ## 3. Combate
 
 ### 3a. Alertas en pantalla (hecho, v1.3.0)

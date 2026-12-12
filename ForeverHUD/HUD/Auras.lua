@@ -960,6 +960,7 @@ function A:CollectAll()
             end
         end
     end
+    if self:ItemsWhere() == "bars" and self.groups.icd and db.groups.icd then self:UseItems(self.groups.icd.items) end
     if self:PreviewOn() then self:AddPreview() end
     for _, key in ipairs(db.order) do
         local s, g = db.groups[key], self.groups[key]
@@ -967,7 +968,17 @@ function A:CollectAll()
             if s.kind == "totems" and cls.totems and not (self:PreviewOn() and #g.items > 0) then self:TotemItems(g.items)
             elseif s.kind == "purge" and cls.purge then self:PurgeItems(g.items) end
             if s.sort == "time" then table.sort(g.items, ByTime) end
-            if not ShowOK(s) then wipe(g.items) end
+            if not ShowOK(s) then
+                if key == "icd" then
+                    -- (v1.61.1) fuera de combate igual se ve lo que esta activo o recargandose
+                    for i = #g.items, 1, -1 do
+                        local it = g.items[i]
+                        if not (it.dur and it.dur > 0) then tremove(g.items, i) end
+                    end
+                else
+                    wipe(g.items)
+                end
+            end
         end
     end
 end
@@ -1374,11 +1385,15 @@ function A:BuildCooldowns()
             self.activeCDs[n] = b
         end
     end
-    -- (v1.61) abalorios de uso y cosas de ingenieria equipadas, al final de la fila
-    if H.db.cdItems ~= false then
+    -- (v1.61) abalorios de uso y cosas de ingenieria equipadas: al final de la fila
+    -- o (v1.61.1, por defecto) en las barras de "Abalorios y encantamientos"
+    local where = self:ItemsWhere()
+    self.useSlots = {}
+    if where ~= "off" then
         for _, slot in ipairs(self.ITEM_SLOTS) do
             local tex = self:UsableSlot(slot)
-            if tex then
+            if tex then self.useSlots[#self.useSlots + 1] = slot end
+            if tex and where == "row" then
                 n = n + 1
                 local b = self.cdButtons[n]
                 if not b then
@@ -1401,6 +1416,41 @@ end
 -- tienen "Uso:" (abalorios de uso e inventos de ingenieria como los Aceleradores
 -- de hipervelocidad, que van en el tooltip del objeto y no siempre en GetItemSpell)
 A.ITEM_SLOTS = { 13, 14, 10, 6, 8, 15, 1 }
+
+-- (v1.61.1) Donde van: "bars" (barras de Abalorios y encantamientos), "row" (fila de cooldowns) u "off"
+function A:ItemsWhere()
+    local w = H.db.cdItemsWhere
+    if w then return w end
+    return (H.db.cdItems == false) and "off" or "bars"
+end
+
+-- (v1.61.1) Los objetos de uso como barras: dorada con su efecto puesto, gris
+-- llenandose mientras se recarga y verde cuando esta listo
+function A:UseItems(list)
+    for _, slot in ipairs(self.useSlots or {}) do
+        local link = GetInventoryItemLink("player", slot)
+        if link then
+            local name = GetItemInfo(link)
+            local it = { name = name or link:match("%[(.-)%]") or "?", icon = GetInventoryItemTexture("player", slot) or QMARK,
+                count = 0, order = 1000 + slot }
+            local spell = GetItemSpell and GetItemSpell(link)
+            local bn, bdur, bexp
+            if spell then
+                local _
+                bn, _, _, _, _, bdur, bexp = UnitAura("player", spell, nil, "HELPFUL")
+            end
+            local start, dur, en = GetInventoryItemCooldown("player", slot)
+            if bn and bdur and bdur > 0 and bexp and bexp > 0 then
+                it.dur, it.exp, it.color = bdur, bexp, { 0.85, 0.65, 0.15 }
+            elseif start and dur and dur > 1.5 and en == 1 then
+                it.dur, it.exp, it.rise, it.dim, it.color = dur, start + dur, true, true, { 0.42, 0.42, 0.42 }
+            else
+                it.dur, it.exp, it.color, it.rtext = 0, 0, { 0.22, 0.62, 0.22 }, "listo"
+            end
+            list[#list + 1] = it
+        end
+    end
+end
 do
     local tip
     local function HasUse(slot)
@@ -1762,6 +1812,24 @@ function A:Create()
     self:BuildEntries()
     self.built = true
 
+    -- (v1.61.1) /fhud abalorios: que objetos de uso ve y donde los muestra
+    H.commands["abalorios"] = function()
+        local names = { [13] = "abalorio 1", [14] = "abalorio 2", [10] = "guantes", [6] = "cinturón", [8] = "botas", [15] = "capa", [1] = "casco" }
+        local where = A:ItemsWhere()
+        H:Print("objetos de uso (se muestran " .. (where == "bars" and "en las barras de Abalorios y encantamientos" or where == "row" and "en la fila de cooldowns" or "apagados") .. "):")
+        local any
+        for _, slot in ipairs(A.ITEM_SLOTS) do
+            local link = GetInventoryItemLink("player", slot)
+            if link then
+                local ok = A:UsableSlot(slot)
+                H:Print("  " .. names[slot] .. ": " .. link .. (ok and " |cff40ff40se usa|r" or " |cff999999no tiene «Uso:»|r"))
+                any = true
+            end
+        end
+        if not any then H:Print("  no tenés nada equipado en esas ranuras.") end
+    end
+    H.commandHelp[#H.commandHelp + 1] = "  /fhud abalorios      - qué abalorios y cosas de ingeniería de uso detecta"
+
     local ev = CreateFrame("Frame")
     for _, e in ipairs({
         "UNIT_AURA", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "PLAYER_TOTEM_UPDATE",
@@ -1806,7 +1874,7 @@ function A:OnEvent(event, unit)
         end
     elseif event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_USABLE" or event == "BAG_UPDATE" or event == "BAG_UPDATE_COOLDOWN" then
         self:UpdateCooldowns()
-        if self.hasCDEntries then self.dirty = true end
+        if self.hasCDEntries or (self.useSlots and #self.useSlots > 0) then self.dirty = true end
     elseif event == "SPELLS_CHANGED" or event == "PLAYER_LEVEL_UP" then
         self:BuildEntries()
         self:BuildCooldowns()
@@ -1830,6 +1898,7 @@ function A:OnEvent(event, unit)
             self:BuildCooldowns()
             self:UpdateCooldowns()
             self:Anchor()
+            self.dirty = true
             if H.moveMode then H:SetMoveMode(true) end
         end
     elseif event == "PLAYER_REGEN_DISABLED" then
@@ -2235,13 +2304,14 @@ function A:BuildCooldownPage(C, p)
     C:Check(p, 0, y, "Separados del HUD (se mueven aparte en el modo mover)",
         function() return db().cdDetached end, function(v) A:SetDetached(v) end,
         "Separados, no se achican: quedan en una fila del tamaño elegido, donde los pongas.")
-    y = y - 26
-    C:Check(p, 0, y, "Abalorios de uso y de ingeniería (se suman solos al final)",
-        function() return db().cdItems ~= false end,
-        function(v) db().cdItems = v; A:BuildCooldowns(); A:UpdateCooldowns(); A:Anchor(); if H.moveMode then H:SetMoveMode(true) end end,
-        "Los objetos equipados que se activan (los que dicen «Uso:»): abalorios, y en guantes, cinturón, botas, capa o casco " ..
-        "las cosas de ingeniería como los Aceleradores de hipervelocidad. Con el reloj mientras se recargan.")
-    y = y - 32
+    y = y - 30
+    C:Dropdown(p, 0, y, "Abalorios de uso y de ingeniería (los que dicen «Uso:»)", 230, {
+        { value = "bars", text = "En las barras de Abalorios y encantamientos" },
+        { value = "row", text = "En la fila de cooldowns (íconos)" },
+        { value = "off", text = "No mostrar" },
+    }, function() return A:ItemsWhere() end,
+        function(v) db().cdItemsWhere = v; A:BuildCooldowns(); A:UpdateCooldowns(); A:Anchor(); A.dirty = true; if H.moveMode then H:SetMoveMode(true) end end)
+    y = y - 50
     C:Slider(p, 0, y, "Tamaño de los íconos", 14, 40, 1,
         function() return db().cdSize end, function(v) db().cdSize = v; Apply() end)
     y = y - 58

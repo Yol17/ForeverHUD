@@ -1,4 +1,4 @@
-ForeverHUD v1.61.0 - WotLK 3.3.5a
+ForeverHUD v1.61.1 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -372,8 +372,14 @@ tooltip) se suman solos al final de la fila de cooldowns del HUD, con
 el reloj mientras se recargan: abalorios de uso y, en guantes,
 cinturon, botas, capa o casco, las cosas de ingenieria (Aceleradores
 de hipervelocidad, cohete de mano, cinturon de fragmentacion,
-propulsores...). Se cambian solos al cambiarte el equipo. Se apagan en
-HUD > Cooldowns del HUD ("Abalorios de uso y de ingenieria").
+propulsores...). Se cambian solos al cambiarte el equipo.
+- Desde 1.61.1 van por defecto a las barras de "Abalorios y
+  encantamientos": dorada mientras dura su efecto, gris llenandose
+  mientras se recarga, verde cuando esta listo. En HUD > Cooldowns del
+  HUD se elige: en las barras, en la fila de cooldowns o no mostrar.
+- Fuera de combate, en las barras se ven los que estan activos o
+  recargandose (los listos solo en combate o con un enemigo).
+- /fhud abalorios dice que objetos de uso detecta en cada ranura.
 
 Arreglo en 1.60.1: las auras de ejemplo de la vista previa ya no quedan
 trabadas en pantalla al cerrar el modo mover o la configuracion.
