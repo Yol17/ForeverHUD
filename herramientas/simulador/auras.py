@@ -618,3 +618,36 @@ on2 = L.eval('ForeverHUD.Auras:PreviewOn()')
 n = L.eval('(function() local n=0 for _,g in pairs(ForeverHUD.Auras.groups) do for _,it in ipairs(g.items) do if it.preview then n=n+1 end end end return n end)()')
 print('vista previa con la página abierta:', on1, '| cerrada y refrescada:', on2, '| ítems de ejemplo:', n)
 print('TOTAL errores (vista previa trabada):', len(allerr + report(L, g, 'vista previa trabada')) + (1 if on2 or n else 0))
+
+# ----- (v1.61) abalorios de uso y cosas de ingeniería en la fila de cooldowns -----
+L, g = new_world('ROGUE')
+L.execute('''
+  EQUIP = { [13] = "|Hitem:47131|h[Veredicto de la muerte]|h", [14] = "|Hitem:44253|h[Carta de la Luna Negra: Grandeza]|h",
+            [10] = "|Hitem:47106:3604|h[Guantes]|h", [6] = "|Hitem:1|h[Cinturón]|h" }
+  ITEMUSE = { [EQUIP[13]] = "Fuerza del paragón" }       -- abalorio de uso
+  TIPUSE = { [10] = true }                                -- Aceleradores: solo en el tooltip
+  ITEMCD = {}
+  GetInventoryItemLink = function(_, s) return EQUIP[s] end
+  GetItemSpell = function(link) return ITEMUSE[link] end
+  GetInventoryItemTexture = function(_, s) return EQUIP[s] and ("Interface\\\\Icons\\\\slot" .. s) end
+  GetInventoryItemCooldown = function(_, s) local c = ITEMCD[s]; if c then return c[1], c[2], 1 end return 0, 0, 1 end
+  -- el tooltip de lectura ya se creó al entrar: se le dan los métodos de un GameTooltip
+  local f = ForeverHUDUseTip
+  local lines = {}
+  f.ClearLines = function() lines = {} end
+  f.SetOwner = function() end
+  f.SetInventoryItem = function(_, u, s) lines = { "objeto" }; if TIPUSE[s] then lines[2] = "Uso: Aumenta tu índice de celeridad en 340 durante 12 s." end
+    for i, t in ipairs(lines) do _G["ForeverHUDUseTipTextLeft" .. i] = { GetText = function() return t end } end end
+  f.NumLines = function() return #lines end
+  Event("UNIT_INVENTORY_CHANGED", "player"); for i=1,3 do Tick(0.11) end''')
+slots = lambda: [L.eval('ForeverHUD.Auras.activeCDs[%d].slot or false' % (i + 1)) for i in range(L.eval('#ForeverHUD.Auras.activeCDs'))]
+print('fila de cooldowns (ranura de objeto o false = hechizo):', slots())
+L.execute('ITEMCD[10] = { GetTime(), 60 }; Event("BAG_UPDATE_COOLDOWN"); for i=1,5 do Tick(0.11) end')
+b = '(function() for _,b in ipairs(ForeverHUD.Auras.activeCDs) do if b.slot==10 then return b end end end)()'
+print('   guantes usados:', L.eval(b + '.time.text'), '| gris:', L.eval(b + '.icon.desat'))
+draw(L, g, f'{OUT}/cd_objetos.png', box=(330, 300, 1040, 700))
+L.execute('ForeverHUD.db.cdItems = false; ForeverHUD.Auras:BuildCooldowns()')
+print('   apagado:', slots())
+L.execute('ForeverHUD.db.cdItems = true; ForeverHUD.Auras:BuildCooldowns(); ForeverHUD.Config:Open("cooldowns"); for i=1,3 do Tick(0.11) end')
+draw(L, g, f'{OUT}/cd_objetos_config.png', box=(300, 60, 1065, 800), S=1.3)
+print('TOTAL errores (con objetos en la fila):', len(allerr + report(L, g, 'objetos en la fila')))

@@ -1,4 +1,4 @@
-ForeverHUD v1.60.1 - WotLK 3.3.5a
+ForeverHUD v1.61.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -365,6 +365,15 @@ cambia como cualquier grupo de auras):
 - Si quitas uno de la lista, no vuelve solo. Uno que no salta hace una
   semana (te sacaste el abalorio) deja de verse.
 - Por defecto se ve en combate o con un enemigo apuntado.
+
+ABALORIOS DE USO Y DE INGENIERIA EN LA FILA DE COOLDOWNS (nuevo en 1.61)
+Los objetos equipados que se activan (los que dicen "Uso:" en el
+tooltip) se suman solos al final de la fila de cooldowns del HUD, con
+el reloj mientras se recargan: abalorios de uso y, en guantes,
+cinturon, botas, capa o casco, las cosas de ingenieria (Aceleradores
+de hipervelocidad, cohete de mano, cinturon de fragmentacion,
+propulsores...). Se cambian solos al cambiarte el equipo. Se apagan en
+HUD > Cooldowns del HUD ("Abalorios de uso y de ingenieria").
 
 Arreglo en 1.60.1: las auras de ejemplo de la vista previa ya no quedan
 trabadas en pantalla al cerrar el modo mover o la configuracion.

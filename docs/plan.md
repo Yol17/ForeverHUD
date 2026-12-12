@@ -262,6 +262,13 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 **Por qué:** `Config:RefreshAll()` (lo llaman los perfiles, comandos, el medidor de daño y otros) ejecuta el `onShow` de todas las páginas aunque la ventana esté cerrada; las de auras ponían `A.cfgOpen = true` y, como la página nunca se había mostrado, su `OnHide` no lo apagaba. La vista previa quedaba prendida para siempre.
 **Arreglo:** `A:CfgVisible()`: la vista previa por configuración solo vale si alguna página de auras (`A.cfgPages`, anotadas en `PreviewHook`) se ve de verdad (`IsVisible`). Prueba nueva en `auras.py` ("vista previa trabada"), que con el código anterior daba 12 ítems de ejemplo.
 
+### Etapa 11, paso 16b: abalorios de uso y de ingeniería en la fila de cooldowns (v1.61.0, 12/12/2026)
+
+**Qué pidió el usuario:** probando la v1.60 con el pícaro, activaba abalorios y cosas de ingeniería y no veía su cooldown (la v1.60 solo cubre los que saltan solos, con cooldown interno). Le propuse sumarlos a la fila de cooldowns y dijo "dale".
+
+- `HUD/Auras.lua`: `A.ITEM_SLOTS` (13, 14, 10, 6, 8, 15, 1) y `A:UsableSlot(slot)`: un objeto equipado entra si `GetItemSpell(link)` devuelve algo o si su tooltip tiene una línea "Uso:" (o "Use:"), leído con un tooltip oculto propio (`ForeverHUDUseTip`; `ForeverHUDScanTip` ya lo usa UI/Gear.lua). Así entran los inventos de ingeniería, que son encantamientos del objeto. `BuildCooldowns` los suma al final (`b.slot`), `UpdateCooldowns` usa `GetInventoryItemCooldown` para ellos. Se rearma con `UNIT_INVENTORY_CHANGED` y se actualiza también con `BAG_UPDATE_COOLDOWN`.
+- `Core.lua`: `cdItems = true`. Página Cooldowns del HUD: casilla "Abalorios de uso y de ingeniería".
+
 ## 3. Combate
 
 ### 3a. Alertas en pantalla (hecho, v1.3.0)

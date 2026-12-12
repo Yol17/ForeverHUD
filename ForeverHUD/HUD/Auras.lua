@@ -1365,7 +1365,7 @@ function A:BuildCooldowns()
                 b = NewCDButton(self.cdRow)
                 self.cdButtons[n] = b
             end
-            b.spell, b.def = name, c
+            b.spell, b.def, b.slot = name, c, nil
             b.glowName = c.glow and GetSpellInfo(c.glow.id) or nil
             b.icon:SetTexture(tex)
             b.cdStart = nil
@@ -1374,7 +1374,61 @@ function A:BuildCooldowns()
             self.activeCDs[n] = b
         end
     end
+    -- (v1.61) abalorios de uso y cosas de ingenieria equipadas, al final de la fila
+    if H.db.cdItems ~= false then
+        for _, slot in ipairs(self.ITEM_SLOTS) do
+            local tex = self:UsableSlot(slot)
+            if tex then
+                n = n + 1
+                local b = self.cdButtons[n]
+                if not b then
+                    b = NewCDButton(self.cdRow)
+                    self.cdButtons[n] = b
+                end
+                b.spell, b.def, b.slot, b.glowName = nil, nil, slot, nil
+                b.icon:SetTexture(tex)
+                b.cdStart = nil
+                b.cd:Hide()
+                b.count:SetText("")
+                self.activeCDs[n] = b
+            end
+        end
+    end
     self:LayoutCooldowns()
+end
+
+-- (v1.61) Abalorios (13, 14), guantes, cinturon, botas, capa y casco: los que
+-- tienen "Uso:" (abalorios de uso e inventos de ingenieria como los Aceleradores
+-- de hipervelocidad, que van en el tooltip del objeto y no siempre en GetItemSpell)
+A.ITEM_SLOTS = { 13, 14, 10, 6, 8, 15, 1 }
+do
+    local tip
+    local function HasUse(slot)
+        if not tip then
+            tip = CreateFrame("GameTooltip", "ForeverHUDUseTip", nil, "GameTooltipTemplate")
+            tip:SetOwner(UIParent, "ANCHOR_NONE")
+        end
+        tip:ClearLines()
+        tip:SetOwner(UIParent, "ANCHOR_NONE")
+        tip:SetInventoryItem("player", slot)
+        for i = 2, tip:NumLines() do
+            local fs = _G["ForeverHUDUseTipTextLeft" .. i]
+            local t = fs and fs:GetText()
+            if t and (t:find("^Uso:") or t:find("^Use:")) then return true end
+        end
+        return false
+    end
+    function A:UsableSlot(slot)
+        local link = GetInventoryItemLink("player", slot)
+        if not link then return nil end
+        local use = GetItemSpell and GetItemSpell(link)
+        if not use then
+            local ok, r = pcall(HasUse, slot)
+            use = ok and r
+        end
+        if not use then return nil end
+        return GetInventoryItemTexture("player", slot) or QMARK
+    end
 end
 
 -- Una sola fila: si no entran al tamaño elegido, se achican (hasta 14 px);
@@ -1435,7 +1489,9 @@ end
 function A:UpdateCooldowns()
     if not self.cdRow then return end
     for _, b in ipairs(self.activeCDs) do
-        local start, dur, enabled = GetSpellCooldown(b.spell)
+        local start, dur, enabled
+        if b.slot then start, dur, enabled = GetInventoryItemCooldown("player", b.slot)
+        else start, dur, enabled = GetSpellCooldown(b.spell) end
         local ready = true
         if start and dur and dur > 1.5 and enabled == 1 then
             ready = false
@@ -1454,7 +1510,8 @@ function A:UpdateCooldowns()
             b.icon:SetDesaturated(false)
             b.readyAt = nil
             b.time:SetText("")
-            local usable, noPower = IsUsableSpell(b.spell)
+            local usable, noPower = true, nil
+            if b.spell then usable, noPower = IsUsableSpell(b.spell) end
             if noPower then
                 b.icon:SetVertexColor(0.45, 0.45, 1)
             elseif not usable then
@@ -1712,7 +1769,7 @@ function A:Create()
         "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "SPELLS_CHANGED", "PLAYER_LEVEL_UP",
         "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED",
         "UNIT_INVENTORY_CHANGED", "BAG_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_UNGHOST",
-        "UNIT_COMBO_POINTS", "UPDATE_SHAPESHIFT_FORM", "UNIT_PET", "UNIT_HAPPINESS",
+        "UNIT_COMBO_POINTS", "UPDATE_SHAPESHIFT_FORM", "UNIT_PET", "UNIT_HAPPINESS", "BAG_UPDATE_COOLDOWN",
     }) do
         ev:RegisterEvent(e)
     end
@@ -1747,7 +1804,7 @@ function A:OnEvent(event, unit)
         elseif unit and (unit:find("^party") or unit:find("^raid")) then
             self.dirtyGroup = true   -- el grupo se revisa como mucho cada 0,5 s
         end
-    elseif event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_USABLE" or event == "BAG_UPDATE" then
+    elseif event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_USABLE" or event == "BAG_UPDATE" or event == "BAG_UPDATE_COOLDOWN" then
         self:UpdateCooldowns()
         if self.hasCDEntries then self.dirty = true end
     elseif event == "SPELLS_CHANGED" or event == "PLAYER_LEVEL_UP" then
@@ -1767,7 +1824,14 @@ function A:OnEvent(event, unit)
         self.dirty = true
         self:UpdateWarn()
     elseif event == "UNIT_INVENTORY_CHANGED" then
-        if unit == "player" then self:UpdateWarn() end
+        if unit == "player" then
+            self:UpdateWarn()
+            -- (v1.61) te cambiaste un abalorio o los guantes: la fila se vuelve a armar
+            self:BuildCooldowns()
+            self:UpdateCooldowns()
+            self:Anchor()
+            if H.moveMode then H:SetMoveMode(true) end
+        end
     elseif event == "PLAYER_REGEN_DISABLED" then
         self.dirty = true
         self:Scan()
@@ -2171,6 +2235,12 @@ function A:BuildCooldownPage(C, p)
     C:Check(p, 0, y, "Separados del HUD (se mueven aparte en el modo mover)",
         function() return db().cdDetached end, function(v) A:SetDetached(v) end,
         "Separados, no se achican: quedan en una fila del tamaño elegido, donde los pongas.")
+    y = y - 26
+    C:Check(p, 0, y, "Abalorios de uso y de ingeniería (se suman solos al final)",
+        function() return db().cdItems ~= false end,
+        function(v) db().cdItems = v; A:BuildCooldowns(); A:UpdateCooldowns(); A:Anchor(); if H.moveMode then H:SetMoveMode(true) end end,
+        "Los objetos equipados que se activan (los que dicen «Uso:»): abalorios, y en guantes, cinturón, botas, capa o casco " ..
+        "las cosas de ingeniería como los Aceleradores de hipervelocidad. Con el reloj mientras se recargan.")
     y = y - 32
     C:Slider(p, 0, y, "Tamaño de los íconos", 14, 40, 1,
         function() return db().cdSize end, function(v) db().cdSize = v; Apply() end)
