@@ -1,4 +1,4 @@
-ForeverHUD v1.68.0 - WotLK 3.3.5a
+ForeverHUD v1.69.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -385,6 +385,38 @@ propulsores...). Se cambian solos al cambiarte el equipo.
 
 Arreglo en 1.60.1: las auras de ejemplo de la vista previa ya no quedan
 trabadas en pantalla al cerrar el modo mover o la configuracion.
+
+RAYOS DE LUZ Y FLECHA (1.69)
+Mapas y misiones > Rayos de luz y flecha. IMPORTANTE: esta version trae
+archivos nuevos (UI\Beams.lua y dos texturas): cerra el juego y volve
+a abrirlo (con /reload no se cargan).
+- Rayo de luz sobre la placa de nombre de lo que te interesa:
+  objetivos de tus misiones, raros que ya viste (se anotan solos al
+  apuntarlos o pasarles el mouse), elites y jefes, los nombres de tu
+  lista y tu objetivo. Cada uno con su estilo y su color:
+    A: pilar fino.  B: columna con aro en el suelo.
+    C: pilar con icono (el numero de la mision en el mapa) y al lado
+       cuanto falta (3/8), "Raro", "Elite", "Tu lista".
+- Se ve a traves de las paredes y solo hasta donde el juego muestra las
+  placas. Las placas de enemigos (V) se prenden solas; opcion para las
+  de aliados (Shift+V), para PNJ de mision amistosos.
+- Ancho, alto, largo hacia abajo, brillo, pulso, aro, icono, texto,
+  como mucho cuantos a la vez, ocultar en combate o en mazmorras.
+- Mi lista: escribir un nombre o "Agregar mi objetivo"; coincidencia
+  parcial ("lobo" marca a todos los lobos). /fhud rayo Nombre (o
+  /fhud rayo con algo apuntado) suma o saca.
+- Flecha (D): las plantas, menas, cofres y objetos del suelo no tienen
+  placa, asi que no pueden tener rayo (el juego no le dice a ningun
+  addon donde estan). La flecha apunta al lugar conocido mas cercano
+  (los de Recoleccion del mapa y los objetivos y entregas de tus
+  misiones) y dice a cuantos metros esta. Al llegar pasa sola al
+  siguiente; clic en la flecha: saltear; clic derecho: opciones.
+  Las hierbas y minerales son lugares donde suelen aparecer: pueden no
+  estar en ese momento.
+- En el modo mover: la flecha se acomoda como todo, y aparece una
+  muestra de los rayos con sus opciones (estilo de cada tipo, ancho,
+  alto, brillo, pulso) en la ventanita y en el clic derecho.
+- /fhud rayos y /fhud flecha prenden o apagan cada cosa.
 
 VENTANA COMO LA MAQUETA (1.68)
 - El arbol y la pagina van cada uno en su recuadro.

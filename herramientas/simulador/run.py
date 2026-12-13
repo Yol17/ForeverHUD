@@ -2,7 +2,7 @@ import lupa.lua51 as l, re, sys
 from PIL import Image, ImageDraw, ImageFont
 import os
 R=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..'))+'/'
-FONT='/root/.fonts/marcellus-latin-400-normal.ttf'
+FONT=next(f for f in ('/root/.fonts/marcellus-latin-400-normal.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf') if os.path.exists(f))
 _f={}
 def font(s):
     s=max(1,round(s)); 

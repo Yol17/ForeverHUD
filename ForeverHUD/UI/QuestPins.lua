@@ -2399,6 +2399,31 @@ T.MiniGather = function(add, key)
     end
 end
 
+-- (v1.69) Para la flecha de los rayos de luz (UI\Beams.lua): lugares de la base
+-- del mapa (sin tus filtros del mapa), de los tipos pedidos (want[1..4]).
+-- Devuelve { x, y, nombre, tipo 1-4, ícono }.
+local arrowCache = {}
+H.GatherArrowNodes = function(key, want, onlyCan)
+    if not key or not Data() or not GD() then return end
+    if not next(gskill) then T.GatherSkills() end
+    local sig = key .. (want[1] and "o" or "") .. (want[2] and "h" or "") .. (want[3] and "c" or "") ..
+        (want[4] and "f" or "") .. (onlyCan and "1" or "0")
+    for k = 1, 4 do sig = sig .. ":" .. (gskill[k] or 0) end
+    if arrowCache.sig == sig then return arrowCache.list end
+    local g, out = GD(), {}
+    for _, e in ipairs(g.nodes[key] or {}) do
+        for j = 3, #e do
+            local ty = g.types[e[j]]
+            if ty and want[ty[1]] and (not onlyCan or CanGather(ty)) then
+                out[#out + 1] = { e[1] / 1000, e[2] / 1000, ty[4], ty[1], TypeIcon(e[j]) }
+                break
+            end
+        end
+    end
+    arrowCache.sig, arrowCache.list = sig, out
+    return out
+end
+
 local function Changed()
     cache = {}
     if T.MiniDirty then T.MiniDirty() end
@@ -3353,9 +3378,12 @@ X.LogChanged = function(old, new)
 end
 
 -- Marca en las nameplates: el color y el número de la misión en el mapa -----------
+-- (v1.69) X.PlateInfo es lo mismo sin mirar la opción de la marca: lo usan los
+-- rayos de luz (UI\Beams.lua), que tienen su propia opción. Guarda también el
+-- renglón del registro (b) para mostrar cuánto falta.
 local plateNames, plateRev, plateKey
-X.PlateMark = function(name)
-    if not name or not Q or not HB().plates then return end
+X.PlateInfo = function(name)
+    if not name or not Q then return end
     -- con el mapa abierto puede estar mirando otra zona: se queda con la última
     local key = not WorldMapFrame:IsShown() and MapKey() or plateKey
     if plateRev ~= rev or plateKey ~= key then
@@ -3367,16 +3395,50 @@ X.PlateMark = function(name)
             for _, v in ipairs(l) do
                 local e = num[v[1]]
                 if e and (not plateNames[nm] or not plateNames[nm].n or e.n < plateNames[nm].n) then
-                    plateNames[nm] = { n = e.n, color = e.color }
+                    plateNames[nm] = { n = e.n, color = e.color, b = v[2] }
                 elseif not plateNames[nm] then
-                    plateNames[nm] = { color = { 1, 0.82, 0 } }
+                    plateNames[nm] = { color = { 1, 0.82, 0 }, b = v[2] }
                 end
             end
         end
     end
     return plateNames[name]
 end
+X.PlateMark = function(name)
+    if not HB().plates then return end
+    return X.PlateInfo(name)
+end
 H.QuestPlateMark = function(name) return X.PlateMark(name) end
+
+-- (v1.69) Para los rayos de luz y la flecha (UI\Beams.lua) ---------------------
+H.QuestBeamInfo = function(name)
+    if not Q and not Data() then return end
+    return X.PlateInfo(name)
+end
+H.QuestMapKey = function() return MapKey() end
+H.QuestMapDims = function(key)
+    if not key or (not Q and not Data()) then return end
+    return MAPS[key]
+end
+-- Objetivos sin terminar y entregas del mapa: { x, y, nombre, color =, sub =, turnin = }
+H.QuestArrowPoints = function(key)
+    if not key or (not Q and not Data()) then return end
+    local out = {}
+    for _, e in ipairs(State(key).own) do
+        if e.st.complete then
+            for _, p in ipairs(e.ends) do
+                out[#out + 1] = { p[1], p[2], p[3], turnin = true, sub = "Entregar: " .. (e.st.title or "?"),
+                    icon = "Interface\\GossipFrame\\ActiveQuestIcon" }
+            end
+        else
+            for _, p in ipairs(e.pts) do
+                out[#out + 1] = { p[1], p[2], p[3], color = e.color, sub = (p[4] and p[4][1]) or e.st.title,
+                    icon = "Interface\\GossipFrame\\AvailableQuestIcon" }
+            end
+        end
+    end
+    return out
+end
 
 -- Aceptar y entregar solo ------------------------------------------------------
 local paused = false

@@ -990,6 +990,21 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 - **v1.44.2** (el usuario: "lo de libres anda raro... 59/80 no tiene sentido; que diga los espacios libres o los ocupados 21/80", y que no se actualiza): el pie dice "Ocupadas: 21 / 80" (y cada bolsa especial igual); después de cada cambio se vuelve a dibujar otra vez a los 0,6 s; los errores se vuelven a avisar cada 30 s en vez de una sola vez.
 - Errores al chat con `pcall` (cada mensaje se repite como mucho cada 30 s). Simulador: `herramientas/simulador/bolsas.py` (prueba dibujar, ordenar, guardar materiales, otro personaje y dibuja PNG).
 
+## Etapa 15: rayos de luz y flecha (v1.69.0, 12/12/2026)
+
+**Qué pidió el usuario:** un addon como uno que le mostraron, que pone un rayo de luz sobre los objetivos que quieras (plantas, menas, enemigos, objetos de misión) "para encontrar más fácil materiales, enemigos u objetos de misión". Se le explicó el límite del cliente: en 3.3.5a un addon solo sabe dónde están en pantalla las unidades con placa de nombre; los objetos del mundo (plantas, menas, cofres, objetos del suelo) no tienen placa ni API de posición en pantalla (los addons de WoW: Forever lo hacen con el sistema de soft-interact, que no existe en 3.3.5a; un mod del cliente que lea la memoria no se hace). De las maquetas (A pilar fino, B columna con aro, C pilar con ícono y D flecha para materiales) pidió **las 4, personalizables**.
+
+**Cómo quedó (`UI\Beams.lua`, archivo nuevo en el `.toc`; texturas nuevas `Media\Beam.tga` y `Media\BeamRing.tga`, de `herramientas/texturas.py`):**
+- **Placas:** se reconocen igual que en `Nameplates.lua` (hijo sin nombre de `WorldFrame` con la textura `Nameplate-Border`); como el estilo dorado les saca esa textura, `Nameplates.lua` exporta `H.IsNameplate(f)`. Se lee el nombre, el ícono de jefe y el dragón de élite de las regiones. Al reciclarse una placa (`OnShow`) se mira de nuevo en el próximo cuadro.
+- **Rayo:** marco hijo de la placa (aparece, desaparece y la sigue sola), anclado `BOTTOM` al centro de la placa menos "largo hacia abajo". Texturas blancas con mezcla `ADD` teñidas con el color: núcleo, columna y halo (B), aro aplastado en el suelo (B), disco con número o marca de banda/calavera y texto (C). Pulso por `OnUpdate` (seno sobre el alfa).
+- **Categorías, por prioridad:** tu lista (nombre exacto o parcial, sin mayúsculas), raros (`UnitClassification` al apuntar o pasar el mouse; se guardan en `H.db.beams.rares`, tope 400), objetivos de misiones (`H.QuestBeamInfo`: lo mismo que la marca en las nameplates de QuestPins pero sin depender de esa opción; trae número, color y el renglón del registro para el "3/8"), élites y jefes (regiones de la placa) y tu objetivo. Cada una con encendido, estilo y color.
+- **Placas solas:** con la opción prendida se pone `nameplateShowEnemies` (y `nameplateShowFriends` si se pide) y se guarda el valor anterior en `H.db.beams.platesPrev` para devolverlo al apagar.
+- **Flecha (D):** marco movible (`beamArrow`). Destinos del mapa actual: `H.QuestArrowPoints` (objetivos sin terminar con el color de la misión y entregas de las terminadas) y `H.GatherArrowNodes` (lugares de la base de Recolección por tipo, sin los filtros del mapa, con "solo si te da la profesión"). Distancia en metros con `H.QuestMapDims` (tamaño del mapa en yardas), ángulo como la flecha de los marcos de banda (`atan2` + `GetPlayerFacing`). Al quedar a menos de "pasa al siguiente" el lugar se marca visitado por N minutos; clic saltea, clic derecho abre la página. Con el mapa del mundo abierto no cambia de destino (puede estar mirando otra zona); sin posición, `SetMapToCurrentZone` cada 3 s.
+- **Modo mover:** muestra de tres rayos (misiones, raros, tu lista) registrada como `beams` con opciones rápidas (ancho, alto, largo, brillo, pulso y estilo de cada tipo), y la flecha de muestra con las suyas.
+- **Configuración:** Mapas y misiones > "Rayos de luz y flecha", página fusionada con pestañas Rayos, Mi lista y Flecha (`MERGE.beamsall`), sinónimos en el buscador (rayo, luz, flecha, hierbas, minerales...). Comandos `/fhud rayos`, `/fhud rayo [nombre]`, `/fhud flecha`.
+- **QuestPins:** solo se agregan funciones (`X.PlateInfo`, `H.QuestBeamInfo`, `H.QuestMapKey`, `H.QuestMapDims`, `H.QuestArrowPoints`, `H.GatherArrowNodes`); el mapa no cambia.
+- Errores al chat con `pcall` (cada uno como mucho cada 30 s). Simulador: `herramientas/simulador/rayos.py` (con la base real de Questie y el registro de Corona de Hielo de `t1.py`) y `config.py` dibuja las tres pestañas.
+
 ## Hoja de ruta (un chat por etapa)
 
 | # | Etapa | Esfuerzo | Por qué en este orden |
@@ -1012,6 +1027,7 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 | 12 | Pulido, perfiles y correcciones de marcas de mapas | Continuo | — |
 | 13 | Boss mod propio para WotLK (reemplaza a DBM) | Grande | Cuando haya tiempo; mientras tanto, DBM por separado |
 | 14 | Bolsas y banco unificados (**hecho y probado, v1.44.0 a v1.44.2**; ver "Etapa 14") | Grande | Reemplaza una parte importante de la UI |
+| 15 | Rayos de luz y flecha (**hecho, v1.69.0**, falta probar en el juego; ver "Etapa 15") | Medio | Pedido del usuario (como un addon que le mostraron) |
 
 ## Decisiones (03/12/2026)
 

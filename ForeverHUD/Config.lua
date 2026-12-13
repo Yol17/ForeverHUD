@@ -87,6 +87,9 @@ local DESC = {
     profiles = "Copiar la configuración de otro personaje tuyo o volver todo a como venía.",
     auraspec = "Un armado distinto de efectos para cada juego de talentos (spec), por si jugás de dos formas.",
     auraexport = "Pasar tu armado de efectos a otro personaje o a un amigo, como un texto para copiar y pegar.",
+    beams = "Un rayo de luz sobre los enemigos y PNJ que te interesan (misiones, raros, élites, tu lista), para verlos de lejos.",
+    beamlist = "Los nombres que siempre tienen rayo de luz, y los raros que ya viste.",
+    beamarrow = "Una flecha que te lleva a hierbas, minerales, cofres y objetivos de misiones, con los metros que faltan.",
 }
 
 -- Palabras del juego: se explican solas en los tooltips la primera vez que aparecen
@@ -414,6 +417,8 @@ local SYN = {
     { "trinket", "abalorio" },
     { "interrumpir", "patada", "kick", "cortar" },
     { "cast", "casteo", "lanzar" },
+    { "rayo", "beam", "luz", "pilar", "resaltar" },
+    { "flecha", "arrow", "hierbas", "minerales", "menas", "plantas", "recoleccion" },
     { "frames", "marcos", "recuadros" },
     { "raid", "banda" },
     { "party", "grupo" },
@@ -1034,7 +1039,7 @@ local PAGE_MAP = {
     tradeskill = { "windows", "Profesiones", 5 },     bags = { "windows", "Bolsas y banco", 6 },
     worldmap = { "maps", "Mapa del mundo", 1 },       quests = { "maps", "Misiones en el mapa", 2 },
     questhelp = { "maps", "Ayudas para misiones", 3 }, questguide = { "maps", "Registro de misiones", 4 },
-    dungeons = { "maps", "Mapas de mazmorras", 5 },
+    dungeons = { "maps", "Mapas de mazmorras", 5 },  beamsall = { "maps", "Rayos de luz y flecha", 6 },
     gear = { "gear", "Nivel y GearScore", 1 },        bis = { "gear", "Mejor equipo (BiS)", 2 },
     vendor = { "qol", "Vendedor y reparación", 1 },   reminders = { "qol", "Recordatorios", 2 },
     gold = { "qol", "Oro", 3 },
@@ -1061,6 +1066,8 @@ local MERGE = {
         { "interface", "Barras y minimapa" }, { "buttons", "Aspecto de los botones" } } },
     talentsall = { title = "Talentos", subs = {
         { "talents", "Ventana de talentos" }, { "talentside", "Columna lateral" } } },
+    beamsall = { title = "Rayos de luz y flecha", subs = {
+        { "beams", "Rayos" }, { "beamlist", "Mi lista" }, { "beamarrow", "Flecha" } } },
 }
 local SUB_OF = {}
 for pk, m in pairs(MERGE) do

@@ -394,6 +394,10 @@ local function Skin(frame)
     OnShow(frame)
 end
 
+-- (v1.69) Los rayos de luz (UI\Beams.lua) reconocen así las placas que ya tienen
+-- el estilo (a esas se les saca la textura del borde con la que se reconocen)
+H.IsNameplate = function(f) return plates[f] ~= nil end
+
 local function Scan()
     local n = WorldFrame:GetNumChildren()
     if n == lastChildren then return end

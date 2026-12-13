@@ -2,6 +2,7 @@
 #   Ring.tga    aro dorado para el retrato redondo (con brillo arriba y sombra abajo)
 #   RingBg.tga  disco oscuro que va detras del retrato
 #   Arrow.tga   flecha dorada que apunta hacia arriba (se gira para señalar a cada integrante)
+#   Beam.tga, BeamRing.tga  rayo de luz y aro (v1.69, ver abajo)
 # 128x128, RGBA sin comprimir (lo que lee el cliente 3.3.5a).
 import math, os
 from PIL import Image
@@ -62,4 +63,36 @@ def arrow(dx, dy):
     return (0, 0, 0, 0)
 
 render(arrow).save(os.path.join(OUT, 'Arrow.tga'))
+# (v1.69) Rayos de luz (UI\Beams.lua): blancos, se tiñen con SetVertexColor y se
+# dibujan con mezcla ADD.
+#   Beam.tga      64x256, columna de luz: fuerte abajo y se apaga hacia arriba,
+#                 centro brillante con un halo suave a los costados
+#   BeamRing.tga  128x128, aro de luz suave para el suelo (se aplasta al dibujarlo)
+def render_wh(fn, w, h):
+    big = Image.new('RGBA', (w * SS, h * SS))
+    px = big.load()
+    for y in range(h * SS):
+        for x in range(w * SS):
+            px[x, y] = fn((x + 0.5) / SS, (y + 0.5) / SS)
+    return big.resize((w, h), Image.LANCZOS)
+
+BW, BH = 64, 256
+def beam(x, y):
+    dx = (x - BW / 2) / (BW / 2)          # -1 a 1
+    v = 1 - y / BH                        # 0 abajo, 1 arriba
+    core = math.exp(-(dx / 0.16) ** 2)
+    halo = math.exp(-(dx / 0.5) ** 2) * 0.45
+    k = min(1.0, core + halo)
+    vert = (1 - v) ** 1.35
+    if v < 0.03: vert *= v / 0.03         # sin borde duro abajo
+    a = k * vert
+    return (255, 255, 255, int(255 * max(0, min(1, a))))
+
+def beamring(x, y):
+    r = math.hypot(x - 64, y - 64)
+    k = math.exp(-((r - 50) / 5.5) ** 2) + (0.18 * (1 - r / 50) if r < 50 else 0)
+    return (255, 255, 255, int(255 * max(0, min(1, k))))
+
+render_wh(beam, BW, BH).save(os.path.join(OUT, 'Beam.tga'))
+render_wh(beamring, 128, 128).save(os.path.join(OUT, 'BeamRing.tga'))
 print('listo')

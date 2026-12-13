@@ -164,6 +164,9 @@ for cls in CLASSES_:
     draw(L, g, f'{OUT}/{cls}_auras_como_se_ven.png', box=(300, 20, 1070, 760))
     L.execute('ForeverHUD.Config:Select("procs"); for i=1,3 do Tick(0.1) end')
     print(f'[{cls}] Select("procs") abre:', L.eval('ForeverHUD.Config.current'), L.eval('ForeverHUD.Config.currentSub'))
+    for bk in ('beams', 'beamlist', 'beamarrow'):  # (v1.69) rayos de luz y flecha
+        L.execute('ForeverHUD.Config:Select("%s"); for i=1,3 do Tick(0.1) end' % bk)
+        draw(L, g, f'{OUT}/{cls}_{bk}.png', box=(300, 20, 1070, 760))
     L.execute('ForeverHUD.Config:Select("raidframes"); for i=1,3 do Tick(0.1) end')
     draw(L, g, f'{OUT}/{cls}_arbol_banda.png', box=(300, 20, 1070, 760))
     L.execute('ForeverHUDConfigSearch:SetText("aggro"); local f = ForeverHUDConfigSearch:GetScript("OnTextChanged"); if f then f(ForeverHUDConfigSearch) end; for i=1,2 do Tick(0.1) end')
