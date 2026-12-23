@@ -384,6 +384,7 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - **Menús (maqueta B):** panel propio con el estilo dorado y columnas (Daño, Curación, Utilidad, Otros) y la lista de peleas con jefe/wipe; se cierra al elegir o al hacer clic afuera.
 - **Detalle (maqueta C) y registro de muerte (D):** ventana movible con pestañas según la vista, rueda del mouse, tooltip por habilidad, gráfico de barras doradas y Chat de la pestaña.
 - **Configuración:** Combate > Medidor de daño (misma clave `meter`): opciones generales, ventana elegida (mostrar, bloquear, vista, filas, ancho, escala, agregar y quitar) y botones de datos. Se migran filas, escala, mostrar, bloquear y la posición del medidor viejo a la ventana 1; sus datos guardados no sirven y se descartan.
+- **v1.70.1 (22/12), con captura del usuario (pelea contra el Muñeco de entrenamiento heroico):** el nombre largo de la pelea se partía en dos líneas y se salía del botón: ahora es una línea (`SetHeight` + sin corte) y se corta con "…". Una barra "listo" del rastreador de auras se colaba adelante de las filas (misma capa `MEDIUM`): las ventanas del medidor pasan a nivel 20 y `SetToplevel`.
 - Errores al chat con `pcall` (una vez por sesión). Simulador: `herramientas/simulador/medidor.py` (grupo de 5 con elemental y lobo, pelea con jefe, escudo, interrupción, disipación, CC, fuego amigo, una muerte, menús, detalle, chat, comando, modo mover y paso de datos viejos; dibuja PNG).
 
 ## 4. Interfaz: mapas de mazmorra (solo WotLK)

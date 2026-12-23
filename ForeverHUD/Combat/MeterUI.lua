@@ -709,7 +709,7 @@ function F:DrawWindow(w)
     if seg and seg == M:Live() then segTxt = "|cff40ff40" .. segTxt .. "|r"
     elseif seg and seg.boss and not seg.total then segTxt = segTxt .. (seg.killed and " |cff40ff40(muerto)|r" or " |cffff6060(wipe)|r") end
     w.segBtn.text:SetText(segTxt)
-    local room = max(40, cfg.width - w.viewBtn:GetWidth() - 140)
+    local room = max(40, cfg.width - w.viewBtn:GetWidth() - 136)
     local sw = min(room, max(60, (w.segBtn.text:GetStringWidth() or 50) + 14))
     w.segBtn:SetWidth(sw)
     w.segBtn.text:SetWidth(sw - 6)
@@ -848,6 +848,9 @@ local function BuildWindow(i)
     local f = H:Panel(UIParent, 300, 100)
     w.frame = f
     f:SetFrameStrata("MEDIUM")
+    -- (v1.70.1) por encima de las barras del rastreador de auras y lo demas de la misma capa
+    f:SetFrameLevel(20)
+    f:SetToplevel(true)
     f:EnableMouse(true)
     f:EnableMouseWheel(true)
     f:RegisterForDrag("LeftButton")
@@ -876,6 +879,9 @@ local function BuildWindow(i)
     w.segBtn = SmallButton(f, 110, "", function() SegMenu(w) end,
         "Elegir la pelea: la actual (o la última), una anterior o el total. Verde: en curso.")
     w.segBtn:SetPoint("LEFT", w.viewBtn, "RIGHT", 3, 0)
+    -- (v1.70.1) una sola linea: si no entra, se corta con "..." (antes se partia en dos)
+    w.segBtn.text:SetHeight(11)
+    w.segBtn.text:SetNonSpaceWrap(false)
 
     w.close = SmallButton(f, 16, "x", function()
         if i == 1 then
