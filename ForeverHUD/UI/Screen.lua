@@ -883,10 +883,7 @@ do
             Num(T("castbar"), "fW", "Ancho", 120, 420, 10), Num(T("castbar"), "fH", "Alto", 10, 36, 1),
             Bool(T("castbar"), "focusName", "Nombre de quien castea"),
         } end },
-        meter = { page = "meter", quick = function() return {
-            Num(T("meter"), "rows", "Filas", 4, 20, 1), Num(T("meter"), "width", "Ancho", 340, 560, 10),
-            Num(T("meter"), "scale", "Escala", 0.6, 1.6, 0.05, "dec"),
-        } end },
+        -- (v1.70) Las ventanas del medidor (meter1 a meter4) traen sus opciones: Combat\MeterUI.lua
         alerts = { page = "alerts", quick = function() return {
             Num(T("alerts"), "size", "Tamaño del texto", 16, 48, 1),
             Num(T("alerts"), "duration", "Duración (segundos)", 0.8, 4, 0.1, "dec1"),

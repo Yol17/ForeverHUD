@@ -1,4 +1,4 @@
-ForeverHUD v1.69.0 - WotLK 3.3.5a
+ForeverHUD v1.70.0 - WotLK 3.3.5a
 ================================
 
 INSTALACION
@@ -63,7 +63,8 @@ COMBATE
   colores, aviso de interrupcion (Patada) y su sonido.
 - Casteos peligrosos: tu lista de casteos peligrosos.
 - Amenaza: medidor de amenaza, umbrales, colores, avisos y lista.
-- Medidor de daño: filas, ancho, escala, mascota y el resumen al chat.
+- Medidor de daño: ventanas (hasta 4), vista, filas, ancho, escala,
+  mascotas, escudos, auras, peleas guardadas y el resumen al chat.
 INTERFAZ
 - Marcos: estilo dorado de los marcos de jugador, objetivo y foco.
 - Barras y minimapa: boton del minimapa y barras de accion apiladas.
@@ -552,26 +553,43 @@ arriba de ella.
   separarla del HUD, cambiar alto, umbrales, colores y sonidos.
 - /fhud amenaza: prueba (sube de 0 a 110% en 4 segundos).
 
-MEDIDOR DE DAÑO (SOLO EL TUYO)
-Ventana movible con tu daño por habilidad: daño, %, golpes, criticos,
-% de critico y DPS de cada una. Tu mascota (y guardianes, totems o
-vehiculo) aparece al final, sumada aparte, con "(mascota)".
-- Segmentos: Actual (la pelea en curso, o la ultima), Anterior y Total
-  (todo desde el ultimo reinicio). La pelea empieza al entrar en combate
-  y termina al salir. Si no le pegaste a nada, no pisa la anterior.
-- Arriba: el mob al que mas le pegaste (en verde si seguis peleando),
-  el tiempo, tu daño, tu DPS y el daño de la mascota.
-- Pasando el mouse por una habilidad: golpe promedio y maximo, critico
-  promedio y maximo, tics y fallos (esquivado, parado, etc.). Por la
-  mascota: el detalle de sus habilidades.
-- Botones: Chat (manda el resumen del segmento al grupo o banda; sin
-  grupo te lo muestra solo a vos), Reiniciar (pide confirmacion; con
-  Shift no pregunta) y x (oculta la ventana, pero sigue midiendo).
-- Se arrastra desde el titulo (se puede bloquear) o con el modo mover.
-  Con mas habilidades que filas, la rueda del mouse baja la lista.
-- Los datos se guardan por personaje: no se pierden con /reload.
-- /fhud daño muestra u oculta la ventana (tambien Shift+clic en el
-  boton del minimapa). /fhud reset meter la reinicia.
+MEDIDOR DE DAÑO Y CURACION (ESTILO DETAILS, 1.70)
+Mide a todo el grupo o banda, pelea por pelea. Ventana con el estilo
+dorado; se pueden abrir hasta 4 (boton +), cada una con su vista y su
+pelea.
+- Clic en el titulo de la ventana: elegir la vista.
+  Daño: Daño hecho, DPS, Daño recibido, Fuego amigo y Enemigos.
+  Curacion: Curacion, HPS, Sobrecuracion, Escudos (estimado) y Curacion
+  recibida. Utilidad: Interrupciones, Disipaciones, CC roto,
+  Resurrecciones y Cooldowns defensivos. Otros: Muertes, Tiempo activo
+  de auras y Solo yo (tus habilidades, como el medidor de antes).
+- Clic en la pelea (al lado del titulo): la actual (en verde mientras
+  dura) o la ultima, una de las anteriores (hasta 25, con el nombre del
+  jefe y si murio o fue wipe, o el enemigo al que mas le pegaron) o el
+  total de todas. Al empezar una pelea las ventanas vuelven solas a la
+  actual (se puede apagar).
+- Clic en una barra: el detalle de ese jugador con pestañas
+  (Habilidades, Objetivos y Grafico; en curacion, Curados; en daño
+  recibido, Golpes y Fuentes). Pasando el mouse por una habilidad:
+  golpes, criticos, promedio y maximo, tics, sobrecuracion y fallos.
+- Muertes: clic en una muerte muestra los ultimos segundos (golpes en
+  rojo, curas en verde, con el % de vida) y los defensivos de su clase
+  que no uso en la pelea.
+- Chat: manda lo que se ve (o la pestaña del detalle) al grupo o banda.
+  Reiniciar: borra todas las peleas (con Shift no pregunta).
+- Las mascotas, guardianes y totems suman a su dueño.
+- Los jefes se reconocen con los datos de los mapas de mazmorra y con
+  los marcos de jefe.
+- Limites del juego: el registro de combate llega hasta unos 50 metros
+  (lo de mas lejos no se cuenta), y no dice cuanto absorbe cada escudo
+  (se estima: se le da al escudo mas viejo que tenga puesto cada uno).
+- Se arrastra desde arriba (se puede bloquear) o con el modo mover,
+  que tambien tiene sus opciones (filas, ancho, escala).
+- Las peleas se guardan por personaje (opcion de borrarlas al salir).
+  Las del medidor viejo no pasan al nuevo.
+- /fhud daño muestra u oculta la ventana 1 (tambien Shift+clic en el
+  boton del minimapa). /fhud daño chat manda el resumen.
+  /fhud reset meter borra todas las peleas.
 
 VENDEDOR: REPARAR Y VENDER BASURA
 Al abrir un vendedor se venden solos los objetos grises (de a pocos,
@@ -977,8 +995,8 @@ COMANDOS
 /fhud cd on|off    fila de cooldowns
 /fhud auras on|off barras de auras
 /fhud reset        configuracion por defecto
-/fhud reset meter  reiniciar el medidor de daño
-/fhud daño         mostrar u ocultar el medidor de daño
+/fhud reset meter  borrar todas las peleas del medidor
+/fhud daño         mostrar u ocultar el medidor (daño chat: resumen al grupo)
 /fhud daño chat    mandar el resumen de daño al grupo
 /fhud probar       alerta de prueba
 /fhud buffs        tus buffs con su ID

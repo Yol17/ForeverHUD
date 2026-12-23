@@ -372,15 +372,19 @@ Pendiente de confirmar en el juego: el aviso de "lejos" de los tótems.
 - Página **Amenaza** en la configuración y `/fhud amenaza` para una prueba.
 - Usa la API oficial de amenaza de 3.3.5a (`UnitDetailedThreatSituation`), así que es exacta.
 
-### 3d. Medidor de daño (hecho, v1.7.0)
-- Ventana movible con **solo tu daño, por habilidad:** daño total, %, golpes, críticos, % de crítico y DPS de cada habilidad, con ícono y barra en el color de la escuela. La mascota (y guardianes, tótems o vehículo) va al final, sumada aparte, con el detalle de sus habilidades al pasar el mouse.
-- Arriba: el mob al que más le pegaste (en verde si la pelea sigue), duración, tu daño, tu DPS y el daño de la mascota.
-- Segmentos: pelea actual (o la última), pelea anterior y total. La pelea empieza al entrar en combate y termina al salir; si no le pegaste a nada, no pisa la anterior. Opción de volver solo a "Actual" al empezar una pelea.
-- Tooltip por habilidad: golpe promedio y máximo, crítico promedio y máximo, tics de DoT y fallos por tipo (esquivado, parado, etc.).
-- **Botón Reiniciar** en la ventana (pide confirmación; con Shift no), más el comando `/fhud reset meter`.
-- Botón **Chat** que manda el resumen del segmento al grupo o banda (sin grupo, se muestra solo a vos), con la cantidad de habilidades configurable.
-- Se arrastra desde el título (se puede bloquear) o con el modo mover; rueda del mouse si hay más habilidades que filas. Página **Daño** con filas, ancho y escala. `/fhud daño` y Shift+clic en el botón del minimapa la muestran u ocultan.
-- Los datos se guardan por personaje (`ForeverHUDMeterDB`), así no se pierden con /reload.
+### 3d. Medidor de daño y curación estilo Details (v1.7.0; renovado en v1.70.0)
+**v1.70.0 (22/12/2026), pedido del usuario:** "volver a este paso para renovarlo, añadir las mismas funcionalidades que tiene el addon Details". Cambia la decisión del 03/12 ("solo el tuyo, sin vista de grupo"): ahora mide a **todo el grupo o banda**. Eligió las cuatro familias de vistas, el estilo ForeverHUD (no el de Details) y las dos formas de ventana (una por defecto, hasta 4). Aprobó las maquetas A (ventana), B (menú de vistas y peleas), C (detalle) y D (registro de muerte) y pidió los cuatro pasos de una.
+
+**Cómo quedó (dos archivos: `Combat\Meter.lua` motor y `Combat\MeterUI.lua` ventanas, archivo nuevo en el `.toc`):**
+- **Motor:** lee `COMBAT_LOG_EVENT_UNFILTERED` de todo el grupo (lista de `player`/`party`/`raid` y, si la banda tarda, por las banderas del registro). Mascotas: `pet`, `partypetN`, `raidpetN` y cada `SPELL_SUMMON` (guardianes, tótems, elemental, ejército); suman al dueño con el nombre de la mascota en la habilidad.
+- **Peleas:** empiezan con `PLAYER_REGEN_DISABLED` o con el primer evento del grupo en combate, y terminan cuando nadie del grupo está en combate durante 1 s. Una pelea sin nada no pisa la anterior. Jefe: número de NPC de `ForeverHUD_Dungeons` (`guid:sub(9,12)`) y marcos `boss1`-`boss4`; muerto cuando mueren todos sus NPC (encuentros de varios). Sin jefe, se llama como el enemigo al que más le pegaron. Hasta `maxSegs` (20, de 5 a 25) más el total. Un tic suelto fuera de combate va a la última pelea.
+- **Por jugador:** daño hecho (habilidades con golpes, críticos, máximo, tics y fallos por tipo; objetivos; enemigos), curación efectiva y sobrecuración, escudos estimados (el 3.3.5a no informa cuánto absorbe cada uno: lo absorbido en los golpes y los `ABSORB` enteros se le dan al escudo más viejo activo de la lista de escudos), curación recibida y de quién, daño recibido por habilidad y fuente, fuego amigo, interrupciones (qué cortó), disipaciones y robos, CC roto, resurrecciones, defensivos de su clase usados, muertes y tiempo activo de buffs propios y de sus debuffs en enemigos (los buffs que ya tenía se cuentan al empezar la pelea). Línea de tiempo cada 3 s para el gráfico.
+- **Muertes:** guarda los últimos 30 golpes y curas de cada uno con el % de vida; al morir (no cuenta Fingir muerte) quedan los de los últimos `deathSecs` segundos, quién lo mató y los defensivos de su clase que no usó en la pelea.
+- **Ventanas (maqueta A):** hasta 4 (`meter1` a `meter4` en el modo mover, con filas, ancho, escala y bloquear). Barras con color de clase, vos en dorado, número de puesto, pie con el total y DPS/HPS. Botones Chat, Reiniciar, + y x (la 1 se oculta, las otras se cierran).
+- **Menús (maqueta B):** panel propio con el estilo dorado y columnas (Daño, Curación, Utilidad, Otros) y la lista de peleas con jefe/wipe; se cierra al elegir o al hacer clic afuera.
+- **Detalle (maqueta C) y registro de muerte (D):** ventana movible con pestañas según la vista, rueda del mouse, tooltip por habilidad, gráfico de barras doradas y Chat de la pestaña.
+- **Configuración:** Combate > Medidor de daño (misma clave `meter`): opciones generales, ventana elegida (mostrar, bloquear, vista, filas, ancho, escala, agregar y quitar) y botones de datos. Se migran filas, escala, mostrar, bloquear y la posición del medidor viejo a la ventana 1; sus datos guardados no sirven y se descartan.
+- Errores al chat con `pcall` (una vez por sesión). Simulador: `herramientas/simulador/medidor.py` (grupo de 5 con elemental y lobo, pelea con jefe, escudo, interrupción, disipación, CC, fuego amigo, una muerte, menús, detalle, chat, comando, modo mover y paso de datos viejos; dibuja PNG).
 
 ## 4. Interfaz: mapas de mazmorra (solo WotLK)
 
@@ -1015,7 +1019,7 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 | 2b | Mover todo lo de la pantalla (barras, minimapa, marcos, chat, buffs, misiones, etc.) (**hecho, v1.4.0**) | Medio | Amplía el modo mover que ya existe |
 | 3 | Barra de casteo con Patada (**hecho, v1.5.0**) | Chico | Muy útil y rápido |
 | 4 | Medidor de amenaza arriba de la vida (**hecho, v1.6.0–1.6.1**) | Chico | La API ya da el dato exacto |
-| 5 | Medidor de daño (solo propio) (**hecho, v1.7.0**) | Medio | Más simple al ser solo tuyo |
+| 5 | Medidor de daño (**hecho, v1.7.0**); renovado estilo Details para todo el grupo (**hecho, v1.70.0**, falta probar en el juego; ver 3d) | Medio | Más simple al ser solo tuyo; después, pedido del usuario |
 | 6 | Calidad de vida (reparar, vender, recordatorios, oro) (**hecho, v1.8.0**) | Chico | Rápido y se nota todos los días |
 | 7 | **Mapas de mazmorra solo WotLK** (**hecho, v1.9.0 a v1.15.0**; falta probar la v1.15.0): motor, marcas, editor, panel de jefes, mapa del mundo y datos de 16 mazmorras + 9 bandas, en los pasos 7.1 a 7.6 | Grande | Usa los mapas reales del cliente |
 | 8 | Marcos de jugador/objetivo/foco, tooltips, BiS en tooltip, GearScore/item level y panel de personaje con item level por objeto (**hecho, v1.16.0 a v1.19.0**: 8.1 equipo y tooltips, 8.2 BiS y reputaciones, 8.3 spec y GearScore compartido, 8.4 marcos; ver 5a) | Medio | Unifica el estilo; BiS empieza por Pícaro |
@@ -1038,4 +1042,4 @@ Pedido del usuario el 09/12: del 9.5c al 9.5j quedan como están; lo próximo es
 - **Mapas, ubicaciones:** coordenadas de Wowhead más un modo editor en el juego para corregirlas.
 - **Clases:** el orden no importa; lo importante es que cada una de las 10 tenga su propio HUD.
 - **Sonidos en alertas:** los del juego, con opción de apagarlos por alerta.
-- **Medidor de daño:** solo el tuyo, por habilidad. Sin vista de grupo.
+- **Medidor de daño (actualizado el 22/12):** estilo Details para todo el grupo o banda, con estilo ForeverHUD y hasta 4 ventanas; tu vista de antes queda como "Solo yo". Reemplaza la decisión del 03/12 (solo el tuyo, sin vista de grupo).

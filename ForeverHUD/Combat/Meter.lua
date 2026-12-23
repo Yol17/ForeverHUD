@@ -1,844 +1,927 @@
 -- ForeverHUD - Combat\Meter.lua
--- Medidor de daño: solo el tuyo, por habilidad. Ventana movible con daño
--- total, %, golpes, criticos, % de critico y DPS de cada habilidad, y tu
--- mascota (y guardianes, totems, vehiculo) sumada aparte.
--- Segmentos: pelea actual (o la ultima), pelea anterior y total.
--- Lee el registro de combate (COMBAT_LOG_EVENT_UNFILTERED) y guarda los
--- datos por personaje (ForeverHUDMeterDB), asi no se pierden con /reload.
+-- (v1.70) Motor del medidor estilo Details: registra a todo el grupo o banda
+-- desde el registro de combate (COMBAT_LOG_EVENT_UNFILTERED) y arma una pelea
+-- por cada combate (jefe o trash), hasta db.maxSegs, mas el total.
+-- Por cada jugador guarda: daño hecho (con sus mascotas y guardianes), curacion,
+-- sobrecuracion, escudos (estimados), curacion recibida, daño recibido, fuego
+-- amigo, interrupciones, disipaciones, CC roto, resurrecciones, defensivos,
+-- muertes (con los ultimos golpes y curas), tiempo activo de auras y una linea
+-- de tiempo para el grafico. Las ventanas estan en Combat\MeterUI.lua.
+-- Limites del 3.3.5a: el registro solo trae lo que pasa a ~50 m; el juego no
+-- dice cuanto absorbe cada escudo (se reparte al escudo mas viejo activo) ni de
+-- quien es cada mascota (se toma de las mascotas del grupo y de las invocaciones).
 
 local H = ForeverHUD
-local F = {}
-H:RegisterFeature("meter", F)
+local M = {}
+H.Meter = M
 
-local floor, min, max, format = math.floor, math.min, math.max, string.format
+local floor, max = math.floor, math.max
 local band = bit.band
-local GetTime = GetTime
+local GetTime, pairs, ipairs, type, tremove, tinsert = GetTime, pairs, ipairs, type, table.remove, table.insert
 
-H.defaults.pos.meter = { "RIGHT", "RIGHT", -40, -80 }
+H.defaults.pos.meter1 = { "RIGHT", "RIGHT", -40, -80 }
+H.defaults.pos.meter2 = { "RIGHT", "RIGHT", -40, 120 }
+H.defaults.pos.meter3 = { "RIGHT", "RIGHT", -360, -80 }
+H.defaults.pos.meter4 = { "RIGHT", "RIGHT", -360, 120 }
+H.defaults.pos.meterDetail = { "CENTER", "CENTER", -260, 60 }
 H.defaults.meter = {
-    enabled = true,       -- registra el daño
-    shown = true,         -- ventana visible
-    locked = false,       -- no se arrastra desde el titulo
-    rows = 8,
-    width = 400,
-    scale = 1,
-    segment = "cur",      -- cur | prev | total
-    autoCurrent = true,   -- al empezar una pelea muestra "Actual"
-    pets = true,          -- mascota, guardianes y totems (sumados aparte)
+    enabled = true,       -- registra (apagado no mide nada y oculta las ventanas)
+    autoCurrent = true,   -- al empezar una pelea, las ventanas vuelven a la actual
+    pets = true,          -- mascotas, guardianes y totems (suman al dueño)
+    absorbs = true,       -- escudos estimados (suman a la curacion)
+    auras = true,         -- tiempo activo de auras
+    maxSegs = 20,         -- peleas guardadas (mas el total)
+    keep = true,          -- guardar las peleas al salir del juego
+    deathSecs = 10,       -- segundos antes de la muerte en el registro
     reportLines = 5,
+    windows = {
+        { view = "damage", shown = true, locked = false, rows = 8, width = 300, scale = 1 },
+    },
 }
 
-local function DB() return H.db.meter end
+function M.DB() return H.db.meter end
+local DB = M.DB
 
-local MINE     = COMBATLOG_OBJECT_AFFILIATION_MINE or 0x1
-local PETMASK  = (COMBATLOG_OBJECT_TYPE_PET or 0x1000) + (COMBATLOG_OBJECT_TYPE_GUARDIAN or 0x2000)
+M.SWING_NAME, M.SWING_ID = "Cuerpo a cuerpo", 6603
+local SWING_NAME, SWING_ID = M.SWING_NAME, M.SWING_ID
+
+-- Banderas del registro de combate
+local MINE, PARTY, RAID = 0x1, 0x2, 0x4
+local GROUPMASK = MINE + PARTY + RAID
+local TYPE_PLAYER = COMBATLOG_OBJECT_TYPE_PLAYER or 0x400
+local PETMASK = (COMBATLOG_OBJECT_TYPE_PET or 0x1000) + (COMBATLOG_OBJECT_TYPE_GUARDIAN or 0x2000)
 local FRIENDLY = COMBATLOG_OBJECT_REACTION_FRIENDLY or 0x10
-
-local SWING_NAME, SWING_ID = "Cuerpo a cuerpo", 6603
 
 local DAMAGE = {
     SPELL_DAMAGE = true, SPELL_PERIODIC_DAMAGE = true, RANGE_DAMAGE = true,
     DAMAGE_SHIELD = true, SPELL_BUILDING_DAMAGE = true,
 }
 local MISSED = {
-    SPELL_MISSED = true, SPELL_PERIODIC_MISSED = true, RANGE_MISSED = true,
-    DAMAGE_SHIELD_MISSED = true,
+    SPELL_MISSED = true, SPELL_PERIODIC_MISSED = true, RANGE_MISSED = true, DAMAGE_SHIELD_MISSED = true,
 }
-local MISS_NAMES = {
+M.MISS_NAMES = {
     MISS = "Fallado", DODGE = "Esquivado", PARRY = "Parado", BLOCK = "Bloqueado",
     RESIST = "Resistido", ABSORB = "Absorbido", IMMUNE = "Inmune", EVADE = "Evadido",
     DEFLECT = "Desviado", REFLECT = "Reflejado",
 }
+local ENV_TYPES = { FALLING = "Caída", DROWNING = "Ahogo", FATIGUE = "Fatiga", FIRE = "Fuego",
+    LAVA = "Lava", SLIME = "Baba" }
 
-local SEG_LABEL = { cur = "Actual", prev = "Anterior", total = "Total" }
-
--- Color de la barra segun la escuela del hechizo
-local SCHOOL = {
-    [1]  = { 0.85, 0.68, 0.32 },  -- fisico
-    [2]  = { 1.00, 0.90, 0.50 },  -- sagrado
-    [4]  = { 1.00, 0.45, 0.15 },  -- fuego
-    [8]  = { 0.40, 0.85, 0.30 },  -- naturaleza
-    [16] = { 0.45, 0.75, 1.00 },  -- escarcha
-    [32] = { 0.60, 0.40, 0.85 },  -- sombras
-    [64] = { 0.95, 0.55, 0.95 },  -- arcano
+-- Escudos que absorben daño (se reconocen por nombre: todos los rangos)
+local SHIELD_IDS = {
+    17,     -- Palabra de poder: escudo
+    47753,  -- Égida divina
+    58597,  -- Escudo sagrado (lo que absorbe)
+    11426,  -- Barrera de hielo
+    1463,   -- Escudo de maná
+    543,    -- Custodia contra el fuego
+    6143,   -- Custodia contra la escarcha
+    6229,   -- Custodia contra las Sombras
+    48707,  -- Caparazón antimagia
+    64413,  -- Protección de los Reyes Antiguos (Val'anyr)
+    7812,   -- Sacrificio (abisario)
 }
-local PET_COLOR = { 0.35, 0.65, 0.55 }
-local BITS = { 1, 2, 4, 8, 16, 32, 64 }
 
-local function SchoolColor(s)
-    s = s or 1
-    for _, b in ipairs(BITS) do
-        if band(s, b) ~= 0 then return SCHOOL[b] end
+-- Defensivos propios de cada clase (vista Defensivos y registro de muerte)
+local DEF_IDS = {
+    ROGUE = { 26669, 31224, 26889 },              -- Evasión, Capa de las Sombras, Esfumarse
+    WARRIOR = { 871, 12975, 55694, 23920, 2565 },  -- Muro de escudo, Último recurso, Regeneración enfurecida, Reflejo, Bloquear con escudo
+    PALADIN = { 642, 498, 48788 },                 -- Escudo divino, Protección divina, Imposición de manos
+    HUNTER = { 19263, 5384 },                      -- Disuasión, Fingir muerte
+    MAGE = { 45438, 66 },                          -- Bloque de hielo, Invisibilidad
+    PRIEST = { 47585, 586, 48173, 33206 },         -- Dispersión, Desvanecerse, Rezo desesperado, Supresión de dolor
+    WARLOCK = { 47891 },                           -- Custodia contra las Sombras
+    SHAMAN = { 30823 },                            -- Ira chamanística
+    DRUID = { 22812, 61336, 22842 },               -- Piel de corteza, Instintos de supervivencia, Regeneración frenética
+    DEATHKNIGHT = { 48792, 48707, 55233, 49222, 49039 }, -- Entereza ligada al hielo, Caparazón antimagia, Sangre vampírica, Escudo de huesos, Exánime
+}
+
+local SHIELDS, DEFS, CLASS_DEFS = {}, {}, {}
+M.CLASS_DEFS = CLASS_DEFS
+local function LoadSpellNames()
+    for _, id in ipairs(SHIELD_IDS) do
+        local n = GetSpellInfo(id)
+        if n then SHIELDS[n] = true end
     end
-    return SCHOOL[1]
-end
-
-local function Short(n)
-    n = floor((n or 0) + 0.5)
-    return H.Short(n)
-end
-
-local function Time(sec)
-    sec = floor((sec or 0) + 0.5)
-    return format("%d:%02d", floor(sec / 60), sec % 60)
+    for class, ids in pairs(DEF_IDS) do
+        CLASS_DEFS[class] = {}
+        for _, id in ipairs(ids) do
+            local n = GetSpellInfo(id)
+            if n then DEFS[n] = true; CLASS_DEFS[class][#CLASS_DEFS[class] + 1] = n end
+        end
+    end
 end
 
 ---------------------------------------------------------------------------
--- Datos
+-- Datos guardados
 ---------------------------------------------------------------------------
--- data = { cur = seg, prev = seg, total = seg }
--- seg  = { dmg, petDmg, dur, start, mob, mobs, spells = { [nombre] = e }, pets = { [nombre] = { dmg, spells } } }
--- e    = { id, school, dmg, hits, crits, ticks, miss, max, maxCrit, critDmg, mt = { [tipo] = n } }
+-- ForeverHUDMeterDB = { v = 2, nextId, segs = { seg (1 = la ultima) }, total = seg }
+-- seg   = { id, start, dur, name, boss, killed, actors = { [guid] = actor },
+--           enemies = { [nombre] = { amt, by = { [guid] = amt } } }, deaths = { ... } }
+-- actor = { name, class, dmg, heal, over, absorb, taken, healTaken, ff, int, disp, cc, rez, def, deaths,
+--           spells, heals, takenS, takenFrom, targets, healT, healFrom, ffT, util, auras, tl }
+--           (las tablas se crean recien al usarlas)
 local data
-local liveSeg        -- la pelea en curso (es data.cur mientras dura)
-local stash          -- cur/prev de antes de la pelea, por si termina sin daño
+local live           -- la pelea en curso (es data.segs[1] mientras dura)
 local playerGUID
-local dirty = true
-local scroll = 0
+M.dirty = true
 
-local function NewSeg()
-    return { dmg = 0, petDmg = 0, dur = 0, spells = {}, pets = {} }
+local function NewSeg(now)
+    data.nextId = (data.nextId or 0) + 1
+    return { id = data.nextId, start = now, dur = 0, actors = {}, enemies = {}, deaths = {} }
 end
 
-local function InCombat()
-    return UnitAffectingCombat("player") or (UnitExists("pet") and UnitAffectingCombat("pet"))
+local function NewTotal()
+    return { id = 0, total = true, dur = 0, actors = {}, enemies = {}, deaths = {} }
 end
 
-local function SegDur(seg, now)
+function M:Data() return data end
+function M:Live() return live end
+
+-- Pelea por id: nil = la ultima (o la actual), 0 = total
+function M:Seg(id)
+    if not data then return end
+    if id == 0 then return data.total end
+    if id == nil then return data.segs[1] end
+    for _, s in ipairs(data.segs) do
+        if s.id == id then return s end
+    end
+end
+
+function M:Dur(seg, now)
     if not seg then return 0 end
     now = now or GetTime()
-    if seg == data.total then
+    if seg.total then
         local d = seg.dur or 0
-        if liveSeg then d = d + (now - liveSeg.start) end
+        if live then d = d + (now - live.start) end
         return d
     end
-    if seg == liveSeg then return now - seg.start end
+    if seg == live then return now - seg.start end
     return seg.dur or 0
 end
 
--- El mob al que mas le pegaste en la pelea
-local function TopMob(seg)
-    if seg.mob then return seg.mob end
+-- El enemigo al que mas le pego el grupo
+local function TopEnemy(seg)
     local best, bv = nil, 0
-    for name, v in pairs(seg.mobs or {}) do
-        if v > bv then best, bv = name, v end
+    for name, e in pairs(seg.enemies or {}) do
+        if e.amt > bv then best, bv = name, e.amt end
     end
     return best
 end
 
-local function Entry(tbl, key, id, school)
+function M:SegName(seg)
+    if not seg then return "Sin datos" end
+    if seg.total then return "Total" end
+    if seg.boss then return seg.boss end
+    return seg.name or TopEnemy(seg) or "Pelea"
+end
+
+local function Sub(t, k)
+    local v = t[k]
+    if not v then v = {}; t[k] = v end
+    return v
+end
+M.Sub = Sub
+
+---------------------------------------------------------------------------
+-- Grupo: quien es quien, y de quien es cada mascota
+---------------------------------------------------------------------------
+local roster = {}    -- guid -> { name, class, unit }
+local petOwner = {}  -- guid de mascota, guardian o totem -> guid del dueño
+M.roster = roster
+
+local function AddUnit(u, pu)
+    local g = UnitGUID(u)
+    if not g then return end
+    local _, class = UnitClass(u)
+    roster[g] = { name = UnitName(u), class = class, unit = u }
+    if pu then
+        local pg = UnitGUID(pu)
+        if pg then petOwner[pg] = g end
+    end
+end
+
+local function RefreshRoster()
+    wipe(roster)
+    local nr = GetNumRaidMembers()
+    if nr > 0 then
+        for i = 1, nr do AddUnit("raid" .. i, "raidpet" .. i) end
+    else
+        AddUnit("player", "pet")
+        for i = 1, GetNumPartyMembers() do AddUnit("party" .. i, "partypet" .. i) end
+    end
+    if playerGUID and not roster[playerGUID] then AddUnit("player", "pet") end
+end
+
+-- Jugador del grupo que no esta en la lista todavia (la lista de banda tarda)
+local function Guest(guid, name)
+    local class
+    if GetPlayerInfoByGUID then
+        local ok, _, cl = pcall(GetPlayerInfoByGUID, guid)
+        if ok then class = cl end
+    end
+    local r = { name = name or "?", class = class }
+    roster[guid] = r
+    return r
+end
+
+-- Guid del jugador al que se le cuenta (y el nombre de la mascota, si es una)
+local function OwnerOf(guid, flags, name)
+    if not guid then return end
+    if roster[guid] then return guid end
+    local o = petOwner[guid]
+    if o then
+        if not DB().pets then return end
+        if petOwner[o] then o = petOwner[o] end
+        return o, name or "Mascota"
+    end
+    if flags and band(flags, GROUPMASK) ~= 0 then
+        if band(flags, TYPE_PLAYER) ~= 0 then
+            Guest(guid, name)
+            return guid
+        end
+        if band(flags, MINE) ~= 0 and band(flags, PETMASK) ~= 0 then
+            if not DB().pets then return end
+            return playerGUID, name or "Mascota"
+        end
+    end
+end
+
+local function Actor(seg, guid)
+    local a = seg.actors[guid]
+    if a then return a end
+    local r = roster[guid] or Guest(guid)
+    a = { name = r.name or "?", class = r.class, dmg = 0, heal = 0, over = 0, absorb = 0, taken = 0,
+          healTaken = 0, ff = 0, int = 0, disp = 0, cc = 0, rez = 0, def = 0, deaths = 0 }
+    if guid == playerGUID then a.me = true end
+    seg.actors[guid] = a
+    return a
+end
+
+---------------------------------------------------------------------------
+-- Jefes: numeros de NPC de ForeverHUD_Dungeons, y los marcos boss1-4
+---------------------------------------------------------------------------
+local bossNpc       -- npc -> { name, need }
+local function NpcID(guid)
+    if not guid or #guid < 12 then return end
+    return tonumber(guid:sub(9, 12), 16)
+end
+
+local function BossTable()
+    if bossNpc then return bossNpc end
+    local D = ForeverHUDDungeons
+    if not (D and D.data) then return nil end
+    bossNpc = {}
+    for _, inst in pairs(D.data) do
+        for _, b in ipairs(inst.bosses or {}) do
+            local e = { name = b.name, need = (b.all and b.npcs) and #b.npcs or 1 }
+            if b.npc then bossNpc[b.npc] = e end
+            for _, n in ipairs(b.npcs or {}) do bossNpc[n] = e end
+        end
+    end
+    return bossNpc
+end
+
+local function CheckBoss(seg, guid)
+    if not seg or seg.boss or not guid then return end
+    local bt = BossTable()
+    local e = bt and bt[NpcID(guid)]
+    if e then seg.boss = e.name end
+end
+
+---------------------------------------------------------------------------
+-- Escudos activos (para repartir lo absorbido) y auras activas
+---------------------------------------------------------------------------
+local shields = {}    -- guid del que tiene el escudo -> { { src, srcG, spell, id }, ... } (el mas viejo primero)
+local auraOn = {}     -- guid -> { [nombre] = { id, kind, t = { [guid destino] = true }, n } }
+
+local function AuraStart(g, name, st, now)
+    if not live then return end
+    for _, seg in ipairs({ live, data.total }) do
+        local au = Sub(Actor(seg, g), "auras")
+        local e = au[name]
+        if not e then
+            e = { id = st.id, kind = st.kind, up = 0, apps = 0 }
+            au[name] = e
+        end
+        if not e.since then
+            e.since = now
+            e.apps = e.apps + 1
+        end
+    end
+end
+
+local function AuraStop(g, name, now)
+    if not live then return end
+    for _, seg in ipairs({ live, data.total }) do
+        local a = seg.actors[g]
+        local e = a and a.auras and a.auras[name]
+        if e and e.since then
+            e.up = e.up + (now - e.since)
+            e.since = nil
+        end
+    end
+end
+
+local function AuraApply(g, name, id, kind, dst, now)
+    local list = Sub(auraOn, g)
+    local st = list[name]
+    if not st then
+        st = { id = id, kind = kind, t = {}, n = 0 }
+        list[name] = st
+    end
+    if st.t[dst] then return end
+    st.t[dst] = true
+    st.n = st.n + 1
+    if st.n == 1 then AuraStart(g, name, st, now) end
+end
+
+local function AuraRemove(g, name, dst, now)
+    local st = auraOn[g] and auraOn[g][name]
+    if not st or not st.t[dst] then return end
+    st.t[dst] = nil
+    st.n = st.n - 1
+    if st.n <= 0 then
+        st.n = 0
+        AuraStop(g, name, now)
+    end
+end
+
+-- Un enemigo murio: se le sacan todos los debuffs que tenia
+local function AuraClearTarget(dst, now)
+    for g, list in pairs(auraOn) do
+        for name, st in pairs(list) do
+            if st.t[dst] then AuraRemove(g, name, dst, now) end
+        end
+    end
+end
+
+-- Al empezar una pelea: los buffs que cada uno ya tenia puestos
+local function SeedBuffs(now)
+    for g, r in pairs(roster) do
+        local u = r.unit
+        if u and UnitExists(u) then
+            for i = 1, 40 do
+                local name, _, _, _, _, _, _, _, _, _, id = UnitBuff(u, i)
+                if not name then break end
+                AuraApply(g, name, id, "BUFF", g, now)
+            end
+        end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Ultimos golpes y curas de cada uno (para el registro de muerte)
+---------------------------------------------------------------------------
+local recent = {}   -- guid -> lista de eventos (los ultimos 30)
+
+local function HpPct(guid)
+    local r = roster[guid]
+    local u = r and r.unit
+    if not u or not UnitExists(u) then return end
+    local mx = UnitHealthMax(u)
+    if not mx or mx <= 0 then return end
+    return floor(UnitHealth(u) / mx * 100 + 0.5)
+end
+
+local function Push(guid, kind, amt, spell, src, crit, now)
+    local l = Sub(recent, guid)
+    l[#l + 1] = { t = now, k = kind, a = amt, s = spell, src = src, c = crit, hp = HpPct(guid) }
+    if #l > 30 then tremove(l, 1) end
+end
+
+---------------------------------------------------------------------------
+-- Peleas
+---------------------------------------------------------------------------
+local function GroupInCombat()
+    if UnitAffectingCombat("player") then return true end
+    if UnitExists("pet") and UnitAffectingCombat("pet") then return true end
+    for _, r in pairs(roster) do
+        if r.unit and UnitExists(r.unit) and UnitAffectingCombat(r.unit) then return true end
+    end
+    return false
+end
+M.GroupInCombat = GroupInCombat
+
+local function Activity(seg)
+    for _, a in pairs(seg.actors) do
+        if a.dmg + a.heal + a.taken + a.absorb > 0 then return true end
+    end
+    return false
+end
+
+M.onFightStart = {}   -- funciones que llama la UI al empezar una pelea
+
+local function StartFight(now)
+    if live or not DB().enabled then return end
+    local s = NewSeg(now)
+    tinsert(data.segs, 1, s)
+    while #data.segs > (DB().maxSegs or 20) + 1 do tremove(data.segs) end
+    live = s
+    if DB().auras then
+        pcall(SeedBuffs, now)
+        -- Las auras que ya estaban puestas empiezan a contar en esta pelea
+        for g, list in pairs(auraOn) do
+            for name, st in pairs(list) do
+                if st.n > 0 then AuraStart(g, name, st, now) end
+            end
+        end
+    end
+    for _, fn in ipairs(M.onFightStart) do pcall(fn, s) end
+    M.dirty = true
+end
+
+local function EndFight(now)
+    local s = live
+    if not s then return end
+    for g, list in pairs(auraOn) do
+        for name, st in pairs(list) do
+            if st.n > 0 then AuraStop(g, name, now) end
+        end
+    end
+    live = nil
+    s.dur = max(0, now - s.start)
+    if not Activity(s) then
+        -- Pelea sin nada (te pegaron y nadie hizo nada): no pisa la anterior
+        for i, x in ipairs(data.segs) do
+            if x == s then tremove(data.segs, i) break end
+        end
+    else
+        data.total.dur = (data.total.dur or 0) + s.dur
+        if not s.boss then s.name = TopEnemy(s) end
+    end
+    while #data.segs > (DB().maxSegs or 20) do tremove(data.segs) end
+    M.dirty = true
+end
+
+function M:Reset(silent)
+    live = nil
+    data.segs = {}
+    data.total = NewTotal()
+    wipe(recent)
+    for _, list in pairs(auraOn) do
+        for _, st in pairs(list) do st.n = 0; wipe(st.t) end
+    end
+    M.dirty = true
+    if GroupInCombat() then StartFight(GetTime()) end
+    if not silent then H:Print("medidor reiniciado: se borraron todas las peleas.") end
+end
+
+---------------------------------------------------------------------------
+-- Registro de cada cosa (en la pelea actual y en el total)
+---------------------------------------------------------------------------
+local function Spell(tbl, key, id, school)
     local e = tbl[key]
     if not e then
-        e = { id = id, school = school or 1, dmg = 0, hits = 0, crits = 0, ticks = 0, miss = 0,
-              max = 0, maxCrit = 0, critDmg = 0 }
+        e = { id = id, school = school or 1, n = 0, amt = 0, crit = 0, critAmt = 0, max = 0, maxCrit = 0, tick = 0, miss = 0 }
         tbl[key] = e
     end
     return e
 end
 
-local function SpellsOf(seg, petName, amount)
-    if not petName then
-        seg.dmg = seg.dmg + amount
-        return seg.spells
-    end
-    local p = seg.pets[petName]
-    if not p then
-        p = { dmg = 0, spells = {} }
-        seg.pets[petName] = p
-    end
-    p.dmg = p.dmg + amount
-    seg.petDmg = seg.petDmg + amount
-    return p.spells
-end
-
-local function AddHit(seg, petName, key, id, school, amount, crit, periodic, mob)
-    local e = Entry(SpellsOf(seg, petName, amount), key, id, school)
-    e.dmg = e.dmg + amount
-    e.hits = e.hits + 1
-    if periodic then e.ticks = e.ticks + 1 end
+local function Hit(e, amount, crit, periodic)
+    e.amt = e.amt + amount
+    e.n = e.n + 1
+    if periodic then e.tick = e.tick + 1 end
     if crit then
-        e.crits = e.crits + 1
-        e.critDmg = e.critDmg + amount
+        e.crit = e.crit + 1
+        e.critAmt = e.critAmt + amount
         if amount > e.maxCrit then e.maxCrit = amount end
     elseif amount > e.max then
         e.max = amount
     end
-    if mob and seg.mobs then seg.mobs[mob] = (seg.mobs[mob] or 0) + amount end
 end
 
-local function AddMiss(seg, petName, key, id, school, missType)
-    local e = Entry(SpellsOf(seg, petName, 0), key, id, school)
+local BUCKET = 3 -- segundos por columna del grafico
+M.BUCKET = BUCKET
+local function Tl(a, seg, kind, amount, now)
+    if seg.total or not seg.start then return end
+    local tl = Sub(Sub(a, "tl"), kind)
+    local i = floor((now - seg.start) / BUCKET) + 1
+    if i < 1 then i = 1 end
+    tl[i] = (tl[i] or 0) + amount
+end
+
+local function SpellKey(key, petName)
+    if petName then return key .. " (" .. petName .. ")" end
+    return key
+end
+
+local function Cur()
+    if not data.segs[1] then
+        tinsert(data.segs, 1, NewSeg(GetTime()))
+    end
+    return data.segs[1]
+end
+
+local function Each(fn, ...)
+    fn(Cur(), ...)
+    fn(data.total, ...)
+end
+
+local function DoDamage(seg, sa, petName, key, id, school, amount, crit, periodic, dn, now)
+    local a = Actor(seg, sa)
+    a.dmg = a.dmg + amount
+    if petName then a.petDmg = (a.petDmg or 0) + amount end
+    local e = Spell(Sub(a, "spells"), SpellKey(key, petName), id, school)
+    Hit(e, amount, crit, periodic)
+    if petName then e.pet = petName end
+    if dn then
+        local tg = Sub(a, "targets")
+        tg[dn] = (tg[dn] or 0) + amount
+        local en = seg.enemies[dn]
+        if not en then en = { amt = 0, by = {} }; seg.enemies[dn] = en end
+        en.amt = en.amt + amount
+        en.by[sa] = (en.by[sa] or 0) + amount
+    end
+    Tl(a, seg, "d", amount, now)
+end
+
+local function DoMiss(seg, sa, petName, key, id, school, missType)
+    local a = Actor(seg, sa)
+    local e = Spell(Sub(a, "spells"), SpellKey(key, petName), id, school)
     e.miss = e.miss + 1
+    if petName then e.pet = petName end
     if missType then
-        e.mt = e.mt or {}
-        e.mt[missType] = (e.mt[missType] or 0) + 1
+        local mt = Sub(e, "mt")
+        mt[missType] = (mt[missType] or 0) + 1
     end
 end
 
-local function StartFight(now)
-    stash = { cur = data.cur, prev = data.prev }
-    data.prev = data.cur
-    data.cur = NewSeg()
-    data.cur.start = now
-    data.cur.mobs = {}
-    liveSeg = data.cur
-    if DB().autoCurrent and DB().segment ~= "cur" then
-        DB().segment = "cur"
-        scroll = 0
+local function DoTaken(seg, dg, key, id, school, amount, crit, src, now)
+    local a = Actor(seg, dg)
+    a.taken = a.taken + amount
+    local e = Spell(Sub(a, "takenS"), src and (key .. " (" .. src .. ")") or key, id, school)
+    Hit(e, amount, crit)
+    e.src = src
+    if src then
+        local ts = Sub(a, "takenFrom")
+        ts[src] = (ts[src] or 0) + amount
     end
-    dirty = true
+    Tl(a, seg, "t", amount, now)
 end
 
-local function EndFight(now)
-    local s = liveSeg
-    if not s then return end
-    liveSeg = nil
-    s.dur = max(0, now - s.start)
-    if s.dmg + s.petDmg <= 0 and stash then
-        -- Pelea sin daño tuyo (te pegaron y no hiciste nada): no pisa la anterior
-        data.cur, data.prev = stash.cur, stash.prev
-    else
-        data.total.dur = (data.total.dur or 0) + s.dur
-        s.mob = TopMob(s)
-        s.mobs = nil
-    end
-    s.start = nil
-    stash = nil
-    dirty = true
+local function DoFF(seg, sa, dn, amount)
+    local a = Actor(seg, sa)
+    a.ff = a.ff + amount
+    local t = Sub(a, "ffT")
+    t[dn] = (t[dn] or 0) + amount
 end
 
-function F:Reset(silent)
-    liveSeg, stash = nil, nil
-    data.cur, data.prev = nil, nil
-    data.total = NewSeg()
-    scroll = 0
-    dirty = true
-    self:Draw()
-    if not silent then H:Print("medidor de daño reiniciado.") end
+local function DoHeal(seg, sa, petName, key, id, school, eff, over, crit, periodic, dn, now)
+    local a = Actor(seg, sa)
+    a.heal = a.heal + eff
+    a.over = a.over + over
+    local e = Spell(Sub(a, "heals"), SpellKey(key, petName), id, school)
+    Hit(e, eff, crit, periodic)
+    e.over = (e.over or 0) + over
+    if dn and eff > 0 then
+        local t = Sub(a, "healT")
+        t[dn] = (t[dn] or 0) + eff
+    end
+    if eff > 0 then Tl(a, seg, "h", eff, now) end
+end
+
+local function DoHealTaken(seg, dg, eff, src)
+    local a = Actor(seg, dg)
+    a.healTaken = a.healTaken + eff
+    local t = Sub(a, "healFrom")
+    local k = src or "?"
+    t[k] = (t[k] or 0) + eff
+end
+
+local function DoAbsorb(seg, sa, spell, id, amount, dn, now)
+    local a = Actor(seg, sa)
+    a.absorb = a.absorb + amount
+    local e = Spell(Sub(a, "heals"), spell, id, 2)
+    e.amt = e.amt + amount
+    e.n = e.n + 1
+    e.abs = (e.abs or 0) + amount
+    if dn then
+        local t = Sub(a, "healT")
+        t[dn] = (t[dn] or 0) + amount
+    end
+    Tl(a, seg, "h", amount, now)
+end
+
+local function DoUtil(seg, sa, field, what)
+    local a = Actor(seg, sa)
+    a[field] = a[field] + 1
+    local u = Sub(Sub(a, "util"), field)
+    what = what or "?"
+    u[what] = (u[what] or 0) + 1
+end
+
+-- Lo absorbido se le cuenta al escudo mas viejo que tenga puesto
+local function Absorbed(dg, dn, amount, now)
+    if not live or not DB().absorbs or not amount or amount <= 0 then return end
+    local list = shields[dg]
+    local e = list and list[1]
+    if not e then return end
+    Each(DoAbsorb, e.src, e.spell, e.id, amount, dn, now)
+end
+
+local function Death(dg, dn, now)
+    local r = roster[dg]
+    if r and r.unit and UnitIsFeignDeath and UnitIsFeignDeath(r.unit) then return end
+    local cur = Cur()
+    local secs = DB().deathSecs or 10
+    local ev = {}
+    for _, x in ipairs(recent[dg] or {}) do
+        if now - x.t <= secs then
+            ev[#ev + 1] = { dt = x.t - now, k = x.k, a = x.a, s = x.s, src = x.src, c = x.c, hp = x.hp }
+        end
+    end
+    local killer
+    for i = #ev, 1, -1 do
+        if ev[i].k == "d" then killer = ev[i]; break end
+    end
+    local d = { guid = dg, name = (r and r.name) or dn or "?", class = r and r.class,
+        t = cur.start and max(0, now - cur.start) or 0, ev = ev,
+        killer = killer and ((killer.s or "?") .. (killer.src and (" (" .. killer.src .. ")") or "")) or nil }
+    -- Defensivos de su clase que no uso en esta pelea
+    local a = cur.actors[dg]
+    local used = (a and a.util and a.util.def) or {}
+    local unused = {}
+    for _, n in ipairs(CLASS_DEFS[d.class or ""] or {}) do
+        if not used[n] then unused[#unused + 1] = n end
+    end
+    d.unused = unused
+    for _, seg in ipairs({ cur, data.total }) do
+        local ac = Actor(seg, dg)
+        ac.deaths = ac.deaths + 1
+        seg.deaths[#seg.deaths + 1] = d
+        if #seg.deaths > 60 then tremove(seg.deaths, 1) end
+    end
+    recent[dg] = nil
 end
 
 ---------------------------------------------------------------------------
 -- Registro de combate
 ---------------------------------------------------------------------------
-local function OnCombatLog(event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, ...)
-    local petName
-    if srcGUID == playerGUID then
-        petName = nil
-    elseif srcFlags and band(srcFlags, MINE) ~= 0 and band(srcFlags, PETMASK) ~= 0 then
-        if not DB().pets then return end
-        petName = srcName or "Mascota"
-    else
+local function OnCombatLog(event, sg, sn, sf, dg, dn, df, ...)
+    local now = GetTime()
+
+    if event == "SPELL_SUMMON" then
+        local o = OwnerOf(sg, sf, sn)
+        if o and dg then petOwner[dg] = o end
+        return
+    elseif event == "UNIT_DIED" or event == "UNIT_DESTROYED" then
+        if roster[dg] then
+            if event == "UNIT_DIED" then Death(dg, dn, now) end
+        else
+            petOwner[dg] = nil
+            AuraClearTarget(dg, now)
+            shields[dg] = nil
+            local bt = BossTable()
+            local e = bt and bt[NpcID(dg)]
+            local s = live or data.segs[1]
+            if e and s then
+                s.boss = s.boss or e.name
+                s.bossDead = (s.bossDead or 0) + 1
+                if s.bossDead >= e.need then s.killed = true end
+            end
+        end
+        M.dirty = true
         return
     end
-    -- No cuenta el daño a vos mismo ni a amigos (control mental, etc.)
-    if dstGUID == playerGUID or (dstFlags and band(dstFlags, FRIENDLY) ~= 0) then return end
 
-    local key, id, school, amount, crit, periodic, missType, _
+    local sa, petName = OwnerOf(sg, sf, sn)
+    local dgroup = roster[dg] and true or false
+    if not sa and not dgroup then return end
+    if not live and GroupInCombat() then StartFight(now) end
+    local hostile = band(df or 0, FRIENDLY) == 0 and not dgroup
+
+    local key, id, school, amount, over, absorbed, crit, periodic, missType, extra, _
     if event == "SWING_DAMAGE" then
-        amount, _, school, _, _, _, crit = ...
+        amount, _, school, _, _, absorbed, crit = ...
         key, id = SWING_NAME, SWING_ID
     elseif DAMAGE[event] then
-        id, key, school, amount, _, _, _, _, _, crit = ...
+        id, key, school, amount, _, _, _, _, absorbed, crit = ...
         periodic = event == "SPELL_PERIODIC_DAMAGE"
+    elseif event == "ENVIRONMENTAL_DAMAGE" then
+        local etype
+        etype, amount, _, school, _, _, absorbed, crit = ...
+        key, id = ENV_TYPES[etype or ""] or "Entorno", 0
     elseif event == "SWING_MISSED" then
-        missType = ...
+        missType, extra = ...
         key, id, school = SWING_NAME, SWING_ID, 1
     elseif MISSED[event] then
-        id, key, school, missType = ...
+        id, key, school, missType, extra = ...
+    elseif event == "SPELL_HEAL" or event == "SPELL_PERIODIC_HEAL" then
+        if not live then return end
+        id, key, school, amount, over, absorbed, crit = ...
+        local eff = max(0, (amount or 0) - (over or 0))
+        local who = (sa and roster[sa] and roster[sa].name) or sn
+        if sa and not hostile then
+            Each(DoHeal, sa, petName, key, id, school, eff, over or 0, crit, event == "SPELL_PERIODIC_HEAL", dn, now)
+        end
+        if dgroup and eff > 0 then
+            Each(DoHealTaken, dg, eff, who)
+            Push(dg, "h", eff, key, who, crit, now)
+        end
+        M.dirty = true
+        return
+    elseif event == "SPELL_AURA_APPLIED" or event == "SPELL_AURA_REMOVED" then
+        local auraType
+        id, key, school, auraType = ...
+        if not key then return end
+        local on = event == "SPELL_AURA_APPLIED"
+        if SHIELDS[key] and dgroup then
+            local l = Sub(shields, dg)
+            for i = #l, 1, -1 do
+                if l[i].spell == key and l[i].srcG == sg then tremove(l, i) end
+            end
+            if on and sa then l[#l + 1] = { src = sa, srcG = sg, spell = key, id = id } end
+        end
+        if DB().auras then
+            if auraType == "BUFF" and dgroup then
+                if on then AuraApply(dg, key, id, "BUFF", dg, now) else AuraRemove(dg, key, dg, now) end
+            elseif auraType == "DEBUFF" and sa and not petName and hostile then
+                if on then AuraApply(sa, key, id, "DEBUFF", dg, now) else AuraRemove(sa, key, dg, now) end
+            end
+        end
+        return
+    elseif not live or not sa then
+        return
+    elseif event == "SPELL_INTERRUPT" then
+        local _, _, _, _, xname = ...
+        Each(DoUtil, sa, "int", xname)
+        M.dirty = true
+        return
+    elseif event == "SPELL_DISPEL" or event == "SPELL_STOLEN" then
+        local _, _, _, _, xname = ...
+        Each(DoUtil, sa, "disp", xname)
+        M.dirty = true
+        return
+    elseif event == "SPELL_AURA_BROKEN" or event == "SPELL_AURA_BROKEN_SPELL" then
+        if hostile then
+            local _, aname = ...
+            Each(DoUtil, sa, "cc", aname)
+            M.dirty = true
+        end
+        return
+    elseif event == "SPELL_RESURRECT" then
+        Each(DoUtil, sa, "rez", dn)
+        M.dirty = true
+        return
+    elseif event == "SPELL_CAST_SUCCESS" then
+        local _, sname = ...
+        if not petName and sname and DEFS[sname] then
+            Each(DoUtil, sa, "def", sname)
+            M.dirty = true
+        end
+        return
     else
         return
     end
-    if not key then return end
 
-    if not liveSeg and InCombat() then StartFight(GetTime()) end
-    -- Fuera de combate (un tic suelto) va a la ultima pelea y al total
-    if not data.cur then data.cur = NewSeg() end
+    -- Daño y fallos. Fuera de pelea solo cuenta tu daño suelto a enemigos
+    -- (un tic que llega despues del combate), que va a la ultima pelea.
     if amount then
+        if live then
+            CheckBoss(live, dg)
+            CheckBoss(live, sg)
+            if absorbed and absorbed > 0 and dgroup then Absorbed(dg, dn, absorbed, now) end
+        end
         if amount <= 0 then return end
-        AddHit(data.cur, petName, key, id, school, amount, crit, periodic, dstName)
-        AddHit(data.total, petName, key, id, school, amount, crit, periodic, nil)
-    else
-        AddMiss(data.cur, petName, key, id, school, missType)
-        AddMiss(data.total, petName, key, id, school, missType)
-    end
-    dirty = true
-end
-
----------------------------------------------------------------------------
--- Ventana
----------------------------------------------------------------------------
-local win
-local rows = {}
-local ROW_H, TOP_H = 16, 56
-local COLS = {
-    { key = "dmg",     label = "Daño",   w = 46 },
-    { key = "pct",     label = "%",      w = 32 },
-    { key = "hits",    label = "Golpes", w = 40 },
-    { key = "crits",   label = "Crít",   w = 30 },
-    { key = "critPct", label = "%Crít",  w = 38 },
-    { key = "dps",     label = "DPS",    w = 44 },
-}
-local COLS_W = 0
-for _, c in ipairs(COLS) do COLS_W = COLS_W + c.w end
-
-local function Selected()
-    local k = DB().segment
-    return data[k], k
-end
-
-local function SmallButton(parent, w, text, onClick, tip)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetWidth(w)
-    b:SetHeight(16)
-    b:SetBackdrop({
-        bgFile = H.FLAT, edgeFile = H.BORDER, edgeSize = 8,
-        insets = { left = 2, right = 2, top = 2, bottom = 2 },
-    })
-    local t = b:CreateFontString(nil, "OVERLAY")
-    t:SetFont(H.FONT, 9, "OUTLINE")
-    t:SetPoint("CENTER", b, "CENTER", 0, 0)
-    t:SetText(text)
-    b.text = t
-    b.SetActive = function(self, on)
-        self.active = on
-        if on then
-            self:SetBackdropColor(0.30, 0.22, 0.06, 0.95)
-            self:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 1)
-            t:SetTextColor(1, 0.85, 0.3)
-        else
-            self:SetBackdropColor(0.10, 0.10, 0.12, 0.9)
-            self:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 0.45)
-            t:SetTextColor(0.85, 0.85, 0.85)
-        end
-    end
-    b:SetActive(false)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:SetScript("OnClick", function(self, button)
-        H:Sound("igMainMenuOptionCheckBoxOn")
-        onClick(self, button)
-    end)
-    b:SetScript("OnEnter", function(self)
-        self:SetBackdropBorderColor(H.GOLD[1], H.GOLD[2], H.GOLD[3], 1)
-        if tip then
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(text, 1, 0.82, 0)
-            GameTooltip:AddLine(tip, 1, 1, 1, true)
-            GameTooltip:Show()
-        end
-    end)
-    b:SetScript("OnLeave", function(self)
-        self:SetActive(self.active)
-        GameTooltip:Hide()
-    end)
-    return b
-end
-
--- Filas a mostrar: tus habilidades por daño y despues cada mascota
-local list = {}
-local function Collect(seg)
-    wipe(list)
-    if not seg then return list end
-    local total = seg.dmg + seg.petDmg
-    local dur = max(1, SegDur(seg))
-    for name, e in pairs(seg.spells) do
-        if e.dmg > 0 then
-            list[#list + 1] = { name = name, e = e, dmg = e.dmg, hits = e.hits, crits = e.crits,
-                pct = total > 0 and e.dmg / total * 100 or 0, dps = e.dmg / dur, color = SchoolColor(e.school) }
-        end
-    end
-    table.sort(list, function(a, b) return a.dmg > b.dmg end)
-    if DB().pets then
-        local pets = {}
-        for name, p in pairs(seg.pets) do
-            if p.dmg > 0 then
-                local hits, crits = 0, 0
-                for _, e in pairs(p.spells) do hits, crits = hits + e.hits, crits + e.crits end
-                pets[#pets + 1] = { name = name, pet = p, dmg = p.dmg, hits = hits, crits = crits,
-                    pct = total > 0 and p.dmg / total * 100 or 0, dps = p.dmg / dur, color = PET_COLOR }
+        if sa then
+            if hostile then
+                if live or data.segs[1] then
+                    Each(DoDamage, sa, petName, key, id, school, amount, crit, periodic, dn, now)
+                end
+            elseif live and dgroup and dg ~= sa and dg ~= sg then
+                Each(DoFF, sa, dn or "?", amount)   -- fuego amigo (no cuenta el daño a uno mismo)
             end
         end
-        table.sort(pets, function(a, b) return a.dmg > b.dmg end)
-        for _, r in ipairs(pets) do list[#list + 1] = r end
-    end
-    return list
-end
-
-local function RowTooltip(row)
-    local r = row.data
-    if not r then return end
-    local seg = Selected()
-    if not seg then return end
-    local total = seg.dmg + seg.petDmg
-    GameTooltip:SetOwner(row, "ANCHOR_LEFT")
-    if r.pet then
-        GameTooltip:SetText(r.name .. " (mascota)", PET_COLOR[1] + 0.3, PET_COLOR[2] + 0.3, PET_COLOR[3] + 0.3)
-        GameTooltip:AddDoubleLine("Daño", format("%s (%d%%)", Short(r.dmg), floor(r.pct + 0.5)), 1, 0.82, 0, 1, 1, 1)
-        GameTooltip:AddDoubleLine("DPS", Short(r.dps), 1, 0.82, 0, 1, 1, 1)
-        local sp = {}
-        for name, e in pairs(r.pet.spells) do
-            if e.dmg > 0 then sp[#sp + 1] = { name = name, e = e } end
-        end
-        table.sort(sp, function(a, b) return a.e.dmg > b.e.dmg end)
-        if #sp > 0 then GameTooltip:AddLine(" ") end
-        for _, s in ipairs(sp) do
-            local c = SchoolColor(s.e.school)
-            GameTooltip:AddDoubleLine(s.name,
-                format("%s  %d%%  |cffaaaaaa%d golpes, %d%% crít|r", Short(s.e.dmg),
-                    total > 0 and floor(s.e.dmg / total * 100 + 0.5) or 0, s.e.hits,
-                    s.e.hits > 0 and floor(s.e.crits / s.e.hits * 100 + 0.5) or 0),
-                c[1], c[2], c[3], 1, 1, 1)
+        if dgroup and live then
+            local src = (event ~= "ENVIRONMENTAL_DAMAGE") and sn or nil
+            Each(DoTaken, dg, key, id, school, amount, crit, src, now)
+            Push(dg, "d", amount, key, src, crit, now)
+        elseif dgroup then
+            Push(dg, "d", amount, key, sn, crit, now)
         end
     else
-        local e = r.e
-        local c = r.color
-        GameTooltip:SetText(r.name, c[1], c[2], c[3])
-        GameTooltip:AddDoubleLine("Daño", format("%s (%d%%)", Short(e.dmg), floor(r.pct + 0.5)), 1, 0.82, 0, 1, 1, 1)
-        GameTooltip:AddDoubleLine("DPS", Short(r.dps), 1, 0.82, 0, 1, 1, 1)
-        local hitsTxt = tostring(e.hits)
-        if e.ticks > 0 then
-            hitsTxt = e.ticks == e.hits and (e.hits .. " tics") or format("%d (%d directos, %d tics)", e.hits, e.hits - e.ticks, e.ticks)
-        end
-        GameTooltip:AddDoubleLine("Golpes", hitsTxt, 1, 0.82, 0, 1, 1, 1)
-        GameTooltip:AddDoubleLine("Críticos", format("%d (%d%%)", e.crits,
-            e.hits > 0 and floor(e.crits / e.hits * 100 + 0.5) or 0), 1, 0.82, 0, 1, 1, 1)
-        local normals = e.hits - e.crits
-        if normals > 0 then
-            GameTooltip:AddDoubleLine("Golpe normal", format("promedio %s, máx %s",
-                Short((e.dmg - e.critDmg) / normals), Short(e.max)), 1, 0.82, 0, 1, 1, 1)
-        end
-        if e.crits > 0 then
-            GameTooltip:AddDoubleLine("Crítico", format("promedio %s, máx %s",
-                Short(e.critDmg / e.crits), Short(e.maxCrit)), 1, 0.82, 0, 1, 1, 1)
-        end
-        if e.miss > 0 then
-            local parts = {}
-            for t, n in pairs(e.mt or {}) do parts[#parts + 1] = (MISS_NAMES[t] or t) .. " " .. n end
-            table.sort(parts)
-            local att = e.hits + e.miss
-            GameTooltip:AddDoubleLine("Fallos", format("%d (%d%%)", e.miss, floor(e.miss / att * 100 + 0.5)),
-                1, 0.82, 0, 1, 0.5, 0.5)
-            if #parts > 0 then GameTooltip:AddLine(table.concat(parts, ", "), 0.7, 0.7, 0.7, true) end
+        if missType == "ABSORB" and dgroup then Absorbed(dg, dn, extra, now) end
+        if sa and hostile and live then
+            Each(DoMiss, sa, petName, key, id, school, missType)
         end
     end
-    GameTooltip:Show()
-end
-
-local function Row(i)
-    local r = rows[i]
-    if r then return r end
-    r = CreateFrame("StatusBar", nil, win)
-    r:SetStatusBarTexture(H.BAR_TEX)
-    r:SetMinMaxValues(0, 1)
-    r:SetHeight(ROW_H - 1)
-    r:SetPoint("TOPLEFT", win, "TOPLEFT", 6, -TOP_H - (i - 1) * ROW_H)
-    r:SetPoint("TOPRIGHT", win, "TOPRIGHT", -6, -TOP_H - (i - 1) * ROW_H)
-    local bg = r:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(r)
-    bg:SetTexture(H.FLAT)
-    bg:SetVertexColor(0, 0, 0, 0.35)
-    r.icon = r:CreateTexture(nil, "OVERLAY")
-    r.icon:SetWidth(ROW_H - 3)
-    r.icon:SetHeight(ROW_H - 3)
-    r.icon:SetPoint("LEFT", r, "LEFT", 1, 0)
-    r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    r.name = r:CreateFontString(nil, "OVERLAY")
-    r.name:SetFont(H.FONT, 10, "OUTLINE")
-    r.name:SetPoint("LEFT", r.icon, "RIGHT", 3, 0)
-    r.name:SetJustifyH("LEFT")
-    r.cols = {}
-    local x = -2
-    for j = #COLS, 1, -1 do
-        local fs = r:CreateFontString(nil, "OVERLAY")
-        fs:SetFont(H.FONT, 10, "OUTLINE")
-        fs:SetJustifyH("RIGHT")
-        fs:SetWidth(COLS[j].w)
-        fs:SetPoint("RIGHT", r, "RIGHT", x, 0)
-        x = x - COLS[j].w
-        r.cols[j] = fs
-    end
-    r:EnableMouse(true)
-    r:SetScript("OnEnter", RowTooltip)
-    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    rows[i] = r
-    return r
-end
-
-local function ColText(j, r)
-    local k = COLS[j].key
-    if k == "dmg" then return Short(r.dmg)
-    elseif k == "pct" then return floor(r.pct + 0.5) .. "%"
-    elseif k == "hits" then return tostring(r.hits)
-    elseif k == "crits" then return tostring(r.crits)
-    elseif k == "critPct" then return r.hits > 0 and (floor(r.crits / r.hits * 100 + 0.5) .. "%") or "-"
-    elseif k == "dps" then return Short(r.dps) end
-end
-
-local function DrawInfo(seg, key)
-    if not seg then
-        win.info:SetText("|cff999999Sin datos todavía.|r")
-        return
-    end
-    local now = GetTime()
-    local dur = SegDur(seg, now)
-    local where
-    if key == "total" then
-        where = "Total"
-    else
-        where = TopMob(seg) or SEG_LABEL[key]
-        if seg == liveSeg then where = "|cff40ff40" .. where .. "|r" end
-    end
-    local txt = format("%s  |cff999999%s|r   %s  |cffe6c34c%s DPS|r", where, Time(dur), Short(seg.dmg),
-        Short(seg.dmg / max(1, dur)))
-    if seg.petDmg > 0 and DB().pets then
-        txt = txt .. format("   |cff88ccaa+ mascota %s|r", Short(seg.petDmg))
-    end
-    win.info:SetText(txt)
-end
-
-function F:Draw()
-    if not win or not win:IsShown() then return end
-    local db = DB()
-    local seg, key = Selected()
-    for k, b in pairs(win.tabs) do b:SetActive(k == key) end
-    DrawInfo(seg, key)
-    local entries = Collect(seg)
-    local n = db.rows
-    scroll = max(0, min(scroll, #entries - n))
-    local top = 1
-    for _, e in ipairs(entries) do if e.dmg > top then top = e.dmg end end
-    local nameW = db.width - 12 - COLS_W - (ROW_H - 3) - 8
-    for i = 1, n do
-        local r = Row(i)
-        local e = entries[i + scroll]
-        if e then
-            r.data = e
-            local c = e.color
-            r:SetStatusBarColor(c[1] * 0.75, c[2] * 0.75, c[3] * 0.75, 0.85)
-            r:SetValue(e.dmg / top)
-            local icon
-            if e.pet then
-                icon = "Interface\\Icons\\Ability_Hunter_Pet_Wolf"
-                r.name:SetText(e.name .. " |cffaaaaaa(mascota)|r")
-            else
-                icon = e.e.id == SWING_ID and "Interface\\Icons\\INV_Sword_04" or select(3, GetSpellInfo(e.e.id))
-                r.name:SetText(e.name)
-            end
-            r.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-            r.name:SetWidth(nameW)
-            for j = 1, #COLS do r.cols[j]:SetText(ColText(j, e)) end
-            r:Show()
-        else
-            r.data = nil
-            r:Hide()
-        end
-    end
-    for i = n + 1, #rows do rows[i]:Hide() end
-    if #entries == 0 then
-        win.empty:SetText(seg and "Nada en este segmento." or "Sin datos todavía: pegale a algo.")
-        win.empty:Show()
-    else
-        win.empty:Hide()
-    end
-    win.more:SetText(#entries > n and format("%d-%d de %d  (rueda del mouse)", scroll + 1, min(#entries, scroll + n), #entries) or "")
-    dirty = false
-end
-
-function F:Layout()
-    if not win then return end
-    local db = DB()
-    win:SetScale(db.scale)
-    win:SetWidth(db.width)
-    win:SetHeight(TOP_H + db.rows * ROW_H + 18)
-    if db.enabled and db.shown then win:Show() else win:Hide() end
-end
-
-local function BuildWindow()
-    win = H:Panel(UIParent, DB().width, 200)
-    win:SetFrameStrata("MEDIUM")
-    win:EnableMouse(true)
-    win:EnableMouseWheel(true)
-    win:RegisterForDrag("LeftButton")
-    win:SetScript("OnDragStart", function(self)
-        if DB().locked or H.moveMode then return end
-        self:StartMoving()
-        self.moving = true
-    end)
-    win:SetScript("OnDragStop", function(self)
-        if not self.moving then return end
-        self.moving = nil
-        self:StopMovingOrSizing()
-        self:SetUserPlaced(false)
-        H:SaveMoverPosition("meter")
-    end)
-    win:SetScript("OnMouseWheel", function(_, delta)
-        scroll = scroll - delta
-        F:Draw()
-    end)
-    win:SetScript("OnShow", function() F:Draw() end)
-
-    local title = win:CreateFontString(nil, "OVERLAY")
-    title:SetFont(H.FONT, 11, "OUTLINE")
-    title:SetPoint("TOPLEFT", win, "TOPLEFT", 8, -8)
-    title:SetTextColor(H.GOLD[1], H.GOLD[2], H.GOLD[3])
-    title:SetText("Daño")
-    win.title = title
-
-    win.tabs = {}
-    local prev = title
-    for _, k in ipairs({ "cur", "prev", "total" }) do
-        local b = SmallButton(win, 54, SEG_LABEL[k], function()
-            DB().segment = k
-            scroll = 0
-            F:Draw()
-        end)
-        b:SetPoint("LEFT", prev, "RIGHT", prev == title and 8 or 2, 0)
-        win.tabs[k] = b
-        prev = b
-    end
-
-    local close = SmallButton(win, 16, "x", function()
-        DB().shown = false
-        F:Layout()
-        H:Print("medidor de daño oculto. Para verlo: /fhud daño, Shift+clic en el botón del minimapa o Combate > Medidor de daño.")
-        if H.Config then H.Config:RefreshAll() end
-    end, "Ocultar la ventana (sigue midiendo).")
-    close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -6, -6)
-    local reset = SmallButton(win, 56, "Reiniciar", function(_, button)
-        if IsShiftKeyDown() then F:Reset(); return end
-        if H.Config and H.Config.Confirm then
-            H.Config:Confirm("¿Borrar todos los datos del medidor de daño?", function() F:Reset() end)
-        else
-            F:Reset()
-        end
-    end, "Borra todos los segmentos (pide confirmación; con Shift, sin preguntar). También: /fhud reset meter.")
-    reset:SetPoint("RIGHT", close, "LEFT", -2, 0)
-    local chat = SmallButton(win, 36, "Chat", function() F:Report() end,
-        "Manda el resumen del segmento que estás viendo al chat de grupo o banda (sin grupo, te lo muestra solo a vos).")
-    chat:SetPoint("RIGHT", reset, "LEFT", -2, 0)
-
-    local info = win:CreateFontString(nil, "OVERLAY")
-    info:SetFont(H.FONT, 10, "OUTLINE")
-    info:SetPoint("TOPLEFT", win, "TOPLEFT", 8, -28)
-    info:SetPoint("TOPRIGHT", win, "TOPRIGHT", -8, -28)
-    info:SetJustifyH("LEFT")
-    win.info = info
-
-    -- Encabezado de columnas
-    local hn = win:CreateFontString(nil, "OVERLAY")
-    hn:SetFont(H.FONT, 9, "OUTLINE")
-    hn:SetTextColor(0.6, 0.6, 0.6)
-    hn:SetPoint("TOPLEFT", win, "TOPLEFT", 8 + ROW_H, -43)
-    hn:SetText("Habilidad")
-    local x = -8
-    for j = #COLS, 1, -1 do
-        local fs = win:CreateFontString(nil, "OVERLAY")
-        fs:SetFont(H.FONT, 9, "OUTLINE")
-        fs:SetTextColor(0.6, 0.6, 0.6)
-        fs:SetJustifyH("RIGHT")
-        fs:SetWidth(COLS[j].w)
-        fs:SetPoint("TOPRIGHT", win, "TOPRIGHT", x, -43)
-        fs:SetText(COLS[j].label)
-        x = x - COLS[j].w
-    end
-
-    win.empty = win:CreateFontString(nil, "OVERLAY")
-    win.empty:SetFont(H.FONT, 10, "OUTLINE")
-    win.empty:SetTextColor(0.6, 0.6, 0.6)
-    win.empty:SetPoint("TOP", win, "TOP", 0, -TOP_H - 6)
-
-    win.more = win:CreateFontString(nil, "OVERLAY")
-    win.more:SetFont(H.FONT, 9, "OUTLINE")
-    win.more:SetTextColor(0.55, 0.55, 0.55)
-    win.more:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -8, 5)
-
-    H:RegisterMover("meter", "Medidor de daño", win,
-        function() return DB().enabled and DB().shown end)
-    win:Hide()
+    M.dirty = true
 end
 
 ---------------------------------------------------------------------------
--- Resumen al chat
+-- Carga, eventos y reloj
 ---------------------------------------------------------------------------
-function F:Report()
-    local seg, key = Selected()
-    local entries = Collect(seg)
-    if not seg or #entries == 0 then
-        H:Print("no hay daño en el segmento " .. SEG_LABEL[key] .. ".")
-        return
-    end
-    local dur = max(1, SegDur(seg))
-    local where = key == "total" and "total" or (TopMob(seg) or SEG_LABEL[key])
-    local lines = {}
-    local head = format("ForeverHUD - daño de %s (%s, %s): %s, %s DPS", UnitName("player"), where, Time(dur),
-        Short(seg.dmg), Short(seg.dmg / dur))
-    if seg.petDmg > 0 and DB().pets then head = head .. format(" + mascota %s", Short(seg.petDmg)) end
-    lines[1] = head
-    for i = 1, min(#entries, DB().reportLines) do
-        local r = entries[i]
-        local crit = r.hits > 0 and floor(r.crits / r.hits * 100 + 0.5) or 0
-        lines[#lines + 1] = format("%d. %s%s: %s (%d%%), %d golpes, %d%% crít, %s DPS", i, r.name,
-            r.pet and " (mascota)" or "", Short(r.dmg), floor(r.pct + 0.5), r.hits, crit, Short(r.dps))
-    end
-    local chan
-    if GetNumRaidMembers() > 0 then chan = "RAID"
-    elseif GetNumPartyMembers() > 0 then chan = "PARTY" end
-    if chan then
-        for _, l in ipairs(lines) do SendChatMessage(l, chan) end
-    else
-        H:Print("no estás en grupo; el resumen te lo muestro solo a vos:")
-        for _, l in ipairs(lines) do DEFAULT_CHAT_FRAME:AddMessage("   " .. l) end
+local function CloseAuras(seg)
+    for _, a in pairs(seg.actors or {}) do
+        for _, e in pairs(a.auras or {}) do e.since = nil end
     end
 end
-
----------------------------------------------------------------------------
--- Construccion y eventos
----------------------------------------------------------------------------
-local ev
 
 local function LoadData()
     ForeverHUDMeterDB = ForeverHUDMeterDB or {}
     data = ForeverHUDMeterDB
-    if type(data.total) ~= "table" then data.total = NewSeg() end
-    for _, k in ipairs({ "cur", "prev" }) do
-        local s = data[k]
-        if type(s) == "table" then
-            -- Una pelea que quedo abierta (se corto el juego): se cierra
-            s.start, s.mobs = nil, nil
-            s.dur = s.dur or 0
-        else
-            data[k] = nil
-        end
+    if data.v ~= 2 then
+        -- Datos del medidor viejo (solo tuyo): no sirven para el nuevo
+        wipe(data)
+        data.v = 2
     end
+    if type(data.segs) ~= "table" then data.segs = {} end
+    if type(data.total) ~= "table" then data.total = NewTotal() end
+    for _, s in ipairs(data.segs) do
+        s.dur = s.dur or 0
+        s.actors = s.actors or {}
+        s.enemies = s.enemies or {}
+        s.deaths = s.deaths or {}
+        CloseAuras(s)
+    end
+    data.total.actors = data.total.actors or {}
+    data.total.enemies = data.total.enemies or {}
+    data.total.deaths = data.total.deaths or {}
+    CloseAuras(data.total)
 end
 
-function F:Toggle()
-    local db = DB()
-    if not db.enabled then
-        db.enabled = true
-        db.shown = true
-    else
-        db.shown = not db.shown
-    end
-    self:Refresh()
-    if H.Config then H.Config:RefreshAll() end
-end
+local ev = CreateFrame("Frame")
+M.frame = ev
+local outSince
 
-function F:Create()
-    playerGUID = UnitGUID("player")
-    LoadData()
-    BuildWindow()
-
-    ev = CreateFrame("Frame")
-    ev:RegisterEvent("PLAYER_REGEN_DISABLED")
-    ev:RegisterEvent("PLAYER_LOGOUT")
-    ev:SetScript("OnEvent", function(_, event, ...)
-        if event == "COMBAT_LOG_EVENT_UNFILTERED" then
-            local _, sub = ...
-            OnCombatLog(sub, select(3, ...))
-        elseif event == "PLAYER_REGEN_DISABLED" then
-            if DB().enabled and not liveSeg then StartFight(GetTime()) end
-        elseif event == "PLAYER_LOGOUT" then
-            if liveSeg then EndFight(GetTime()) end
-        end
-    end)
-
-    local acc, accDraw = 0, 0
-    ev:SetScript("OnUpdate", function(_, elapsed)
-        acc = acc + elapsed
-        accDraw = accDraw + elapsed
-        if acc >= 0.25 then
-            acc = 0
-            if liveSeg and not InCombat() then EndFight(GetTime()) end
-        end
-        if accDraw >= 0.5 then
-            accDraw = 0
-            if dirty or liveSeg then F:Draw() end
-        end
-    end)
-
-    local function Cmd(arg)
-        if arg == "reset" or arg == "reiniciar" then F:Reset()
-        elseif arg == "chat" then F:Report()
-        else F:Toggle() end
-    end
-    H.commands["daño"] = Cmd
-    H.commands["dano"] = Cmd
-    H.commands["meter"] = Cmd
-    H.commandHelp[#H.commandHelp + 1] = "  /fhud daño           - mostrar u ocultar el medidor de daño (daño chat: resumen al grupo)"
-    H.commandHelp[#H.commandHelp + 1] = "  /fhud reset meter    - reiniciar el medidor de daño"
-end
-
-function F:Refresh()
-    if not win then return end
-    local db = DB()
-    if db.enabled then
+function M:Enable(on)
+    if on then
         ev:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
     else
         ev:UnregisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-        if liveSeg then EndFight(GetTime()) end
+        if live then EndFight(GetTime()) end
     end
-    self:Layout()
-    H:ApplyMoverPosition("meter")
-    dirty = true
-    self:Draw()
 end
 
----------------------------------------------------------------------------
--- Pagina de configuracion
----------------------------------------------------------------------------
-local function Apply() H:ApplyAll() end
-
-function F:BuildPage(C, p)
-    local db = DB
-    local y = 0
-    C:Header(p, 0, y, "Medidor de daño (solo el tuyo)")
-    y = y - 24
-    C:Check(p, 0, y, "Activar", function() return db().enabled end, function(v) db().enabled = v; Apply() end,
-        "Apagado no registra nada y oculta la ventana.")
-    C:Check(p, 110, y, "Mostrar la ventana", function() return db().shown end,
-        function(v) db().shown = v; Apply() end,
-        "Oculta sigue midiendo. También: /fhud daño o Shift+clic en el botón del minimapa.")
-    y = y - 26
-    C:Check(p, 0, y, "Bloquear la ventana (no se arrastra desde el título)",
-        function() return db().locked end, function(v) db().locked = v end,
-        "Igual se puede mover con el modo mover.")
-    y = y - 26
-    C:Check(p, 0, y, "Al empezar una pelea, mostrar \"Actual\"",
-        function() return db().autoCurrent end, function(v) db().autoCurrent = v end,
-        "Si estabas mirando Anterior o Total, vuelve solo a la pelea nueva.")
-    y = y - 26
-    C:Check(p, 0, y, "Contar mascota, guardianes y tótems (sumados aparte)",
-        function() return db().pets end, function(v) db().pets = v; Apply() end,
-        "Aparecen al final de la lista con (mascota); el detalle de sus habilidades, al pasar el mouse.")
-    y = y - 32
-    C:Slider(p, 0, y, "Filas", 4, 20, 1,
-        function() return db().rows end, function(v) db().rows = v; Apply() end, nil, 130)
-    C:Slider(p, 155, y, "Ancho", 340, 560, 10,
-        function() return db().width end, function(v) db().width = v; Apply() end, nil, 130)
-    C:Slider(p, 310, y, "Escala", 0.6, 1.6, 0.05,
-        function() return db().scale end, function(v) db().scale = v; Apply() end,
-        function(v) return floor(v * 100 + 0.5) .. "%" end, 120)
-    y = y - 52
-
-    C:Header(p, 0, y, "Resumen y datos")
-    y = y - 30
-    C:Slider(p, 0, y, "Habilidades en el resumen al chat", 3, 10, 1,
-        function() return db().reportLines end, function(v) db().reportLines = v end, nil, 200)
-    y = y - 46
-    C:Button(p, 0, y, 130, "Mostrar / ocultar", function() F:Toggle() end)
-    C:Button(p, 140, y, 130, "Mandar al chat", function() F:Report() end,
-        "El segmento que estás viendo, al chat de grupo o banda.")
-    C:Button(p, 280, y, 130, "Reiniciar", function()
-        C:Confirm("¿Borrar todos los datos del medidor de daño?", function() F:Reset() end)
-    end, "Borra la pelea actual, la anterior y el total. También: /fhud reset meter.")
-    y = y - 34
-    C:Text(p, 0, y,
-        "|cff999999Segmentos: Actual (la pelea en curso, o la última), Anterior y Total (todo desde el último reinicio). " ..
-        "La pelea empieza al entrar en combate y termina al salir; si no le pegaste a nada, no pisa la anterior. " ..
-        "Pasá el mouse por una habilidad para ver golpe promedio, máximo, críticos y fallos. " ..
-        "Los datos se guardan por personaje (no se pierden con /reload).|r")
+function M:Init()
+    if data then return end
+    playerGUID = UnitGUID("player")
+    LoadSpellNames()
+    LoadData()
+    RefreshRoster()
+    for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_LOGOUT", "PARTY_MEMBERS_CHANGED",
+        "RAID_ROSTER_UPDATE", "UNIT_PET", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ADDON_LOADED" }) do
+        ev:RegisterEvent(e)
+    end
+    self:Enable(DB().enabled)
 end
 
-function F:ConfigPages()
-    return { { key = "meter", title = "Daño", build = function(C, p) F:BuildPage(C, p) end } }
-end
+ev:SetScript("OnEvent", function(_, event, ...)
+    if not data then return end
+    if event == "COMBAT_LOG_EVENT_UNFILTERED" then
+        local ok, err = pcall(OnCombatLog, select(2, ...))
+        if not ok and not M.errShown then
+            M.errShown = true
+            H:Print("|cffff4040ERROR en el medidor:|r " .. tostring(err))
+        end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        StartFight(GetTime())
+    elseif event == "PLAYER_LOGOUT" then
+        if live then EndFight(GetTime()) end
+        if not DB().keep then
+            data.segs = {}
+            data.total = NewTotal()
+        end
+    elseif event == "ADDON_LOADED" then
+        if (...) == "ForeverHUD_Dungeons" then bossNpc = nil end
+    else
+        RefreshRoster()
+        if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then bossNpc = nil end
+    end
+end)
+
+local acc = 0
+ev:SetScript("OnUpdate", function(_, elapsed)
+    acc = acc + elapsed
+    if acc < 0.25 or not data then return end
+    acc = 0
+    if not live then outSince = nil return end
+    local now = GetTime()
+    -- Jefe por los marcos de jefe (boss1-4)
+    if not live.boss then
+        for i = 1, 4 do
+            if UnitExists("boss" .. i) then
+                live.boss = UnitName("boss" .. i)
+                break
+            end
+        end
+    end
+    if GroupInCombat() then
+        outSince = nil
+    else
+        outSince = outSince or now
+        if now - outSince >= 1 then
+            EndFight(outSince)
+            outSince = nil
+        end
+    end
+    M.dirty = true
+end)
+
+-- Para el simulador
+M._OnCombatLog = OnCombatLog
+M._EndFight = EndFight
+M._StartFight = StartFight
+M._RefreshRoster = RefreshRoster
